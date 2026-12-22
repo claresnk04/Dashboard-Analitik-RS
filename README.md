@@ -1,3 +1,6 @@
+# Dashboard-Analitik-RS
+Dashboard analitik rumah sakit berbasis PWA untuk monitoring KPI (KARS/Kemenkes), BOR (SIRS), IGD, farmasi, dan prediksi AI.
+
 # Dashboard Analitik Rumah Sakit (PWA)
 
 Proyek magang IT untuk membangun **Dashboard Analitik Rumah Sakit berbasis web responsif (PWA)** yang memudahkan manajemen memantau indikator operasional secara *real-time* tanpa menggunakan data identitas pasien (patuh UU PDP).
