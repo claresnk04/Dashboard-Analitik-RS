@@ -19,7 +19,7 @@ flowchart TD
     
     F --> G{Apakah Ada Indikator<br/>Melewati Batas Kritis?}:::decision
     
-    G -- Ya<br/>(BOR > 85% / IGD > 5 mnt /<br/>Stok <= Buffer) --> H[(Simpan ke Tabel<br/>notifikasi_kritis)]:::alert
+    G -- Ya<br/>(BOR > 85% / IGD > 5 mnt /<br/>Stok <= Threshold) --> H[(Simpan ke Tabel<br/>notifikasi_kritis)]:::alert
     H --> I[Tampilkan Badge &<br/>Alert di Dashboard]:::alert
     
     G -- Tidak --> J[Data Siap Ditampilkan]:::process

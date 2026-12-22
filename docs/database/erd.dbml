@@ -43,7 +43,7 @@ Table logistik_obat {
   kategori varchar(20) [not null, note: 'obat, alkes']
   satuan varchar(30) [not null, note: 'box, strip, pcs, botol']
   jumlah integer [not null, default: 0]
-  buffer_stock integer [not null, default: 0, note: 'Batas aman pemicu notifikasi kritis']
+  stock_threshold integer [not null, default: 0, note: 'Threshold stok pemicu notifikasi kritis']
   updated_at timestamp [default: `now()`]
 }
 

@@ -45,7 +45,7 @@ CREATE TABLE logistik_obat (
     kategori VARCHAR(20) NOT NULL, -- 'obat', 'alkes'
     satuan VARCHAR(30) NOT NULL, -- 'box', 'strip', 'pcs', 'botol'
     jumlah INT NOT NULL DEFAULT 0,
-    buffer_stock INT NOT NULL DEFAULT 0,
+    stock_threshold INT NOT NULL DEFAULT 0,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 

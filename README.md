@@ -9,7 +9,7 @@ Membangun **Dashboard Analitik Rumah Sakit berbasis web responsif (PWA)** yang m
 * **Beranda (Executive Summary):** Statistik pengunjung (harian, tahunan, rata-rata), profil/alamat RS, grafik tren pasien, dan panel notifikasi kritis.
 * **Pelayanan & IGD:** Jumlah pasien masuk, rata-rata waktu tunggu IGD (standar Kemenkes ≤ 5 menit), produktivitas poli, dan evaluasi performa tim.
 * **Tempat Tidur (Selaras SIRS):** Monitoring BOR (60–85%) per kelas/ruangan dengan format yang diselaraskan dengan RS Online Kemenkes (`sirs.kemkes.go.id`).
-* **Farmasi & Logistik:** Monitoring stok obat & alkes, batas aman (*buffer stock*), tren penggunaan bulanan, dan efisiensi distribusi internal.
+* **Farmasi & Logistik:** Monitoring stok obat & alkes, batas *stock threshold*, tren penggunaan bulanan, dan efisiensi distribusi internal.
 * **Notifikasi Otomatis:** Peringatan otomatis saat indikator kritis melewati ambang batas.
 * **Prediksi AI *(Stretch Goal)*:** Estimasi lonjakan pasien dan kebutuhan obat berbasis data historis.
 

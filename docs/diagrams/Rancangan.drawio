@@ -1,4 +1,4 @@
-<mxfile host="Electron" agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) draw.io/28.2.8 Chrome/140.0.7339.240 Electron/38.4.0 Safari/537.36" version="28.2.8" pages="3">
+﻿<mxfile host="Electron" agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) draw.io/28.2.8 Chrome/140.0.7339.240 Electron/38.4.0 Safari/537.36" version="28.2.8" pages="3">
   <diagram id="5RyC63wVJDZ39bgP7KdY" name="system flow">
     <mxGraphModel dx="946" dy="662" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
       <root>
@@ -67,7 +67,7 @@
         <mxCell id="FLXtVI9UhVOei15sb8N8-21" value="" style="startArrow=none;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;rounded=0;edgeStyle=orthogonalEdgeStyle;" parent="1" source="FLXtVI9UhVOei15sb8N8-6" target="FLXtVI9UhVOei15sb8N8-7" edge="1">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="FLXtVI9UhVOei15sb8N8-22" value="Ya&#xa;(BOR &amp;gt; 85% / IGD &amp;gt; 5 mnt /&#xa;Stok &amp;lt;= Buffer)" style="startArrow=none;endArrow=block;exitX=0;exitY=0.5;entryX=0.5;entryY=0;rounded=0;edgeStyle=orthogonalEdgeStyle;exitDx=0;exitDy=0;" parent="1" source="FLXtVI9UhVOei15sb8N8-7" target="FLXtVI9UhVOei15sb8N8-8" edge="1">
+        <mxCell id="FLXtVI9UhVOei15sb8N8-22" value="Ya&#xa;(BOR &amp;gt; 85% / IGD &amp;gt; 5 mnt /&#xa;Stok &amp;lt;= Threshold)" style="startArrow=none;endArrow=block;exitX=0;exitY=0.5;entryX=0.5;entryY=0;rounded=0;edgeStyle=orthogonalEdgeStyle;exitDx=0;exitDy=0;" parent="1" source="FLXtVI9UhVOei15sb8N8-7" target="FLXtVI9UhVOei15sb8N8-8" edge="1">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="FLXtVI9UhVOei15sb8N8-23" value="" style="startArrow=none;endArrow=block;exitX=0.5;exitY=1;entryX=0.5;entryY=0;rounded=0;edgeStyle=orthogonalEdgeStyle;" parent="1" source="FLXtVI9UhVOei15sb8N8-8" target="FLXtVI9UhVOei15sb8N8-9" edge="1">
@@ -284,7 +284,7 @@
             <mxPoint as="offset" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="vkqxyT9cU3RH4Pe48u-n-84" value="Stok &amp; Buffer" style="startArrow=none;endArrow=block;exitX=1;exitY=0.84;entryX=0;entryY=0.5;rounded=0;edgeStyle=orthogonalEdgeStyle;entryDx=0;entryDy=0;" edge="1" parent="1" source="vkqxyT9cU3RH4Pe48u-n-69" target="vkqxyT9cU3RH4Pe48u-n-63">
+        <mxCell id="vkqxyT9cU3RH4Pe48u-n-84" value="Stok &amp; Threshold" style="startArrow=none;endArrow=block;exitX=1;exitY=0.84;entryX=0;entryY=0.5;rounded=0;edgeStyle=orthogonalEdgeStyle;entryDx=0;entryDy=0;" edge="1" parent="1" source="vkqxyT9cU3RH4Pe48u-n-69" target="vkqxyT9cU3RH4Pe48u-n-63">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
               <mxPoint x="1040" y="142" />
@@ -362,3 +362,4 @@
     </mxGraphModel>
   </diagram>
 </mxfile>
+
