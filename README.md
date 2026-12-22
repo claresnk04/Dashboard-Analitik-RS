@@ -1,6 +1,6 @@
 # Dashboard Analitik Rumah Sakit (PWA)
 
-Proyek magang IT untuk membangun **Dashboard Analitik Rumah Sakit berbasis web responsif (PWA)** yang memudahkan manajemen memantau indikator operasional secara *real-time* tanpa menggunakan data identitas pasien (patuh UU PDP).
+Membangun **Dashboard Analitik Rumah Sakit berbasis web responsif (PWA)** yang memudahkan manajemen memantau indikator operasional secara *real-time* tanpa menggunakan data identitas pasien (patuh UU PDP).
 
 ## Fitur Utama
 * **Beranda (Executive Summary):** Statistik pengunjung (harian, tahunan, rata-rata), profil/alamat RS, grafik tren pasien, dan panel notifikasi kritis.
