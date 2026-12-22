@@ -1,0 +1,22 @@
+Mermaid
+
+flowchart LR
+    classDef entity fill:#e1f5fe,stroke:#0288d1,stroke-width:2px,color:#01579b;
+    classDef system fill:#fff8e1,stroke:#f57f17,stroke-width:2px,color:#e65100;
+
+    A[Admin IT / Operator]:::entity
+    B[Manajemen RS &<br/>Kepala Unit/Farmasi]:::entity
+    C[Tim IT / SIMRS]:::entity
+    D[Kemenkes / SIRS Online]:::entity
+
+    S((0<br/>Sistem Dashboard<br/>Analitik RS)):::system
+
+    A -- "Data Harian (Excel/CSV),<br/>Data Master & Akun" --> S
+    S -- "Status Validasi Data<br/>& Log Sistem" --> A
+
+    C -- "API Read-Only /<br/>Data Agregat SIMRS" --> S
+
+    B -- "Request Filter<br/>(Tanggal, Poli, Unit)" --> S
+    S -- "Dashboard KPI, Grafik Interaktif,<br/>Notifikasi Kritis & Prediksi AI" --> B
+
+    S -- "Rekapitulasi BOR<br/>(Format Selaras SIRS)" --> D

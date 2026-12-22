@@ -1,0 +1,63 @@
+Mermaid
+
+flowchart LR
+    classDef entity fill:#e1f5fe,stroke:#0288d1,stroke-width:2px,color:#01579b;
+    classDef process fill:#fff8e1,stroke:#f57f17,stroke-width:1.8px,color:#3e2723;
+    classDef store fill:#e8f5e9,stroke:#388e3c,stroke-width:2px,color:#1b5e20;
+
+    subgraph ENTITAS [Entitas Luar]
+        direction TB
+        E1[Admin IT / Operator]:::entity
+        E2[Tim IT / SIMRS]:::entity
+        E3[Manajemen & Kepala Unit]:::entity
+        E4[Staf Pelaporan / SIRS]:::entity
+    end
+
+    subgraph PROSES [Proses Sistem]
+        direction TB
+        P1((1.0<br/>Autentikasi &<br/>Kelola Akun)):::process
+        P2((2.0<br/>Input & Validasi<br/>Data Agregat)):::process
+        P3((3.0<br/>Hitung KPI &<br/>Alert Kritis)):::process
+        P4((4.0<br/>Visualisasi &<br/>Laporan SIRS)):::process
+        P5((5.0<br/>Prediksi AI<br/>Time-Series)):::process
+    end
+
+    subgraph DATABASE [Data Store]
+        direction TB
+        D1[(D1: users)]:::store
+        D2[(D2: unit_poli &<br/>kunjungan_harian)]:::store
+        D3[(D3: tempat_tidur)]:::store
+        D4[(D4: logistik_obat &<br/>transaksi_logistik)]:::store
+        D5[(D5: notifikasi_kritis)]:::store
+        D6[(D6: hasil_prediksi)]:::store
+    end
+
+    E1 -->|Data Akun| P1
+    E3 -->|Login| P1
+    P1 -->|Simpan/Cek User| D1
+    D1 -->|Status Role| P1
+
+    E1 -->|Excel/CSV Harian| P2
+    E2 -->|API Read-Only| P2
+    P2 -->|Status Validasi| E1
+    P2 -->|Data Kunjungan| D2
+    P2 -->|Data BOR| D3
+    P2 -->|Data Logistik| D4
+
+    D2 -->|Kunjungan & IGD| P3
+    D3 -->|Keterisian TT| P3
+    D4 -->|Stok & Buffer| P3
+    P3 -->|Alert Kritis| D5
+
+    D2 -->|Data Historis| P5
+    D4 -->|Riwayat Pakai| P5
+    P5 -->|Estimasi AI| D6
+
+    E3 -->|Filter Waktu/Poli| P4
+    D2 -->|Data Pelayanan| P4
+    D3 -->|Data BOR| P4
+    D4 -->|Data Farmasi| P4
+    D5 -->|Daftar Alert| P4
+    D6 -->|Grafik Prediksi| P4
+    P4 -->|Dashboard & KPI| E3
+    P4 -->|Rekap Format SIRS| E4

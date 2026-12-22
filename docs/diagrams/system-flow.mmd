@@ -1,0 +1,33 @@
+Mermaid
+
+flowchart TD
+    classDef startend fill:#e1f5fe,stroke:#0288d1,stroke-width:2px,color:#01579b;
+    classDef process fill:#ffffff,stroke:#546e7a,stroke-width:1.5px,color:#263238;
+    classDef decision fill:#fff8e1,stroke:#f57f17,stroke-width:2px,color:#e65100;
+    classDef alert fill:#ffebee,stroke:#d32f2f,stroke-width:2px,color:#b71c1c;
+    classDef db fill:#e8f5e9,stroke:#388e3c,stroke-width:2px,color:#1b5e20;
+
+    A([Mulai / Data Masuk]):::startend --> B[Input Data Harian:<br/>SIMRS / Excel / SIRS Kemenkes]:::process
+    B --> C{Validasi Data<br/>Lengkap & Valid?}:::decision
+    
+    C -- Tidak --> D[Tampilkan Pesan Error /<br/>Minta Input Ulang]:::alert
+    D --> B
+    
+    C -- Ya --> E[(Simpan ke Database<br/>kunjungan, tempat_tidur, logistik)]:::db
+    
+    E --> F[Backend Hitung KPI:<br/>BOR, Waktu Tunggu IGD, Stok Obat]:::process
+    
+    F --> G{Apakah Ada Indikator<br/>Melewati Batas Kritis?}:::decision
+    
+    G -- Ya<br/>(BOR > 85% / IGD > 5 mnt /<br/>Stok <= Buffer) --> H[(Simpan ke Tabel<br/>notifikasi_kritis)]:::alert
+    H --> I[Tampilkan Badge &<br/>Alert di Dashboard]:::alert
+    
+    G -- Tidak --> J[Data Siap Ditampilkan]:::process
+    I --> J
+    
+    E -.->|Periodik / Bulanan| K[Modul AI Prediktif:<br/>Prediksi Lonjakan & Obat]:::process
+    K -.-> L[(Simpan ke Tabel<br/>hasil_prediksi)]:::db
+    L -.-> J
+    
+    J --> M[Dashboard Analitik Interaktif<br/>Beranda, Pelayanan, SIRS, Farmasi]:::process
+    M --> N([Selesai / Monitoring Manajemen]):::startend

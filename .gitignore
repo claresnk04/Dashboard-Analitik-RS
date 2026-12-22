@@ -1,0 +1,32 @@
+# Draw.io backup & temp files
+*.bkp
+*.dtmp
+
+# Dependencies (Frontend / Backend Node.js)
+node_modules/
+vendor/
+
+# Build output
+dist/
+build/
+
+# Environment variables & secrets (WAJIB diabaikan)
+.env
+.env.local
+.env.*
+
+# Python (untuk AI / FastAPI nanti)
+__pycache__/
+*.py[cod]
+venv/
+.venv/
+
+# OS & Editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Logs
+*.log
+npm-debug.log*
