@@ -1,0 +1,58 @@
+require('dotenv').config();
+
+const bcrypt = require('bcryptjs');
+const db = require('../src/config/db');
+
+function requiredEnv(name) {
+  const value = process.env[name]?.trim();
+
+  if (!value) {
+    throw new Error(`${name} wajib diisi pada file .env.`);
+  }
+
+  return value;
+}
+
+const DEMO_USERS = [
+  {
+    nama: 'Direktur Manajemen RS',
+    email: 'manajemen@rumahsakit.go.id',
+    password: requiredEnv('SEED_MANAJEMEN_PASSWORD'),
+    role: 'manajemen',
+  },
+  {
+    nama: 'Kepala Farmasi',
+    email: 'farmasi@rumahsakit.go.id',
+    password: requiredEnv('SEED_FARMASI_PASSWORD'),
+    role: 'farmasi',
+  },
+  {
+    nama: 'Admin IT RS',
+    email: 'admin@rumahsakit.go.id',
+    password: requiredEnv('SEED_ADMIN_PASSWORD'),
+    role: 'admin_it',
+  },
+];
+
+async function seedUsers() {
+  try {
+    for (const user of DEMO_USERS) {
+      const passwordHash = await bcrypt.hash(user.password, 10);
+      await db.execute(
+        `INSERT INTO users (nama, email, password_hash, role)
+         VALUES (?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE nama = VALUES(nama), password_hash = VALUES(password_hash), role = VALUES(role)`,
+        [user.nama, user.email.trim().toLowerCase(), passwordHash, user.role]
+      );
+      console.log(`Seeded user: ${user.email} (${user.role})`);
+    }
+    console.log('Selesai seeding akun demo.');
+  } catch (err) {
+    console.error('Gagal melakukan seeding user:', err.message);
+    process.exitCode = 1;
+  } finally {
+    await db.end();
+  }
+}
+
+seedUsers();

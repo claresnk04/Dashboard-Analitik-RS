@@ -1,0 +1,35 @@
+import React from 'react';
+import { Navigate } from 'react-router-dom';
+import { Loader2 } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import { getHomeRouteForRole } from '../utils/auth';
+
+export default function ProtectedRoute({ allowedRoles, children }) {
+  const { isAuthenticated, isInitializing, user, sessionNotice } = useAuth();
+
+  if (isInitializing) {
+    return (
+      <div className="center-loader" role="status" aria-live="polite">
+        <Loader2 size={24} className="spin" />
+        <span>Memeriksa sesi...</span>
+      </div>
+    );
+  }
+
+  if (!isAuthenticated || !user) {
+    return (
+      <Navigate
+        to="/login"
+        replace
+        state={sessionNotice ? { reason: sessionNotice } : undefined}
+      />
+    );
+  }
+
+  // Arahkan otomatis ke halaman sesuai role agar tidak error 403 / nyasar
+  if (Array.isArray(allowedRoles) && !allowedRoles.includes(user.role)) {
+    return <Navigate to={getHomeRouteForRole(user.role)} replace />;
+  }
+
+  return children;
+}

@@ -1,0 +1,78 @@
+const express = require('express');
+const bcrypt = require('bcryptjs');
+const jwt = require('jsonwebtoken');
+const db = require('../config/db');
+const { authenticateToken, getJwtSecret, VALID_ROLES } = require('../middleware/auth');
+
+const router = express.Router();
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const INVALID_CREDENTIALS_MESSAGE = 'Email atau password salah.';
+
+router.post('/login', async (req, res) => {
+  try {
+    const rawEmail = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+    const password = typeof req.body?.password === 'string' ? req.body.password : '';
+
+    if (!rawEmail || !password) {
+      return res.status(400).json({
+        message: 'Email dan password wajib diisi.',
+      });
+    }
+
+    if (!EMAIL_REGEX.test(rawEmail)) {
+      return res.status(400).json({
+        message: 'Format email tidak valid.',
+      });
+    }
+
+    const [rows] = await db.execute(
+      'SELECT id_user, nama, email, password_hash, role FROM users WHERE email = ? LIMIT 1',
+      [rawEmail]
+    );
+
+    const user = rows[0];
+    if (!user || !user.password_hash) {
+      return res.status(401).json({ message: INVALID_CREDENTIALS_MESSAGE });
+    }
+
+    const isPasswordValid = await bcrypt.compare(password, user.password_hash);
+    if (!isPasswordValid) {
+      return res.status(401).json({ message: INVALID_CREDENTIALS_MESSAGE });
+    }
+
+    if (!VALID_ROLES.includes(user.role)) {
+      return res.status(403).json({
+        message: 'Role akun tidak dikenali oleh sistem.',
+      });
+    }
+
+    const minimalUser = {
+      id_user: user.id_user,
+      nama: user.nama,
+      role: user.role,
+    };
+
+    const token = jwt.sign(minimalUser, getJwtSecret(), {
+      expiresIn: process.env.JWT_EXPIRES_IN || '8h',
+    });
+
+    return res.status(200).json({
+      token,
+      user: minimalUser,
+    });
+  } catch (err) {
+    console.error('Login error:', err.message);
+    return res.status(500).json({
+      message: 'Terjadi kesalahan pada server. Silakan coba lagi.',
+    });
+  }
+});
+
+router.get('/me', authenticateToken, (req, res) => {
+  return res.status(200).json({
+    user: req.user,
+  });
+});
+
+module.exports = router;

@@ -1,0 +1,165 @@
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import apiClient, { setUnauthorizedHandler } from '../api/client';
+import {
+  clearSession,
+  getStoredToken,
+  getStoredUser,
+  getTokenRemainingMs,
+  isTokenExpired,
+  saveSession,
+} from '../utils/auth';
+
+const AuthContext = createContext(null);
+
+const EXPIRED_SESSION_MESSAGE = 'Sesi Anda telah berakhir, silakan masuk kembali.';
+
+export function AuthProvider({ children }) {
+  const [token, setToken] = useState(null);
+  const [user, setUser] = useState(null);
+  const [isInitializing, setIsInitializing] = useState(true);
+  const [sessionNotice, setSessionNotice] = useState('');
+  const expiryTimerRef = useRef(null);
+
+  const clearExpiryTimer = useCallback(() => {
+    if (expiryTimerRef.current) {
+      clearTimeout(expiryTimerRef.current);
+      expiryTimerRef.current = null;
+    }
+  }, []);
+
+  const logout = useCallback(
+    (reason = '') => {
+      clearExpiryTimer();
+      clearSession();
+      setToken(null);
+      setUser(null);
+      setSessionNotice(reason);
+    },
+    [clearExpiryTimer]
+  );
+
+  const scheduleExpiryLogout = useCallback(
+    (jwtToken) => {
+      clearExpiryTimer();
+      const remainingMs = getTokenRemainingMs(jwtToken);
+      if (remainingMs <= 0) {
+        logout(EXPIRED_SESSION_MESSAGE);
+        return;
+      }
+      // Batasi setTimeout agar tidak overflow 32-bit integer (~24.8 hari)
+      const safeDelay = Math.min(remainingMs, 2147483647);
+      expiryTimerRef.current = setTimeout(() => {
+        logout(EXPIRED_SESSION_MESSAGE);
+      }, safeDelay);
+    },
+    [clearExpiryTimer, logout]
+  );
+
+  // Daftarkan handler global untuk respons 401 (token habis / tidak valid)
+  useEffect(() => {
+    setUnauthorizedHandler((message) => {
+      logout(message || EXPIRED_SESSION_MESSAGE);
+    });
+    return () => setUnauthorizedHandler(null);
+  }, [logout]);
+
+  // Pulihkan & verifikasi sesi saat aplikasi pertama kali dimuat
+  useEffect(() => {
+    let isMounted = true;
+
+    async function hydrateSession() {
+      const savedToken = getStoredToken();
+      const savedUser = getStoredUser();
+
+      if (!savedToken || !savedUser) {
+        clearSession();
+        if (isMounted) setIsInitializing(false);
+        return;
+      }
+
+      if (isTokenExpired(savedToken)) {
+        clearSession();
+        if (isMounted) {
+          setSessionNotice(EXPIRED_SESSION_MESSAGE);
+          setIsInitializing(false);
+        }
+        return;
+      }
+
+      setToken(savedToken);
+      setUser(savedUser);
+      scheduleExpiryLogout(savedToken);
+
+      try {
+        const { data } = await apiClient.get('/auth/me');
+        if (isMounted && data?.user) {
+          setUser(data.user);
+          saveSession(savedToken, data.user);
+        }
+      } catch (err) {
+        // Jika 401, interceptor sudah otomatis memanggil logout() + redirect ke /login.
+        // Jika server sedang mati/offline, jangan bikin layar putih.
+        if (isMounted && !err.response) {
+          console.warn('Tidak dapat memverifikasi sesi ke server:', err.message);
+        }
+      } finally {
+        if (isMounted) setIsInitializing(false);
+      }
+    }
+
+    hydrateSession();
+
+    return () => {
+      isMounted = false;
+      clearExpiryTimer();
+    };
+  }, [clearExpiryTimer, scheduleExpiryLogout]);
+
+  const login = useCallback(
+    async (email, password) => {
+      const normalizedEmail = email.trim().toLowerCase();
+      const { data } = await apiClient.post('/auth/login', {
+        email: normalizedEmail,
+        password,
+      });
+
+      if (!data?.token || !data?.user?.role) {
+        throw new Error('Respons server tidak lengkap.');
+      }
+
+      saveSession(data.token, data.user);
+      setToken(data.token);
+      setUser(data.user);
+      setSessionNotice('');
+      scheduleExpiryLogout(data.token);
+
+      return data.user;
+    },
+    [scheduleExpiryLogout]
+  );
+
+  const clearSessionNotice = useCallback(() => {
+    setSessionNotice('');
+  }, []);
+
+  const value = {
+    token,
+    user,
+    isAuthenticated: Boolean(token && user),
+    isInitializing,
+    sessionNotice,
+    login,
+    logout,
+    clearSessionNotice,
+  };
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+export function useAuth() {
+  const ctx = useContext(AuthContext);
+  if (!ctx) {
+    throw new Error('useAuth harus digunakan di dalam <AuthProvider>.');
+  }
+  return ctx;
+}

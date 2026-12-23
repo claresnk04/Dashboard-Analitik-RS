@@ -1,0 +1,63 @@
+require('dotenv').config();
+
+const express = require('express');
+const cors = require('cors');
+const authRoutes = require('./routes/auth');
+const moduleRoutes = require('./routes/modules');
+
+const app = express();
+const PORT = Number(process.env.PORT) || 5000;
+
+const allowedOrigins = (process.env.CORS_ORIGIN || 'http://localhost:5173,http://127.0.0.1:5173')
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
+app.use(
+  cors({
+    origin(origin, callback) {
+      // Izinkan request tanpa Origin (misal curl / Postman / server-to-server)
+      if (!origin || allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+      const corsError = new Error(`Origin ${origin} tidak diizinkan oleh kebijakan CORS.`);
+      corsError.status = 403;
+      return callback(corsError);
+    },
+    credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
+  })
+);
+
+app.use(express.json({ limit: '1mb' }));
+
+app.get('/api/health', (_req, res) => {
+  res.status(200).json({ status: 'ok', service: 'dashboard-analitik-rs-backend' });
+});
+
+app.use('/api/auth', authRoutes);
+app.use('/api', moduleRoutes);
+
+app.use((_req, res) => {
+  res.status(404).json({ message: 'Endpoint tidak ditemukan.' });
+});
+
+app.use((err, _req, res, _next) => {
+  const status = err.status || 500;
+  console.error('Server error:', err.message);
+  res.status(status).json({
+    message: status === 403
+      ? err.message
+      : 'Terjadi kesalahan pada server.',
+  });
+});
+
+if (require.main === module) {
+  app.listen(PORT, () => {
+    console.log(`Backend berjalan di http://localhost:${PORT}`);
+    console.log(`CORS diizinkan untuk: ${allowedOrigins.join(', ')}`);
+  });
+}
+
+module.exports = app;

@@ -1,0 +1,61 @@
+import React from 'react';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { Loader2 } from 'lucide-react';
+import { AuthProvider, useAuth } from './context/AuthContext';
+import ErrorBoundary from './components/ErrorBoundary';
+import ProtectedRoute from './components/ProtectedRoute';
+import LoginPage from './pages/LoginPage';
+import BerandaPage from './pages/BerandaPage';
+import FarmasiPage from './pages/FarmasiPage';
+import { getHomeRouteForRole } from './utils/auth';
+
+function RootRedirect() {
+  const { isAuthenticated, isInitializing, user } = useAuth();
+
+  if (isInitializing) {
+    return (
+      <div className="center-loader" role="status">
+        <Loader2 size={24} className="spin" />
+        <span>Memuat aplikasi...</span>
+      </div>
+    );
+  }
+
+  if (isAuthenticated && user) {
+    return <Navigate to={getHomeRouteForRole(user.role)} replace />;
+  }
+
+  return <Navigate to="/login" replace />;
+}
+
+export default function App() {
+  return (
+    <ErrorBoundary>
+      <AuthProvider>
+        <BrowserRouter>
+          <Routes>
+            <Route path="/" element={<RootRedirect />} />
+            <Route path="/login" element={<LoginPage />} />
+            <Route
+              path="/beranda"
+              element={
+                <ProtectedRoute allowedRoles={['manajemen', 'admin_it']}>
+                  <BerandaPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/farmasi"
+              element={
+                <ProtectedRoute allowedRoles={['manajemen', 'farmasi', 'admin_it']}>
+                  <FarmasiPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route path="*" element={<RootRedirect />} />
+          </Routes>
+        </BrowserRouter>
+      </AuthProvider>
+    </ErrorBoundary>
+  );
+}
