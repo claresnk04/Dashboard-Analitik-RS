@@ -11,6 +11,18 @@ CREATE TABLE users (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE push_subscriptions (
+    id_subscription BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    id_user INT NOT NULL,
+    endpoint TEXT NOT NULL,
+    endpoint_hash CHAR(64) NOT NULL UNIQUE,
+    p256dh VARCHAR(255) NOT NULL,
+    auth VARCHAR(255) NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (id_user) REFERENCES users(id_user) ON DELETE CASCADE
+);
+
 CREATE TABLE unit_poli (
     id_poli INT AUTO_INCREMENT PRIMARY KEY,
     nama_poli VARCHAR(100) NOT NULL,
@@ -63,11 +75,13 @@ CREATE TABLE transaksi_logistik (
 
 CREATE TABLE notifikasi_kritis (
     id_notif INT AUTO_INCREMENT PRIMARY KEY,
+    id_poli INT NULL,
     kategori VARCHAR(20) NOT NULL, -- 'stok', 'bor', 'igd'
     pesan TEXT NOT NULL,
     level VARCHAR(15) NOT NULL, -- 'waspada', 'kritis'
     status_baca BOOLEAN NOT NULL DEFAULT FALSE,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (id_poli) REFERENCES unit_poli(id_poli) ON DELETE SET NULL
 );
 
 CREATE TABLE hasil_prediksi (

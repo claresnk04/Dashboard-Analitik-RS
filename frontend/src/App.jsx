@@ -2,10 +2,14 @@ import React from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { NotificationProvider } from './context/NotificationContext';
+import { DashboardProvider } from './context/DashboardContext';
 import ErrorBoundary from './components/ErrorBoundary';
 import ProtectedRoute from './components/ProtectedRoute';
 import LoginPage from './pages/LoginPage';
 import BerandaPage from './pages/BerandaPage';
+import PelayananPage from './pages/PelayananPage';
+import TempatTidurPage from './pages/TempatTidurPage';
 import FarmasiPage from './pages/FarmasiPage';
 import { getHomeRouteForRole } from './utils/auth';
 
@@ -33,27 +37,47 @@ export default function App() {
     <ErrorBoundary>
       <AuthProvider>
         <BrowserRouter>
-          <Routes>
-            <Route path="/" element={<RootRedirect />} />
-            <Route path="/login" element={<LoginPage />} />
-            <Route
-              path="/beranda"
-              element={
-                <ProtectedRoute allowedRoles={['manajemen', 'admin_it']}>
-                  <BerandaPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/farmasi"
-              element={
-                <ProtectedRoute allowedRoles={['manajemen', 'farmasi', 'admin_it']}>
-                  <FarmasiPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route path="*" element={<RootRedirect />} />
-          </Routes>
+          <DashboardProvider>
+            <NotificationProvider>
+              <Routes>
+                <Route path="/" element={<RootRedirect />} />
+                <Route path="/login" element={<LoginPage />} />
+                <Route
+                  path="/beranda"
+                  element={
+                    <ProtectedRoute allowedRoles={['manajemen', 'admin_it']}>
+                      <BerandaPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/pelayanan"
+                  element={
+                    <ProtectedRoute allowedRoles={['manajemen', 'admin_it']}>
+                      <PelayananPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/tempat-tidur"
+                  element={
+                    <ProtectedRoute allowedRoles={['manajemen', 'admin_it']}>
+                      <TempatTidurPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/farmasi"
+                  element={
+                    <ProtectedRoute allowedRoles={['manajemen', 'farmasi', 'admin_it']}>
+                      <FarmasiPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route path="*" element={<RootRedirect />} />
+              </Routes>
+            </NotificationProvider>
+          </DashboardProvider>
         </BrowserRouter>
       </AuthProvider>
     </ErrorBoundary>

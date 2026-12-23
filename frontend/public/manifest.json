@@ -1,0 +1,10 @@
+{
+  "name": "Dashboard Analitik RS",
+  "short_name": "Analitik RS",
+  "description": "Sistem Monitoring Operasional Rumah Sakit (PWA)",
+  "start_url": "/beranda",
+  "display": "standalone",
+  "background_color": "#fdfdfb",
+  "theme_color": "#5f822d",
+  "lang": "id"
+}

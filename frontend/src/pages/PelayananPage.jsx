@@ -1,0 +1,639 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { AlertCircle, FilePlus2, Pencil, RefreshCw, X } from 'lucide-react';
+import AppShell from '../components/AppShell';
+import UnitFilterControl, { getUnitPoliIds } from '../components/UnitFilterControl';
+import apiClient from '../api/client';
+import { useAuth } from '../context/AuthContext';
+import { useDashboard } from '../context/DashboardContext';
+import { useNotifications } from '../context/NotificationContext';
+
+function getTodayDate() {
+  const date = new Date();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${date.getFullYear()}-${month}-${day}`;
+}
+
+function summarizeUnits(items) {
+  const units = new Map();
+  items.forEach((item) => {
+    const key = String(item.id_poli ?? item.nama_poli);
+    const summary = units.get(key) || {
+      id: key,
+      nama: item.nama_poli,
+      pasien: 0,
+      target: 0,
+      staf: 0,
+      tungguWeighted: 0,
+      pasienDenganWaktuTunggu: 0,
+      latestRecord: item,
+    };
+
+    if (!summary.latestRecord) summary.latestRecord = item;
+    const pasien = Number(item.jumlah_pasien) || 0;
+    const target = Number(item.target_pasien_harian) || 0;
+    summary.pasien += pasien;
+    summary.target += target;
+    summary.staf += Number(item.jumlah_staf_jaga) || 0;
+    if (item.rata_rata_tunggu_menit !== null && item.rata_rata_tunggu_menit !== undefined) {
+      summary.tungguWeighted += Number(item.rata_rata_tunggu_menit) * pasien;
+      summary.pasienDenganWaktuTunggu += pasien;
+    }
+
+    units.set(key, summary);
+  });
+
+  return Array.from(units.values()).map((unit) => ({
+    ...unit,
+    rasio: unit.staf > 0 ? unit.pasien / unit.staf : null,
+    waktuTunggu:
+      unit.pasienDenganWaktuTunggu > 0
+        ? unit.tungguWeighted / unit.pasienDenganWaktuTunggu
+        : null,
+  }));
+}
+
+function WaitingTimeChart({ items }) {
+  const pointsByDate = new Map();
+  items
+    .filter((item) => item.jenis_unit === 'igd' && item.rata_rata_tunggu_menit !== null)
+    .forEach((item) => {
+      const date = String(item.tanggal).slice(0, 10);
+      const current = pointsByDate.get(date) || { weighted: 0, patients: 0 };
+      const patients = Number(item.jumlah_pasien) || 0;
+      current.weighted += Number(item.rata_rata_tunggu_menit) * patients;
+      current.patients += patients;
+      pointsByDate.set(date, current);
+    });
+
+  const values = Array.from(pointsByDate.entries())
+    .sort(([dateA], [dateB]) => dateA.localeCompare(dateB))
+    .map(([date, value]) => ({
+      label: new Date(`${date}T00:00:00`).toLocaleDateString('id-ID', {
+        day: '2-digit',
+        month: 'short',
+      }),
+      value: value.patients > 0 ? value.weighted / value.patients : 0,
+    }));
+
+  if (values.length === 0) {
+    return <div className="chart-empty">Belum ada data waktu tunggu IGD pada periode ini.</div>;
+  }
+
+  const width = 640;
+  const height = 220;
+  const padX = 44;
+  const padTop = 22;
+  const padBottom = 34;
+  const chartHeight = height - padTop - padBottom;
+  const maxValue = Math.max(6, ...values.map((item) => item.value));
+  const points = values.map((item, index) => {
+    const x = values.length === 1 ? width / 2 : padX + (index / (values.length - 1)) * (width - padX * 2);
+    const y = padTop + chartHeight - (item.value / maxValue) * chartHeight;
+    return { ...item, x, y };
+  });
+  const line = points.map((point, index) => `${index ? 'L' : 'M'} ${point.x} ${point.y}`).join(' ');
+  const standardY = padTop + chartHeight - (5 / maxValue) * chartHeight;
+
+  return (
+    <>
+      <div className="chart-legend">
+        <span><i className="legend-dot legend-dot--wait" />Waktu tunggu</span>
+        <span><i className="legend-line legend-line--standard" />Standar ≤ 5 mnt</span>
+      </div>
+      <svg
+        className="service-line-chart"
+        viewBox={`0 0 ${width} ${height}`}
+        role="img"
+        aria-label="Tren waktu tunggu IGD berdasarkan tanggal"
+      >
+        {[0, 2.5, 5].map((value) => {
+          const y = padTop + chartHeight - (value / maxValue) * chartHeight;
+          return (
+            <g key={value}>
+              <line x1={padX} x2={width - padX} y1={y} y2={y} stroke="#e4e9df" />
+              <text x={padX - 10} y={y + 4} textAnchor="end" className="chart-axis-label">
+                {value}
+              </text>
+            </g>
+          );
+        })}
+        <line
+          x1={padX}
+          x2={width - padX}
+          y1={standardY}
+          y2={standardY}
+          stroke="#d19a41"
+          strokeDasharray="6 5"
+          strokeWidth="2"
+        />
+        <path d={line} fill="none" stroke="#4b6b1e" strokeWidth="3" strokeLinejoin="round" />
+        {points.map((point) => (
+          <g key={point.label}>
+            <circle cx={point.x} cy={point.y} r="4.5" fill="#4b6b1e" stroke="#fff" strokeWidth="2" />
+            <text x={point.x} y={height - 10} textAnchor="middle" className="chart-axis-label">
+              {point.label}
+            </text>
+          </g>
+        ))}
+      </svg>
+      <p className="chart-data-note">Data tersedia per hari; pencatatan per shift belum tersedia.</p>
+    </>
+  );
+}
+
+export default function PelayananPage() {
+  const { user } = useAuth();
+  const { refreshNotifications } = useNotifications();
+  const {
+    period,
+    unitFilter,
+    setUnitFilter,
+    setFilterOpen,
+    units,
+    unitsLoading,
+    unitsError,
+  } = useDashboard();
+  const canEdit = user?.role === 'admin_it';
+
+  const [items, setItems] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [editingRecord, setEditingRecord] = useState(null);
+  const [showVisitModal, setShowVisitModal] = useState(false);
+  const [savingVisit, setSavingVisit] = useState(false);
+  const [visitForm, setVisitForm] = useState({
+    id_poli: '',
+    tanggal: getTodayDate(),
+    jumlah_pasien: '',
+    rata_rata_tunggu_menit: '',
+    jumlah_staf_jaga: '',
+  });
+
+  const loadPelayanan = useCallback(async () => {
+    if (unitsLoading) return;
+    const idPoli = getUnitPoliIds(units, unitFilter);
+    if (!idPoli) {
+      setItems([]);
+      setError(unitsError || 'Unit yang dipilih belum tersedia di database.');
+      setLoading(false);
+      return;
+    }
+
+    setLoading(true);
+    setError(unitsError);
+    try {
+      const { data } = await apiClient.get('/pelayanan', {
+        params: {
+          periode: period,
+          id_poli: idPoli,
+        },
+      });
+      setItems(Array.isArray(data?.items) ? data.items : []);
+    } catch (err) {
+      if (err.response?.status === 401) return;
+      setError(
+        !err.response
+          ? 'Gagal terhubung ke server, coba lagi.'
+          : err.response.data?.message || 'Gagal memuat data pelayanan & IGD.'
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [period, unitFilter, units, unitsError, unitsLoading]);
+
+  useEffect(() => {
+    loadPelayanan();
+  }, [loadPelayanan]);
+
+  const filteredItems = items;
+  const unitSummaries = useMemo(() => summarizeUnits(filteredItems), [filteredItems]);
+  const totalPatients = filteredItems.reduce(
+    (sum, item) => sum + (Number(item.jumlah_pasien) || 0),
+    0
+  );
+  const totalTarget = filteredItems.reduce(
+    (sum, item) => sum + (Number(item.target_pasien_harian) || 0),
+    0
+  );
+  const waitItems = filteredItems.filter(
+    (item) => item.jenis_unit === 'igd' && item.rata_rata_tunggu_menit !== null
+  );
+  const weightedWait = waitItems.reduce(
+    (sum, item) => sum + Number(item.rata_rata_tunggu_menit) * (Number(item.jumlah_pasien) || 0),
+    0
+  );
+  const waitPatients = waitItems.reduce(
+    (sum, item) => sum + (Number(item.jumlah_pasien) || 0),
+    0
+  );
+  const averageWait = waitPatients > 0 ? weightedWait / waitPatients : null;
+  const achievement = totalTarget > 0 ? (totalPatients / totalTarget) * 100 : null;
+  const chartMax = Math.max(
+    1,
+    ...unitSummaries.flatMap((unit) => [unit.pasien, unit.target])
+  );
+
+  const unitFilterContent = (
+    <div className="dashboard-unit-filter-group">
+      <div className="dashboard-filter-heading">Poli / Unit</div>
+      <UnitFilterControl
+        units={units}
+        value={unitFilter}
+        onChange={(value) => {
+          setUnitFilter(value);
+          setFilterOpen(false);
+        }}
+      />
+    </div>
+  );
+
+  const openNewVisit = () => {
+    setEditingRecord(null);
+    setVisitForm({
+      id_poli: units[0] ? String(units[0].id_poli) : '',
+      tanggal: getTodayDate(),
+      jumlah_pasien: '',
+      rata_rata_tunggu_menit: '',
+      jumlah_staf_jaga: '',
+    });
+    setError('');
+    setShowVisitModal(true);
+  };
+
+  const openEditVisit = (record) => {
+    if (!record) return;
+    setEditingRecord(record);
+    setVisitForm({
+      id_poli: String(record.id_poli),
+      tanggal: String(record.tanggal).slice(0, 10),
+      jumlah_pasien: String(record.jumlah_pasien),
+      rata_rata_tunggu_menit:
+        record.rata_rata_tunggu_menit === null ? '' : String(record.rata_rata_tunggu_menit),
+      jumlah_staf_jaga: String(record.jumlah_staf_jaga || 0),
+    });
+    setError('');
+    setShowVisitModal(true);
+  };
+
+  const submitVisit = async (event) => {
+    event.preventDefault();
+    const payload = {
+      ...visitForm,
+      id_poli: Number(visitForm.id_poli),
+      jumlah_pasien: Number(visitForm.jumlah_pasien),
+      jumlah_staf_jaga: Number(visitForm.jumlah_staf_jaga),
+      rata_rata_tunggu_menit:
+        visitForm.rata_rata_tunggu_menit === ''
+          ? null
+          : Number(visitForm.rata_rata_tunggu_menit),
+    };
+    setSavingVisit(true);
+    setError('');
+    try {
+      if (editingRecord) {
+        await apiClient.put(`/pelayanan/${editingRecord.id_kunjungan}`, payload);
+      } else {
+        await apiClient.post('/pelayanan', payload);
+      }
+      setShowVisitModal(false);
+      await Promise.all([loadPelayanan(), refreshNotifications()]);
+    } catch (err) {
+      if (err.response?.status === 401) return;
+      setError(
+        !err.response
+          ? 'Gagal terhubung ke server, coba lagi.'
+          : err.response.data?.message || 'Gagal menyimpan data kunjungan.'
+      );
+    } finally {
+      setSavingVisit(false);
+    }
+  };
+
+  const selectedUnit = units.find((unit) => String(unit.id_poli) === visitForm.id_poli);
+
+  return (
+    <AppShell canEdit={canEdit} unitFilterContent={unitFilterContent}>
+      <div className="page-header">
+        <div>
+          <h2 className="page-title">Pelayanan &amp; IGD</h2>
+          <p className="page-subtitle">
+            Pantau kunjungan, target poli, dan waktu tunggu IGD.
+          </p>
+        </div>
+        <div className="page-header-actions">
+          <button type="button" className="btn-outline" onClick={loadPelayanan} disabled={loading}>
+            <RefreshCw size={14} className={loading ? 'spin' : ''} />
+            <span>Muat Ulang</span>
+          </button>
+          {canEdit && (
+            <button
+              type="button"
+              className="btn-primary"
+              onClick={openNewVisit}
+              disabled={units.length === 0 || unitsLoading}
+            >
+              <FilePlus2 size={14} />
+              <span>Input Harian</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {error && (
+        <div className="alert-box alert-box--danger" role="alert">
+          <AlertCircle size={16} />
+          <span>{error}</span>
+        </div>
+      )}
+
+      <section className="unit-filter-row desktop-unit-filter-row" aria-label="Filter unit pelayanan">
+        <UnitFilterControl
+          units={units}
+          value={unitFilter}
+          onChange={setUnitFilter}
+        />
+      </section>
+
+      <section className="kpi-grid pelayanan-kpi-grid" aria-label="Ringkasan pelayanan">
+        <article className="kpi-card">
+          <span className="kpi-label">Pasien Masuk</span>
+          <strong className="kpi-value">
+            {loading ? '—' : totalPatients.toLocaleString('id-ID')}
+          </strong>
+          <span className="kpi-helper">Total pada unit terpilih</span>
+        </article>
+        <article className="kpi-card">
+          <span className="kpi-label">Rata-rata Waktu Tunggu IGD</span>
+          <strong className="kpi-value">
+            {loading || averageWait === null ? '—' : `${averageWait.toFixed(1)} mnt`}
+          </strong>
+          <span
+            className={`status-chip ${
+              averageWait === null
+                ? 'status-chip--neutral'
+                : averageWait <= 5
+                  ? 'status-chip--ok'
+                  : 'status-chip--critical'
+            }`}
+          >
+            {averageWait === null ? 'Belum ada data' : averageWait <= 5 ? 'Aman · ≤ 5 mnt' : 'Kritis · > 5 mnt'}
+          </span>
+        </article>
+        <article className="kpi-card">
+          <span className="kpi-label">Pencapaian Target Poli</span>
+          <strong className="kpi-value">
+            {loading || achievement === null ? '—' : `${achievement.toFixed(1)}%`}
+          </strong>
+          <span className="kpi-helper">
+            {unitSummaries.length} unit aktif · target {totalTarget.toLocaleString('id-ID')}
+          </span>
+        </article>
+      </section>
+
+      <section className="service-chart-grid" aria-label="Grafik pelayanan">
+        <article className="pwa-section-card service-chart-card">
+          <div className="pwa-section-header">
+            <div>
+              <span className="section-eyebrow">IGD</span>
+              <h2 className="pwa-section-title">Waktu Tunggu IGD</h2>
+            </div>
+            <span className="chart-unit-label">Menit</span>
+          </div>
+          <WaitingTimeChart items={filteredItems} />
+        </article>
+
+        <article className="pwa-section-card service-chart-card">
+          <div className="pwa-section-header">
+            <div>
+              <span className="section-eyebrow">RAWAT JALAN</span>
+              <h2 className="pwa-section-title">Produktivitas Poli vs Target</h2>
+            </div>
+            <div className="chart-legend">
+              <span><i className="legend-dot legend-dot--actual" />Aktual</span>
+              <span><i className="legend-dot legend-dot--target" />Target</span>
+            </div>
+          </div>
+          {unitSummaries.length === 0 ? (
+            <div className="chart-empty">Belum ada data pada unit dan periode ini.</div>
+          ) : (
+            <div className="unit-bar-chart">
+              {unitSummaries.map((unit) => (
+                <div className="unit-bar-row" key={unit.id}>
+                  <span className="unit-bar-label" title={unit.nama}>{unit.nama}</span>
+                  <div className="unit-bar-track">
+                    <span
+                      className="unit-bar unit-bar--actual"
+                      style={{ width: `${(unit.pasien / chartMax) * 100}%` }}
+                    />
+                    <span
+                      className="unit-bar unit-bar--target"
+                      style={{ width: `${(unit.target / chartMax) * 100}%` }}
+                    />
+                  </div>
+                  <span className="unit-bar-value">{unit.pasien}/{unit.target || '—'}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </article>
+      </section>
+
+      <section className="pwa-section-card performance-section">
+        <div className="pwa-section-header">
+          <div>
+            <span className="section-eyebrow">EVALUASI OPERASIONAL</span>
+            <h2 className="pwa-section-title">Evaluasi Performa Tim &amp; Unit Poli</h2>
+          </div>
+          <span className="table-count">{unitSummaries.length} unit</span>
+        </div>
+        <div className="table-wrap">
+          <table className="data-table performance-table">
+            <thead>
+              <tr>
+                <th>Nama Poli / Unit</th>
+                <th>Pasien Masuk</th>
+                <th>Target Harian</th>
+                <th>Staf / Dokter Jaga</th>
+                <th>Rasio Beban Kerja</th>
+                <th>Status KPI</th>
+                {canEdit && <th>Aksi</th>}
+              </tr>
+            </thead>
+            <tbody>
+              {loading ? (
+                <tr><td colSpan={canEdit ? 7 : 6} className="table-state">Memuat data pelayanan...</td></tr>
+              ) : unitSummaries.length === 0 ? (
+                <tr><td colSpan={canEdit ? 7 : 6} className="table-state">Belum ada data pada filter ini.</td></tr>
+              ) : (
+                unitSummaries.map((unit) => {
+                  const unitWaitIsCritical = unit.waktuTunggu !== null && unit.waktuTunggu > 5;
+                  const status = unitWaitIsCritical
+                    ? { label: 'Kritis', className: 'status-chip--critical' }
+                    : unit.target === 0
+                      ? { label: 'Target belum diatur', className: 'status-chip--neutral' }
+                      : unit.pasien >= unit.target
+                        ? { label: 'Aman · target tercapai', className: 'status-chip--ok' }
+                        : { label: 'Waspada · di bawah target', className: 'status-chip--warning' };
+
+                  return (
+                    <tr key={unit.id}>
+                      <td className="table-primary-cell">{unit.nama}</td>
+                      <td>{unit.pasien.toLocaleString('id-ID')}</td>
+                      <td>{unit.target.toLocaleString('id-ID')}</td>
+                      <td>{unit.staf.toLocaleString('id-ID')}</td>
+                      <td>{unit.rasio === null ? '—' : `${unit.rasio.toFixed(1)} pasien/staf`}</td>
+                      <td><span className={`status-chip ${status.className}`}>{status.label}</span></td>
+                      {canEdit && (
+                        <td>
+                          <button
+                            type="button"
+                            className="stock-edit-btn"
+                            onClick={() => openEditVisit(unit.latestRecord)}
+                            disabled={!unit.latestRecord}
+                            aria-label={`Edit kunjungan ${unit.nama}`}
+                            title="Edit kunjungan terbaru"
+                          >
+                            <Pencil size={14} />
+                          </button>
+                        </td>
+                      )}
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {canEdit && showVisitModal && (
+        <div
+          className="modal-backdrop"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && !savingVisit) setShowVisitModal(false);
+          }}
+        >
+          <section
+            className="edit-stock-card visit-entry-card"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="visit-entry-title"
+          >
+            <div className="edit-stock-heading">
+              <div>
+                <span className="section-eyebrow">DATA PELAYANAN</span>
+                <h2 id="visit-entry-title">
+                  {editingRecord ? 'Edit Kunjungan Harian' : 'Input Kunjungan Harian'}
+                </h2>
+              </div>
+              <button
+                type="button"
+                className="icon-close-btn"
+                onClick={() => setShowVisitModal(false)}
+                disabled={savingVisit}
+                aria-label="Tutup form kunjungan"
+              >
+                <X size={17} />
+              </button>
+            </div>
+            {error && (
+              <div className="alert-box alert-box--danger" role="alert">
+                <AlertCircle size={16} />
+                <span>{error}</span>
+              </div>
+            )}
+            <form className="visit-entry-form" onSubmit={submitVisit}>
+              <label className="form-label" htmlFor="visit-unit">Poli / Unit</label>
+              <select
+                id="visit-unit"
+                className="form-input visit-modal-input"
+                value={visitForm.id_poli}
+                onChange={(event) => setVisitForm((current) => ({ ...current, id_poli: event.target.value }))}
+                required
+                disabled={savingVisit}
+              >
+                <option value="">Pilih unit</option>
+                {units.map((unit) => (
+                  <option key={unit.id_poli} value={unit.id_poli}>{unit.nama_poli}</option>
+                ))}
+              </select>
+
+              <label className="form-label" htmlFor="visit-date">Tanggal</label>
+              <input
+                id="visit-date"
+                type="date"
+                className="form-input visit-modal-input"
+                value={visitForm.tanggal}
+                onChange={(event) => setVisitForm((current) => ({ ...current, tanggal: event.target.value }))}
+                required
+                disabled={savingVisit}
+              />
+
+              <label className="form-label" htmlFor="visit-patients">Jumlah pasien</label>
+              <input
+                id="visit-patients"
+                type="number"
+                min="0"
+                step="1"
+                className="form-input visit-modal-input"
+                value={visitForm.jumlah_pasien}
+                onChange={(event) => setVisitForm((current) => ({ ...current, jumlah_pasien: event.target.value }))}
+                required
+                disabled={savingVisit}
+              />
+
+              {selectedUnit?.jenis_unit === 'igd' && (
+                <>
+                  <label className="form-label" htmlFor="visit-wait">Rata-rata waktu tunggu (menit)</label>
+                  <input
+                    id="visit-wait"
+                    type="number"
+                    min="0"
+                    max="1440"
+                    step="0.1"
+                    className="form-input visit-modal-input"
+                    value={visitForm.rata_rata_tunggu_menit}
+                    onChange={(event) => setVisitForm((current) => ({
+                      ...current,
+                      rata_rata_tunggu_menit: event.target.value,
+                    }))}
+                    disabled={savingVisit}
+                  />
+                </>
+              )}
+
+              <label className="form-label" htmlFor="visit-staff">Staf / dokter jaga</label>
+              <input
+                id="visit-staff"
+                type="number"
+                min="0"
+                step="1"
+                className="form-input visit-modal-input"
+                value={visitForm.jumlah_staf_jaga}
+                onChange={(event) => setVisitForm((current) => ({ ...current, jumlah_staf_jaga: event.target.value }))}
+                required
+                disabled={savingVisit}
+              />
+
+              <div className="edit-stock-actions">
+                <button
+                  type="button"
+                  className="btn-outline"
+                  onClick={() => setShowVisitModal(false)}
+                  disabled={savingVisit}
+                >
+                  Batal
+                </button>
+                <button type="submit" className="btn-primary" disabled={savingVisit}>
+                  {savingVisit ? 'Menyimpan...' : 'Simpan'}
+                </button>
+              </div>
+            </form>
+          </section>
+        </div>
+      )}
+    </AppShell>
+  );
+}

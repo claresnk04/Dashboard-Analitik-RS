@@ -1,0 +1,93 @@
+require('dotenv').config();
+
+const db = require('../src/config/db');
+
+async function seedDemoData() {
+  try {
+    // 1. Unit / Poli
+    const [existingPoli] = await db.query('SELECT COUNT(*) AS cnt FROM unit_poli');
+    if (existingPoli[0].cnt === 0) {
+      await db.query(
+        `INSERT INTO unit_poli (nama_poli, jenis_unit, target_pasien_harian) VALUES
+         ('IGD', 'igd', 60),
+         ('Poli Penyakit Dalam', 'rawat_jalan', 80),
+         ('ICU', 'rawat_inap', 20),
+         ('Rawat Inap Kelas 1', 'rawat_inap', 40)`
+      );
+      console.log('Seeded unit_poli');
+    }
+
+    const [polis] = await db.query('SELECT id_poli, nama_poli FROM unit_poli');
+    const poliMap = Object.fromEntries(polis.map((p) => [p.nama_poli, p.id_poli]));
+
+    // 2. Kunjungan harian (total ~1,284, waktu tunggu IGD ~4.6 mnt)
+    const [existingKunjungan] = await db.query('SELECT COUNT(*) AS cnt FROM kunjungan_harian');
+    if (existingKunjungan[0].cnt === 0 && poliMap['IGD'] && poliMap['Poli Penyakit Dalam']) {
+      await db.query(
+        `INSERT INTO kunjungan_harian (id_poli, tanggal, jumlah_pasien, rata_rata_tunggu_menit, jumlah_staf_jaga) VALUES
+         (?, DATE_SUB(CURDATE(), INTERVAL 4 DAY), 180, 4.4, 8),
+         (?, DATE_SUB(CURDATE(), INTERVAL 3 DAY), 240, 4.8, 8),
+         (?, DATE_SUB(CURDATE(), INTERVAL 2 DAY), 210, 4.5, 8),
+         (?, DATE_SUB(CURDATE(), INTERVAL 1 DAY), 300, 4.7, 9),
+         (?, CURDATE(), 258, 4.6, 9),
+         (?, CURDATE(), 96, NULL, 4)`,
+        [
+          poliMap['IGD'],
+          poliMap['IGD'],
+          poliMap['IGD'],
+          poliMap['IGD'],
+          poliMap['IGD'],
+          poliMap['Poli Penyakit Dalam'],
+        ]
+      );
+      console.log('Seeded kunjungan_harian');
+    }
+
+    // 3. Tempat tidur (ICU 19/20 = 95.0%, Kelas 1 84/105 = 80.0% -> total 103/125 = 82.4%)
+    const [existingTT] = await db.query('SELECT COUNT(*) AS cnt FROM tempat_tidur');
+    if (existingTT[0].cnt === 0 && poliMap['ICU'] && poliMap['Rawat Inap Kelas 1']) {
+      await db.query(
+        `INSERT INTO tempat_tidur (id_poli, kelas_ruang, total_kapasitas, terisi, tanggal_update) VALUES
+         (?, 'ICU', 20, 19, CURDATE()),
+         (?, 'Kelas 1', 105, 84, CURDATE())`,
+        [poliMap['ICU'], poliMap['Rawat Inap Kelas 1']]
+      );
+      console.log('Seeded tempat_tidur (BOR gabungan 82.4%)');
+    }
+
+    // 4. Logistik Obat
+    const [existingObat] = await db.query('SELECT COUNT(*) AS cnt FROM logistik_obat');
+    if (existingObat[0].cnt === 0) {
+      await db.query(
+        `INSERT INTO logistik_obat (nama_item, kategori, satuan, jumlah, stock_threshold) VALUES
+         ('Amoxicillin 500mg', 'obat', 'strip', 120, 150),
+         ('Paracetamol 500mg', 'obat', 'box', 85, 40),
+         ('Infus RL 500ml', 'alkes', 'botol', 210, 100)`
+      );
+      console.log('Seeded logistik_obat');
+    }
+
+    // 5. Notifikasi Kritis (2 kritis + 1 waspada)
+    const [existingNotif] = await db.query('SELECT COUNT(*) AS cnt FROM notifikasi_kritis');
+    if (existingNotif[0].cnt === 0) {
+      await db.query(
+        `INSERT INTO notifikasi_kritis
+           (kategori, id_poli, pesan, level, status_baca, created_at) VALUES
+         ('bor', ?, 'BOR ICU mencapai 95.0% (19/20)|Melebihi batas aman 85%.', 'kritis', FALSE, DATE_SUB(NOW(), INTERVAL 2 MINUTE)),
+         ('stok', NULL, 'Stok Amoxicillin 120/150 strip|Di bawah buffer stock.', 'kritis', FALSE, DATE_SUB(NOW(), INTERVAL 8 MINUTE)),
+         ('igd', ?, 'Rasio Poli Dalam 24.0 pasien/staf|96 pasien ditangani 4 staf.', 'waspada', FALSE, DATE_SUB(NOW(), INTERVAL 15 MINUTE))`,
+        [poliMap['ICU'] || null, poliMap['Poli Penyakit Dalam'] || null]
+      );
+      console.log('Seeded notifikasi_kritis');
+    }
+
+    console.log('Selesai seeding data demo operasional.');
+  } catch (err) {
+    console.error('Gagal melakukan seeding data demo:', err.message);
+    process.exitCode = 1;
+  } finally {
+    await db.end();
+  }
+}
+
+seedDemoData();

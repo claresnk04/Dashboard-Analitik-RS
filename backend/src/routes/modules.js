@@ -1,8 +1,43 @@
 const express = require('express');
+const crypto = require('crypto');
 const db = require('../config/db');
 const { authenticateToken, authorizeRoles } = require('../middleware/auth');
+const {
+  getPublicKey,
+  sendCriticalPushNotification,
+} = require('../services/push-notifications');
 
 const router = express.Router();
+
+function parseIdPoli(value) {
+  if (value === undefined || value === null || value === '' || value === 'semua') {
+    return { ids: null };
+  }
+
+  const parsedIds = String(value).split(',').map(Number);
+  if (parsedIds.some((id) => !Number.isInteger(id) || id <= 0)) {
+    return { error: 'Filter id_poli tidak valid.' };
+  }
+  return { ids: [...new Set(parsedIds)] };
+}
+
+async function insertCriticalNotification(connection, { id_poli, kategori, pesan }) {
+  const [result] = await connection.execute(
+    `INSERT INTO notifikasi_kritis (id_poli, kategori, pesan, level, status_baca)
+     VALUES (?, ?, ?, 'kritis', FALSE)`,
+    [id_poli || null, kategori, pesan]
+  );
+  return result.insertId;
+}
+
+async function sendPushSafely(payload) {
+  try {
+    return await sendCriticalPushNotification(payload);
+  } catch (err) {
+    console.error('Gagal mengirim notifikasi Web Push:', err.message);
+    return { sent: 0, failed: 1, warning: 'Web Push gagal dikirim.' };
+  }
+}
 
 // Semua endpoint modul wajib autentikasi JWT
 router.use(authenticateToken);
@@ -10,14 +45,73 @@ router.use(authenticateToken);
 // Beranda: dapat diakses manajemen (read-only) dan admin_it (mode edit)
 router.get('/beranda', authorizeRoles('manajemen', 'admin_it'), async (req, res) => {
   try {
+    const periode = ['harian', 'bulanan', 'tahunan'].includes(req.query.periode)
+      ? req.query.periode
+      : 'harian';
+    const parsedIdPoli = parseIdPoli(req.query.id_poli);
+    if (parsedIdPoli.error) {
+      return res.status(400).json({ message: parsedIdPoli.error });
+    }
+
+    const dateFilter = periode === 'harian'
+      ? 'tanggal = CURDATE()'
+      : periode === 'bulanan'
+        ? `tanggal >= DATE_FORMAT(CURDATE(), '%Y-%m-01')
+           AND tanggal < DATE_ADD(LAST_DAY(CURDATE()), INTERVAL 1 DAY)`
+        : `tanggal >= MAKEDATE(YEAR(CURDATE()), 1)
+           AND tanggal < DATE_ADD(MAKEDATE(YEAR(CURDATE()), 1), INTERVAL 1 YEAR)`;
+
+    const visitIdFilter = parsedIdPoli.ids
+      ? ` AND id_poli IN (${parsedIdPoli.ids.map(() => '?').join(', ')})`
+      : '';
+    const visitParams = parsedIdPoli.ids || [];
     const [[kunjunganRow]] = await db.query(
-      'SELECT COALESCE(SUM(jumlah_pasien), 0) AS total_pasien FROM kunjungan_harian'
+      `SELECT COALESCE(SUM(jumlah_pasien), 0) AS total_pasien
+       FROM kunjungan_harian
+       WHERE ${dateFilter}${visitIdFilter}`,
+      visitParams
     );
     const [[borRow]] = await db.query(
       'SELECT COALESCE(SUM(terisi), 0) AS terisi, COALESCE(SUM(total_kapasitas), 0) AS kapasitas FROM tempat_tidur'
     );
-    const [[notifRow]] = await db.query(
-      'SELECT COUNT(*) AS alert_aktif FROM notifikasi_kritis WHERE status_baca = FALSE'
+    const [[igdRow]] = await db.query(
+      `SELECT COALESCE(ROUND(AVG(k.rata_rata_tunggu_menit), 1), 0) AS avg_tunggu
+       FROM kunjungan_harian k
+       INNER JOIN unit_poli u ON u.id_poli = k.id_poli
+       WHERE u.jenis_unit = 'igd'
+         AND k.rata_rata_tunggu_menit IS NOT NULL
+         AND k.${dateFilter}`
+    );
+    const trendQuery = periode === 'tahunan'
+      ? `SELECT DATE_FORMAT(tanggal, '%Y-%m') AS label, SUM(jumlah_pasien) AS jumlah_pasien
+         FROM kunjungan_harian
+         WHERE ${dateFilter}${visitIdFilter}
+         GROUP BY DATE_FORMAT(tanggal, '%Y-%m')
+         ORDER BY label ASC
+         LIMIT 12`
+      : `SELECT DATE_FORMAT(tanggal, '%d/%m') AS label, SUM(jumlah_pasien) AS jumlah_pasien
+         FROM kunjungan_harian
+         WHERE ${dateFilter}${visitIdFilter}
+         GROUP BY tanggal
+         ORDER BY tanggal ASC
+         ${periode === 'harian' ? 'LIMIT 1' : 'LIMIT 31'}`;
+
+    const [trendRows] = await db.query(trendQuery, visitParams);
+    const trend = trendRows.map((r) => ({
+      label: r.label,
+      jumlah_pasien: Number(r.jumlah_pasien),
+    }));
+
+    const alertIdFilter = parsedIdPoli.ids
+      ? `WHERE id_poli IN (${parsedIdPoli.ids.map(() => '?').join(', ')})`
+      : '';
+    const [alerts] = await db.query(
+      `SELECT id_notif, kategori, pesan, level, status_baca, created_at
+       FROM notifikasi_kritis
+       ${alertIdFilter}
+       ORDER BY status_baca ASC, FIELD(level, 'kritis', 'waspada'), created_at DESC
+       LIMIT 3`,
+      visitParams
     );
 
     const borPersen = borRow.kapasitas > 0
@@ -26,11 +120,14 @@ router.get('/beranda', authorizeRoles('manajemen', 'admin_it'), async (req, res)
 
     return res.json({
       canEdit: req.user.role === 'admin_it',
+      periode,
       ringkasan: {
         total_pasien: Number(kunjunganRow.total_pasien),
         bor_persen: borPersen,
-        alert_aktif: Number(notifRow.alert_aktif),
+        waktu_tunggu_igd: Number(igdRow.avg_tunggu || 0),
       },
+      trend,
+      alerts,
     });
   } catch (err) {
     console.error('Error memuat data beranda:', err.message);
@@ -39,6 +136,503 @@ router.get('/beranda', authorizeRoles('manajemen', 'admin_it'), async (req, res)
     });
   }
 });
+
+// Notifikasi Kritis (shared header badge & modal)
+router.get('/notifikasi', authorizeRoles('manajemen', 'farmasi', 'admin_it'), async (req, res) => {
+  try {
+    const levelFilter = ['kritis', 'waspada'].includes(req.query.level) ? req.query.level : 'semua';
+    const roleFilter = req.user.role === 'farmasi';
+
+    const whereClauses = [];
+    const params = [];
+
+    if (roleFilter) {
+      whereClauses.push("kategori = 'stok'");
+    }
+
+    const baseWhere = whereClauses.length > 0 ? `WHERE ${whereClauses.join(' AND ')}` : '';
+    const [allRows] = await db.execute(
+      `SELECT id_notif, id_poli, kategori, pesan, level, status_baca, created_at
+       FROM notifikasi_kritis
+       ${baseWhere}
+       ORDER BY status_baca ASC, FIELD(level, 'kritis', 'waspada'), created_at DESC`,
+      params
+    );
+
+    const counts = allRows.reduce(
+      (acc, row) => {
+        acc.semua += 1;
+        if (row.level === 'kritis') acc.kritis += 1;
+        if (row.level === 'waspada') acc.waspada += 1;
+        if (!row.status_baca) acc.unread += 1;
+        return acc;
+      },
+      { semua: 0, kritis: 0, waspada: 0, unread: 0 }
+    );
+
+    const items = levelFilter === 'semua'
+      ? allRows
+      : allRows.filter((row) => row.level === levelFilter);
+
+    return res.json({
+      unread_count: counts.unread,
+      counts: {
+        semua: counts.semua,
+        kritis: counts.kritis,
+        waspada: counts.waspada,
+      },
+      items,
+    });
+  } catch (err) {
+    console.error('Error memuat notifikasi:', err.message);
+    return res.status(500).json({
+      message: 'Gagal memuat notifikasi kritis.',
+    });
+  }
+});
+
+router.get('/notifikasi/push-key', authorizeRoles('manajemen'), (_req, res) => {
+  const vapidPublicKey = getPublicKey();
+  if (!vapidPublicKey) {
+    return res.status(503).json({
+      message: 'Web Push belum dikonfigurasi oleh administrator.',
+    });
+  }
+  return res.json({ public_key: vapidPublicKey });
+});
+
+router.post('/notifikasi/subscription', authorizeRoles('manajemen'), async (req, res) => {
+  const endpoint = req.body?.endpoint;
+  const p256dh = req.body?.keys?.p256dh;
+  const auth = req.body?.keys?.auth;
+
+  if (
+    typeof endpoint !== 'string'
+    || typeof p256dh !== 'string'
+    || typeof auth !== 'string'
+    || !p256dh
+    || !auth
+  ) {
+    return res.status(400).json({ message: 'Data subscription Web Push tidak valid.' });
+  }
+
+  let endpointUrl;
+  try {
+    endpointUrl = new URL(endpoint);
+  } catch {
+    return res.status(400).json({ message: 'Endpoint Web Push tidak valid.' });
+  }
+  if (endpointUrl.protocol !== 'https:') {
+    return res.status(400).json({ message: 'Endpoint Web Push harus menggunakan HTTPS.' });
+  }
+
+  try {
+    const endpointHash = crypto.createHash('sha256').update(endpoint).digest('hex');
+    await db.execute(
+      `INSERT INTO push_subscriptions
+         (id_user, endpoint, endpoint_hash, p256dh, auth)
+       VALUES (?, ?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE
+         id_user = VALUES(id_user),
+         endpoint = VALUES(endpoint),
+         p256dh = VALUES(p256dh),
+         auth = VALUES(auth),
+         updated_at = CURRENT_TIMESTAMP`,
+      [req.user.id_user, endpoint, endpointHash, p256dh, auth]
+    );
+    return res.status(201).json({ message: 'Perangkat berhasil berlangganan notifikasi.' });
+  } catch (err) {
+    console.error('Error menyimpan subscription Web Push:', err.message);
+    return res.status(500).json({ message: 'Gagal menyimpan subscription Web Push.' });
+  }
+});
+
+router.delete('/notifikasi/subscription', authorizeRoles('manajemen'), async (req, res) => {
+  const endpoint = req.body?.endpoint;
+  if (typeof endpoint !== 'string' || !endpoint) {
+    return res.status(400).json({ message: 'Endpoint Web Push tidak valid.' });
+  }
+
+  try {
+    const endpointHash = crypto.createHash('sha256').update(endpoint).digest('hex');
+    await db.execute(
+      'DELETE FROM push_subscriptions WHERE id_user = ? AND endpoint_hash = ?',
+      [req.user.id_user, endpointHash]
+    );
+    return res.json({ message: 'Subscription Web Push dihapus.' });
+  } catch (err) {
+    console.error('Error menghapus subscription Web Push:', err.message);
+    return res.status(500).json({ message: 'Gagal menghapus subscription Web Push.' });
+  }
+});
+
+router.patch('/notifikasi/read-all', authorizeRoles('manajemen', 'farmasi', 'admin_it'), async (req, res) => {
+  try {
+    if (req.user.role === 'farmasi') {
+      await db.execute(
+        "UPDATE notifikasi_kritis SET status_baca = TRUE WHERE status_baca = FALSE AND kategori = 'stok'"
+      );
+    } else {
+      await db.execute(
+        'UPDATE notifikasi_kritis SET status_baca = TRUE WHERE status_baca = FALSE'
+      );
+    }
+
+    return res.json({
+      message: 'Semua notifikasi ditandai sudah dibaca.',
+      unread_count: 0,
+    });
+  } catch (err) {
+    console.error('Error menandai notifikasi dibaca:', err.message);
+    return res.status(500).json({
+      message: 'Gagal menandai notifikasi sudah dibaca.',
+    });
+  }
+});
+
+router.patch('/notifikasi/:id/read', authorizeRoles('manajemen', 'farmasi', 'admin_it'), async (req, res) => {
+  try {
+    const idNotif = Number(req.params.id);
+    if (!Number.isInteger(idNotif) || idNotif <= 0) {
+      return res.status(400).json({ message: 'ID notifikasi tidak valid.' });
+    }
+
+    await db.execute(
+      'UPDATE notifikasi_kritis SET status_baca = TRUE WHERE id_notif = ?',
+      [idNotif]
+    );
+
+    return res.json({ message: 'Notifikasi ditandai sudah dibaca.' });
+  } catch (err) {
+    console.error('Error menandai satu notifikasi:', err.message);
+    return res.status(500).json({
+      message: 'Gagal memperbarui status notifikasi.',
+    });
+  }
+});
+
+router.get('/pelayanan/units', authorizeRoles('manajemen', 'admin_it'), async (_req, res) => {
+  try {
+    const [items] = await db.query(
+      'SELECT id_poli, nama_poli, jenis_unit FROM unit_poli ORDER BY nama_poli ASC'
+    );
+    return res.json({ items });
+  } catch (err) {
+    console.error('Error memuat daftar unit pelayanan:', err.message);
+    return res.status(500).json({
+      message: 'Gagal memuat daftar unit pelayanan.',
+    });
+  }
+});
+
+// Pelayanan & IGD
+router.get('/pelayanan', authorizeRoles('manajemen', 'admin_it'), async (req, res) => {
+  try {
+    const periode = ['harian', 'bulanan', 'tahunan'].includes(req.query.periode)
+      ? req.query.periode
+      : 'harian';
+    const dateFilter = periode === 'harian'
+      ? 'k.tanggal = CURDATE()'
+      : periode === 'bulanan'
+        ? `k.tanggal >= DATE_FORMAT(CURDATE(), '%Y-%m-01')
+           AND k.tanggal < DATE_ADD(LAST_DAY(CURDATE()), INTERVAL 1 DAY)`
+        : `k.tanggal >= MAKEDATE(YEAR(CURDATE()), 1)
+           AND k.tanggal < DATE_ADD(MAKEDATE(YEAR(CURDATE()), 1), INTERVAL 1 YEAR)`;
+    const parsedIdPoli = parseIdPoli(req.query.id_poli);
+    if (parsedIdPoli.error) {
+      return res.status(400).json({ message: parsedIdPoli.error });
+    }
+    const whereClauses = [dateFilter];
+    const params = [];
+    if (parsedIdPoli.ids) {
+      whereClauses.push(`k.id_poli IN (${parsedIdPoli.ids.map(() => '?').join(', ')})`);
+      params.push(...parsedIdPoli.ids);
+    }
+
+    const [rows] = await db.query(
+      `SELECT k.id_kunjungan, u.nama_poli, u.jenis_unit, k.tanggal, k.jumlah_pasien,
+              k.id_poli, u.target_pasien_harian, k.rata_rata_tunggu_menit, k.jumlah_staf_jaga
+       FROM kunjungan_harian k
+       INNER JOIN unit_poli u ON u.id_poli = k.id_poli
+       WHERE ${whereClauses.join(' AND ')}
+       ORDER BY k.tanggal DESC, u.nama_poli ASC
+       LIMIT 500`,
+      params
+    );
+
+    return res.json({
+      canEdit: req.user.role === 'admin_it',
+      items: rows,
+    });
+  } catch (err) {
+    console.error('Error memuat data pelayanan:', err.message);
+    return res.status(500).json({
+      message: 'Gagal memuat data pelayanan & IGD.',
+    });
+  }
+});
+
+// Tempat Tidur (selaras SIRS)
+router.get('/tempat-tidur', authorizeRoles('manajemen', 'admin_it'), async (req, res) => {
+  try {
+    const [rows] = await db.query(
+      `SELECT t.id_tt, t.id_poli, u.nama_poli, t.kelas_ruang, t.total_kapasitas, t.terisi, t.tanggal_update
+       FROM tempat_tidur t
+       INNER JOIN unit_poli u ON u.id_poli = t.id_poli
+       ORDER BY t.kelas_ruang ASC`
+    );
+
+    const items = rows.map((row) => ({
+      ...row,
+      bor_persen: row.total_kapasitas > 0
+        ? Number(((row.terisi / row.total_kapasitas) * 100).toFixed(1))
+        : 0,
+    }));
+
+    return res.json({
+      canEdit: req.user.role === 'admin_it',
+      items,
+    });
+  } catch (err) {
+    console.error('Error memuat data tempat tidur:', err.message);
+    return res.status(500).json({
+      message: 'Gagal memuat data tempat tidur.',
+    });
+  }
+});
+
+router.put('/tempat-tidur/:id', authorizeRoles('admin_it'), async (req, res) => {
+  const idTempatTidur = Number(req.params.id);
+  const terisi = Number(req.body?.terisi);
+  if (!Number.isInteger(idTempatTidur) || idTempatTidur <= 0) {
+    return res.status(400).json({ message: 'ID tempat tidur tidak valid.' });
+  }
+  if (!Number.isInteger(terisi) || terisi < 0) {
+    return res.status(400).json({ message: 'Jumlah terisi harus berupa bilangan bulat >= 0.' });
+  }
+
+  let connection;
+  let room;
+  let notification = null;
+  try {
+    connection = await db.getConnection();
+    await connection.beginTransaction();
+    const [rows] = await connection.execute(
+      `SELECT id_tt, id_poli, kelas_ruang, total_kapasitas, terisi
+       FROM tempat_tidur WHERE id_tt = ? FOR UPDATE`,
+      [idTempatTidur]
+    );
+    room = rows[0];
+    if (!room) {
+      await connection.rollback();
+      return res.status(404).json({ message: 'Data tempat tidur tidak ditemukan.' });
+    }
+    if (terisi > Number(room.total_kapasitas)) {
+      await connection.rollback();
+      return res.status(400).json({
+        message: 'Jumlah terisi tidak boleh melebihi total kapasitas.',
+      });
+    }
+
+    await connection.execute(
+      'UPDATE tempat_tidur SET terisi = ?, tanggal_update = CURDATE() WHERE id_tt = ?',
+      [terisi, idTempatTidur]
+    );
+    const previousBor = Number(room.total_kapasitas) > 0
+      ? (Number(room.terisi) / Number(room.total_kapasitas)) * 100
+      : 0;
+    const nextBor = Number(room.total_kapasitas) > 0
+      ? (terisi / Number(room.total_kapasitas)) * 100
+      : 0;
+    if (previousBor <= 85 && nextBor > 85) {
+      const message = `BOR ${room.kelas_ruang} ${nextBor.toFixed(1)}% (${terisi}/${room.total_kapasitas})|Melebihi batas aman 85%.`;
+      await insertCriticalNotification(connection, {
+        id_poli: room.id_poli,
+        kategori: 'bor',
+        pesan: message,
+      });
+      notification = {
+        title: `BOR ${room.kelas_ruang} kritis`,
+        body: message.replace('|', ' '),
+        url: '/tempat-tidur',
+      };
+    }
+    await connection.commit();
+  } catch (err) {
+    if (connection) await connection.rollback();
+    console.error('Error memperbarui keterisian tempat tidur:', err.message);
+    return res.status(500).json({ message: 'Gagal memperbarui data tempat tidur.' });
+  } finally {
+    if (connection) connection.release();
+  }
+
+  const push = notification ? await sendPushSafely(notification) : null;
+  return res.json({
+    message: 'Data tempat tidur berhasil diperbarui.',
+    item: {
+      id_tt: room.id_tt,
+      terisi,
+      total_kapasitas: Number(room.total_kapasitas),
+      bor_persen: Number(room.total_kapasitas) > 0
+        ? Number(((terisi / Number(room.total_kapasitas)) * 100).toFixed(1))
+        : 0,
+    },
+    ...(notification ? { push } : {}),
+  });
+});
+
+function isValidDateString(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00.000Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+function parseVisitInput(body) {
+  const idPoli = Number(body?.id_poli);
+  const jumlahPasien = Number(body?.jumlah_pasien);
+  const jumlahStaf = Number(body?.jumlah_staf_jaga);
+  const waitValue = body?.rata_rata_tunggu_menit;
+  const waitMinutes = waitValue === '' || waitValue === null || waitValue === undefined
+    ? null
+    : Number(waitValue);
+
+  if (!Number.isInteger(idPoli) || idPoli <= 0) {
+    return { error: 'Pilih poli atau unit yang valid.' };
+  }
+  if (!isValidDateString(body?.tanggal)) {
+    return { error: 'Tanggal harus menggunakan format YYYY-MM-DD yang valid.' };
+  }
+  if (!Number.isInteger(jumlahPasien) || jumlahPasien < 0) {
+    return { error: 'Jumlah pasien harus berupa bilangan bulat >= 0.' };
+  }
+  if (!Number.isInteger(jumlahStaf) || jumlahStaf < 0) {
+    return { error: 'Jumlah staf harus berupa bilangan bulat >= 0.' };
+  }
+  if (
+    waitMinutes !== null
+    && (!Number.isFinite(waitMinutes) || waitMinutes < 0 || waitMinutes > 1440)
+  ) {
+    return { error: 'Waktu tunggu harus berada di antara 0 dan 1440 menit.' };
+  }
+
+  return {
+    value: {
+      id_poli: idPoli,
+      tanggal: body.tanggal,
+      jumlah_pasien: jumlahPasien,
+      jumlah_staf_jaga: jumlahStaf,
+      rata_rata_tunggu_menit: waitMinutes,
+    },
+  };
+}
+
+async function saveVisit(req, res, isUpdate) {
+  const visitId = isUpdate ? Number(req.params.id) : null;
+  if (isUpdate && (!Number.isInteger(visitId) || visitId <= 0)) {
+    return res.status(400).json({ message: 'ID kunjungan tidak valid.' });
+  }
+  const parsed = parseVisitInput(req.body);
+  if (parsed.error) return res.status(400).json({ message: parsed.error });
+
+  let connection;
+  let notification = null;
+  let savedVisit;
+  try {
+    connection = await db.getConnection();
+    await connection.beginTransaction();
+
+    let previousWait = null;
+    if (isUpdate) {
+      const [oldRows] = await connection.execute(
+        'SELECT id_kunjungan, rata_rata_tunggu_menit FROM kunjungan_harian WHERE id_kunjungan = ? FOR UPDATE',
+        [visitId]
+      );
+      if (oldRows.length === 0) {
+        await connection.rollback();
+        return res.status(404).json({ message: 'Data kunjungan tidak ditemukan.' });
+      }
+      previousWait = oldRows[0].rata_rata_tunggu_menit === null
+        ? null
+        : Number(oldRows[0].rata_rata_tunggu_menit);
+    }
+
+    const [unitRows] = await connection.execute(
+      'SELECT id_poli, nama_poli, jenis_unit FROM unit_poli WHERE id_poli = ?',
+      [parsed.value.id_poli]
+    );
+    if (unitRows.length === 0) {
+      await connection.rollback();
+      return res.status(400).json({ message: 'Poli atau unit tidak ditemukan.' });
+    }
+
+    const unit = unitRows[0];
+    const waitMinutes = unit.jenis_unit === 'igd'
+      ? parsed.value.rata_rata_tunggu_menit
+      : null;
+    const values = [
+      parsed.value.id_poli,
+      parsed.value.tanggal,
+      parsed.value.jumlah_pasien,
+      waitMinutes,
+      parsed.value.jumlah_staf_jaga,
+    ];
+
+    if (isUpdate) {
+      await connection.execute(
+        `UPDATE kunjungan_harian
+         SET id_poli = ?, tanggal = ?, jumlah_pasien = ?,
+             rata_rata_tunggu_menit = ?, jumlah_staf_jaga = ?
+         WHERE id_kunjungan = ?`,
+        [...values, visitId]
+      );
+      savedVisit = { id_kunjungan: visitId, ...parsed.value, rata_rata_tunggu_menit: waitMinutes };
+    } else {
+      const [result] = await connection.execute(
+        `INSERT INTO kunjungan_harian
+           (id_poli, tanggal, jumlah_pasien, rata_rata_tunggu_menit, jumlah_staf_jaga)
+         VALUES (?, ?, ?, ?, ?)`,
+        values
+      );
+      savedVisit = { id_kunjungan: result.insertId, ...parsed.value, rata_rata_tunggu_menit: waitMinutes };
+    }
+
+    const crossedWaitThreshold =
+      waitMinutes !== null
+      && waitMinutes > 5.5
+      && (!isUpdate || previousWait === null || previousWait <= 5.5);
+    if (crossedWaitThreshold) {
+      const message = `Waktu tunggu ${unit.nama_poli} ${waitMinutes.toFixed(1)} menit|Melebihi batas aman 5.5 menit.`;
+      await insertCriticalNotification(connection, {
+        id_poli: unit.id_poli,
+        kategori: 'igd',
+        pesan: message,
+      });
+      notification = {
+        title: 'Waktu tunggu IGD kritis',
+        body: message.replace('|', ' '),
+        url: '/pelayanan',
+      };
+    }
+
+    await connection.commit();
+  } catch (err) {
+    if (connection) await connection.rollback();
+    console.error('Error menyimpan kunjungan harian:', err.message);
+    return res.status(500).json({ message: 'Gagal menyimpan data kunjungan harian.' });
+  } finally {
+    if (connection) connection.release();
+  }
+
+  const push = notification ? await sendPushSafely(notification) : null;
+  return res.status(isUpdate ? 200 : 201).json({
+    message: isUpdate ? 'Data kunjungan berhasil diperbarui.' : 'Data kunjungan berhasil ditambahkan.',
+    item: savedVisit,
+    ...(notification ? { push } : {}),
+  });
+}
+
+router.post('/pelayanan', authorizeRoles('admin_it'), (req, res) => saveVisit(req, res, false));
+router.put('/pelayanan/:id', authorizeRoles('admin_it'), (req, res) => saveVisit(req, res, true));
 
 // Farmasi: dapat dilihat oleh manajemen (read-only), farmasi (edit), admin_it (edit)
 router.get('/farmasi', authorizeRoles('manajemen', 'farmasi', 'admin_it'), async (req, res) => {
@@ -59,39 +653,196 @@ router.get('/farmasi', authorizeRoles('manajemen', 'farmasi', 'admin_it'), async
   }
 });
 
+async function applyStockQuantity(connection, item, quantity) {
+  const previous = Number(item.jumlah);
+  const threshold = Number(item.stock_threshold);
+  await connection.execute(
+    'UPDATE logistik_obat SET jumlah = ?, updated_at = CURRENT_TIMESTAMP WHERE id_item = ?',
+    [quantity, item.id_item]
+  );
+
+  const difference = quantity - previous;
+  if (difference !== 0) {
+    await connection.execute(
+      `INSERT INTO transaksi_logistik (id_item, tanggal, jenis, jumlah)
+       VALUES (?, CURDATE(), ?, ?)`,
+      [item.id_item, difference > 0 ? 'masuk' : 'keluar', Math.abs(difference)]
+    );
+  }
+
+  if (previous > threshold && quantity <= threshold) {
+    const message = `Stok ${item.nama_item} ${quantity}/${threshold} ${item.satuan}|Di bawah Tracehold Stock.`;
+    await insertCriticalNotification(connection, {
+      id_poli: null,
+      kategori: 'stok',
+      pesan: message,
+    });
+    return {
+      title: 'Stok kritis',
+      body: message.replace('|', ' '),
+      url: '/farmasi',
+    };
+  }
+  return null;
+}
+
 // Update stok obat: hanya farmasi dan admin_it
 router.put('/farmasi/:id', authorizeRoles('farmasi', 'admin_it'), async (req, res) => {
+  const idItem = Number(req.params.id);
+  const jumlah = Number(req.body?.jumlah);
+  if (!Number.isInteger(idItem) || idItem <= 0) {
+    return res.status(400).json({ message: 'ID item tidak valid.' });
+  }
+  if (!Number.isInteger(jumlah) || jumlah < 0) {
+    return res.status(400).json({ message: 'Jumlah stok harus berupa bilangan bulat >= 0.' });
+  }
+
+  let connection;
+  let item;
+  let notification = null;
   try {
-    const idItem = Number(req.params.id);
-    const jumlah = Number(req.body?.jumlah);
-
-    if (!Number.isInteger(idItem) || idItem <= 0) {
-      return res.status(400).json({ message: 'ID item tidak valid.' });
-    }
-    if (!Number.isFinite(jumlah) || jumlah < 0) {
-      return res.status(400).json({ message: 'Jumlah stok harus berupa angka >= 0.' });
-    }
-
-    const [result] = await db.execute(
-      'UPDATE logistik_obat SET jumlah = ?, updated_at = CURRENT_TIMESTAMP WHERE id_item = ?',
-      [Math.floor(jumlah), idItem]
+    connection = await db.getConnection();
+    await connection.beginTransaction();
+    const [rows] = await connection.execute(
+      'SELECT id_item, nama_item, satuan, jumlah, stock_threshold FROM logistik_obat WHERE id_item = ? FOR UPDATE',
+      [idItem]
     );
+    item = rows[0];
+    if (!item) {
+      await connection.rollback();
+      return res.status(404).json({ message: 'Item logistik tidak ditemukan.' });
+    }
+    notification = await applyStockQuantity(connection, item, jumlah);
+    await connection.commit();
+  } catch (err) {
+    if (connection) await connection.rollback();
+    console.error('Error memperbarui stok farmasi:', err.message);
+    return res.status(500).json({ message: 'Gagal memperbarui stok farmasi.' });
+  } finally {
+    if (connection) connection.release();
+  }
 
-    if (result.affectedRows === 0) {
+  const push = notification ? await sendPushSafely(notification) : null;
+  return res.json({
+    message: 'Stok berhasil diperbarui.',
+    id_item: idItem,
+    jumlah,
+    ...(notification ? { push } : {}),
+  });
+});
+
+router.post('/farmasi/:id/stock-in', authorizeRoles('farmasi', 'admin_it'), async (req, res) => {
+  const idItem = Number(req.params.id);
+  const jumlahMasuk = Number(req.body?.jumlah);
+  if (!Number.isInteger(idItem) || idItem <= 0) {
+    return res.status(400).json({ message: 'ID item tidak valid.' });
+  }
+  if (!Number.isInteger(jumlahMasuk) || jumlahMasuk <= 0) {
+    return res.status(400).json({ message: 'Jumlah stok masuk harus berupa bilangan bulat > 0.' });
+  }
+
+  let connection;
+  let item;
+  try {
+    connection = await db.getConnection();
+    await connection.beginTransaction();
+    const [rows] = await connection.execute(
+      'SELECT id_item, nama_item, satuan, jumlah, stock_threshold FROM logistik_obat WHERE id_item = ? FOR UPDATE',
+      [idItem]
+    );
+    item = rows[0];
+    if (!item) {
+      await connection.rollback();
       return res.status(404).json({ message: 'Item logistik tidak ditemukan.' });
     }
 
-    return res.json({
-      message: 'Stok berhasil diperbarui.',
-      id_item: idItem,
-      jumlah: Math.floor(jumlah),
-    });
+    const nextQuantity = Number(item.jumlah) + jumlahMasuk;
+    if (nextQuantity > 2147483647) {
+      await connection.rollback();
+      return res.status(400).json({ message: 'Jumlah stok melebihi kapasitas kolom database.' });
+    }
+    await applyStockQuantity(connection, item, nextQuantity);
+    await connection.commit();
   } catch (err) {
-    console.error('Error memperbarui stok farmasi:', err.message);
-    return res.status(500).json({
-      message: 'Gagal memperbarui stok farmasi.',
-    });
+    if (connection) await connection.rollback();
+    console.error('Error menambah stok farmasi:', err.message);
+    return res.status(500).json({ message: 'Gagal menambah stok farmasi.' });
+  } finally {
+    if (connection) connection.release();
   }
+
+  return res.json({
+    message: 'Stok masuk berhasil dicatat.',
+    id_item: idItem,
+    jumlah: Number(item.jumlah) + jumlahMasuk,
+  });
+});
+
+router.post('/farmasi/import', authorizeRoles('farmasi', 'admin_it'), async (req, res) => {
+  const rows = req.body?.items;
+  if (!Array.isArray(rows) || rows.length === 0 || rows.length > 500) {
+    return res.status(400).json({ message: 'CSV harus memuat antara 1 dan 500 baris item.' });
+  }
+
+  const items = rows.map((row) => ({
+    id_item: Number(row?.id_item),
+    jumlah: Number(row?.jumlah),
+  }));
+  if (items.some((item) => !Number.isInteger(item.id_item) || item.id_item <= 0)) {
+    return res.status(400).json({ message: 'Setiap baris CSV harus memiliki id_item yang valid.' });
+  }
+  if (items.some((item) => !Number.isInteger(item.jumlah) || item.jumlah < 0)) {
+    return res.status(400).json({ message: 'Setiap jumlah stok CSV harus bilangan bulat >= 0.' });
+  }
+  const uniqueIds = new Set(items.map((item) => item.id_item));
+  if (uniqueIds.size !== items.length) {
+    return res.status(400).json({ message: 'CSV tidak boleh memuat id_item duplikat.' });
+  }
+
+  let connection;
+  const notifications = [];
+  try {
+    connection = await db.getConnection();
+    await connection.beginTransaction();
+    const ids = [...uniqueIds].sort((a, b) => a - b);
+    const [existingItems] = await connection.execute(
+      `SELECT id_item, nama_item, satuan, jumlah, stock_threshold
+       FROM logistik_obat
+       WHERE id_item IN (${ids.map(() => '?').join(', ')})
+       ORDER BY id_item
+       FOR UPDATE`,
+      ids
+    );
+    if (existingItems.length !== ids.length) {
+      await connection.rollback();
+      return res.status(404).json({ message: 'Satu atau lebih item pada CSV tidak ditemukan.' });
+    }
+    const byId = new Map(existingItems.map((item) => [Number(item.id_item), item]));
+    for (const importedItem of items) {
+      const notification = await applyStockQuantity(
+        connection,
+        byId.get(importedItem.id_item),
+        importedItem.jumlah
+      );
+      if (notification) notifications.push(notification);
+    }
+    await connection.commit();
+  } catch (err) {
+    if (connection) await connection.rollback();
+    console.error('Error mengimpor CSV stok:', err.message);
+    return res.status(500).json({ message: 'Gagal mengimpor CSV stok.' });
+  } finally {
+    if (connection) connection.release();
+  }
+
+  const pushResults = await Promise.all(notifications.map((notification) => sendPushSafely(notification)));
+  return res.json({
+    message: `${items.length} item berhasil diimpor.`,
+    updated: items.length,
+    criticalAlerts: notifications.length,
+    pushSent: pushResults.reduce((sum, result) => sum + result.sent, 0),
+    pushWarnings: pushResults.map((result) => result.warning).filter(Boolean),
+  });
 });
 
 module.exports = router;

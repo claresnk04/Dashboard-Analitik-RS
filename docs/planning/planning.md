@@ -7,7 +7,7 @@ Membangun dashboard analitik rumah sakit berbasis web responsif (**Progressive W
 1. **Beranda (Executive Summary):** Statistik pengunjung (harian, total 1 tahun berjalan, rata-rata), profil/alamat RS, grafik tren pasien, dan panel notifikasi kritis.
 2. **Pelayanan & IGD:** Jumlah pasien masuk, rata-rata waktu tunggu IGD (standar Kemenkes ≤ 5 menit), produktivitas tiap poli, dan evaluasi performa tim.
 3. **Tempat Tidur (Selaras SIRS):** Tingkat keterisian tempat tidur (BOR ideal 60–85%) per kelas/ruangan (VVIP, Kelas 1–3, ICU, IGD) dengan format selaras RS Online Kemenkes (`sirs.kemkes.go.id`).
-4. **Farmasi & Logistik:** Stok obat & alkes, peringatan berdasarkan *stock threshold*, tren penggunaan bulanan, dan efisiensi distribusi internal.
+4. **Farmasi & Logistik:** Stok obat & alkes, status Kritis saat stok <= Tracehold Stock dan Waspada saat stok berada di atas Tracehold Stock hingga 1,5 kali Tracehold Stock, tren penggunaan bulanan, dan efisiensi distribusi internal.
 
 ### Fitur Unggulan & Tambahan
 * Grafik interaktif dengan filter waktu dan poli/unit.

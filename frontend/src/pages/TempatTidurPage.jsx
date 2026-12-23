@@ -1,0 +1,414 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { AlertCircle, BedDouble, Minus, Pencil, Plus, RefreshCw, X } from 'lucide-react';
+import AppShell from '../components/AppShell';
+import apiClient from '../api/client';
+import { useAuth } from '../context/AuthContext';
+import { useNotifications } from '../context/NotificationContext';
+
+function getBorStatus(bor, capacity) {
+  if (Number(capacity) <= 0) return { label: 'Belum ada data', className: 'status-chip--neutral' };
+  if (bor > 85) return { label: 'Kritis · > 85%', className: 'status-chip--critical' };
+  if (bor < 60) return { label: 'Waspada · < 60%', className: 'status-chip--warning' };
+  return { label: 'Aman · 60–85%', className: 'status-chip--ok' };
+}
+
+export default function TempatTidurPage() {
+  const { user } = useAuth();
+  const { refreshNotifications } = useNotifications();
+  const canEdit = user?.role === 'admin_it';
+
+  const [items, setItems] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [savingId, setSavingId] = useState(null);
+  const [editingItem, setEditingItem] = useState(null);
+  const [draftTerisi, setDraftTerisi] = useState('');
+
+  const loadTempatTidur = async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const { data } = await apiClient.get('/tempat-tidur');
+      setItems(Array.isArray(data?.items) ? data.items : []);
+    } catch (err) {
+      if (err.response?.status === 401) return;
+      setError(
+        !err.response
+          ? 'Gagal terhubung ke server, coba lagi.'
+          : err.response.data?.message || 'Gagal memuat data tempat tidur.'
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadTempatTidur();
+  }, []);
+
+  const saveOccupancy = async (item, terisi) => {
+    const quantity = Number(terisi);
+    if (!Number.isInteger(quantity) || quantity < 0 || quantity > Number(item.total_kapasitas)) {
+      setError(`Keterisian harus berada di antara 0 dan ${item.total_kapasitas}.`);
+      return false;
+    }
+
+    setSavingId(item.id_tt);
+    setError('');
+    setNotice('');
+    try {
+      const { data } = await apiClient.put(`/tempat-tidur/${item.id_tt}`, { terisi: quantity });
+      setEditingItem(null);
+      setNotice(data.push?.warning
+        ? `Data tersimpan, tetapi Web Push belum terkirim: ${data.push.warning}`
+        : 'Keterisian tempat tidur berhasil diperbarui.');
+      await Promise.all([loadTempatTidur(), refreshNotifications()]);
+      return true;
+    } catch (err) {
+      if (err.response?.status === 401) return false;
+      setError(
+        !err.response
+          ? 'Gagal terhubung ke server, coba lagi.'
+          : err.response.data?.message || 'Gagal memperbarui keterisian.'
+      );
+      return false;
+    } finally {
+      setSavingId(null);
+    }
+  };
+
+  const startEdit = (item) => {
+    setEditingItem(item);
+    setDraftTerisi(String(item.terisi));
+    setError('');
+  };
+
+  const summary = useMemo(() => {
+    const kapasitas = items.reduce((sum, item) => sum + Number(item.total_kapasitas || 0), 0);
+    const terisi = items.reduce((sum, item) => sum + Number(item.terisi || 0), 0);
+    return {
+      kapasitas,
+      terisi,
+      tersedia: Math.max(0, kapasitas - terisi),
+      bor: kapasitas > 0 ? (terisi / kapasitas) * 100 : 0,
+      kritis: items.filter((item) => Number(item.bor_persen) > 85).length,
+    };
+  }, [items]);
+  const summaryStatus = getBorStatus(summary.bor, summary.kapasitas);
+
+  return (
+    <AppShell canEdit={canEdit}>
+      <div className="page-header">
+        <div>
+          <h2 className="page-title">Tempat Tidur (SIRS)</h2>
+          <p className="page-subtitle">
+            Ringkasan kapasitas tempat tidur dan BOR per kelas atau ruangan.
+          </p>
+        </div>
+        <button type="button" className="btn-outline" onClick={loadTempatTidur} disabled={loading}>
+          <RefreshCw size={14} className={loading ? 'spin' : ''} />
+          <span>Muat Ulang</span>
+        </button>
+      </div>
+
+      {error && (
+        <div className="alert-box alert-box--danger" role="alert">
+          <AlertCircle size={16} />
+          <span>{error}</span>
+        </div>
+      )}
+      <p className="feature-hint snapshot-note">
+        Data tempat tidur merupakan snapshot terkini; filter periode tidak mengubah data ini.
+      </p>
+
+      <section className="kpi-grid beds-summary-grid" aria-label="Ringkasan tempat tidur">
+        <article className="kpi-card">
+          <span className="kpi-label">Total Tempat Tidur</span>
+          <strong className="kpi-value">
+            {loading ? '—' : summary.kapasitas.toLocaleString('id-ID')}
+          </strong>
+          <span className="kpi-helper">Kapasitas seluruh kelas</span>
+        </article>
+        <article className="kpi-card">
+          <span className="kpi-label">Tempat Tidur Terisi</span>
+          <strong className="kpi-value">
+            {loading ? '—' : summary.terisi.toLocaleString('id-ID')}
+          </strong>
+          <span className="kpi-helper">Terakhir diperbarui dari data SIRS</span>
+        </article>
+        <article className="kpi-card">
+          <span className="kpi-label">Tempat Tidur Tersedia</span>
+          <strong className="kpi-value">
+            {loading ? '—' : summary.tersedia.toLocaleString('id-ID')}
+          </strong>
+          <span className="kpi-helper">Sisa kapasitas</span>
+        </article>
+        <article className="kpi-card">
+          <span className="kpi-label">BOR Gabungan</span>
+          <strong className="kpi-value">
+            {loading ? '—' : `${summary.bor.toFixed(1)}%`}
+          </strong>
+          <span className={`status-chip ${summaryStatus.className}`}>
+            {summaryStatus.label}
+          </span>
+        </article>
+      </section>
+
+      <section className="beds-section">
+        <div className="section-heading-row">
+          <div>
+            <span className="section-eyebrow">KETERSEDIAAN RUANG</span>
+            <h2 className="pwa-section-title">Kapasitas per Kelas / Ruangan</h2>
+          </div>
+          <span className="table-count">{items.length} ruangan</span>
+        </div>
+
+        {loading ? (
+          <div className="beds-card-grid">
+            <div className="beds-room-card beds-room-card--loading">Memuat kapasitas...</div>
+          </div>
+        ) : items.length === 0 ? (
+          <div className="beds-empty-state">
+            <BedDouble size={22} />
+            <span>Belum ada data tempat tidur.</span>
+          </div>
+        ) : (
+          <div className="beds-card-grid">
+            {items.map((item) => {
+              const bor = Number(item.bor_persen) || 0;
+              const status = getBorStatus(bor, item.total_kapasitas);
+              const critical = bor > 85;
+              const progress = Math.min(100, Math.max(0, bor));
+              return (
+                <article className="beds-room-card" key={item.id_tt}>
+                  <div className="beds-room-heading">
+                    <div className="beds-room-icon"><BedDouble size={17} /></div>
+                    <div className="beds-room-name">
+                      <strong>{item.kelas_ruang}</strong>
+                      <span>{item.nama_poli}</span>
+                    </div>
+                    <span className={`status-chip ${status.className}`}>
+                      {status.label}
+                    </span>
+                  </div>
+                  <div className="beds-room-stats">
+                    <span><strong>{item.terisi}</strong> terisi</span>
+                    <span>{item.total_kapasitas} kapasitas</span>
+                    <strong>{bor.toFixed(1)}%</strong>
+                  </div>
+                  <div
+                    className="beds-progress-track"
+                    role="progressbar"
+                    aria-label={`BOR ${item.kelas_ruang}`}
+                    aria-valuenow={Math.round(progress)}
+                    aria-valuemin="0"
+                    aria-valuemax="100"
+                  >
+                    <span
+                      className={`beds-progress-fill${critical ? ' is-critical' : ''}`}
+                      style={{ width: `${progress}%` }}
+                    />
+                  </div>
+                  {canEdit && (
+                    <div className="beds-room-actions">
+                      <button
+                        type="button"
+                        className="stock-step-btn"
+                        onClick={() => saveOccupancy(item, Number(item.terisi) - 1)}
+                        disabled={savingId === item.id_tt || Number(item.terisi) <= 0}
+                        aria-label={`Kurangi keterisian ${item.kelas_ruang}`}
+                      >
+                        <Minus size={14} />
+                      </button>
+                      <button
+                        type="button"
+                        className="stock-step-btn"
+                        onClick={() => saveOccupancy(item, Number(item.terisi) + 1)}
+                        disabled={savingId === item.id_tt || Number(item.terisi) >= Number(item.total_kapasitas)}
+                        aria-label={`Tambah keterisian ${item.kelas_ruang}`}
+                      >
+                        <Plus size={14} />
+                      </button>
+                      <button
+                        type="button"
+                        className="stock-edit-btn"
+                        onClick={() => startEdit(item)}
+                        disabled={savingId === item.id_tt}
+                        aria-label={`Edit keterisian ${item.kelas_ruang}`}
+                      >
+                        <Pencil size={14} />
+                      </button>
+                    </div>
+                  )}
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      <section className="pwa-section-card beds-table-section">
+        <div className="pwa-section-header">
+          <div>
+            <span className="section-eyebrow">FORMAT PELAPORAN</span>
+            <h2 className="pwa-section-title">Rekap Tempat Tidur — Selaras SIRS</h2>
+          </div>
+        </div>
+        <div className="table-wrap">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>Kelas / Ruang</th>
+                <th>Unit</th>
+                <th>Kapasitas</th>
+                <th>Terisi</th>
+                <th>Tersedia</th>
+                <th>BOR</th>
+                <th>Status</th>
+                <th>Pembaruan</th>
+                {canEdit && <th>Aksi</th>}
+              </tr>
+            </thead>
+            <tbody>
+              {loading ? (
+                <tr><td colSpan={canEdit ? 9 : 8} className="table-state">Memuat data tempat tidur...</td></tr>
+              ) : items.length === 0 ? (
+                <tr><td colSpan={canEdit ? 9 : 8} className="table-state">Belum ada data tempat tidur.</td></tr>
+              ) : (
+                items.map((item) => {
+                  const bor = Number(item.bor_persen) || 0;
+                  const status = getBorStatus(bor, item.total_kapasitas);
+                  return (
+                    <tr key={item.id_tt}>
+                      <td className="table-primary-cell">{item.kelas_ruang}</td>
+                      <td>{item.nama_poli}</td>
+                      <td>{item.total_kapasitas}</td>
+                      <td>{item.terisi}</td>
+                      <td>{Math.max(0, Number(item.total_kapasitas) - Number(item.terisi))}</td>
+                      <td>{bor.toFixed(1)}%</td>
+                      <td>
+                        <span className={`status-chip ${status.className}`}>
+                          {status.label}
+                        </span>
+                      </td>
+                      <td>{item.tanggal_update ? String(item.tanggal_update).slice(0, 10) : '—'}</td>
+                      {canEdit && (
+                        <td>
+                          <div className="stock-row-actions">
+                            <button
+                              type="button"
+                              className="stock-step-btn"
+                              onClick={() => saveOccupancy(item, Number(item.terisi) - 1)}
+                              disabled={savingId === item.id_tt || Number(item.terisi) <= 0}
+                              aria-label={`Kurangi keterisian ${item.kelas_ruang}`}
+                            >
+                              <Minus size={14} />
+                            </button>
+                            <button
+                              type="button"
+                              className="stock-step-btn"
+                              onClick={() => saveOccupancy(item, Number(item.terisi) + 1)}
+                              disabled={savingId === item.id_tt || Number(item.terisi) >= Number(item.total_kapasitas)}
+                              aria-label={`Tambah keterisian ${item.kelas_ruang}`}
+                            >
+                              <Plus size={14} />
+                            </button>
+                            <button
+                              type="button"
+                              className="stock-edit-btn"
+                              onClick={() => startEdit(item)}
+                              disabled={savingId === item.id_tt}
+                              aria-label={`Edit keterisian ${item.kelas_ruang}`}
+                              title="Edit keterisian"
+                            >
+                              <Pencil size={14} />
+                            </button>
+                          </div>
+                        </td>
+                      )}
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {notice && <div className="alert-box alert-box--success" role="status">{notice}</div>}
+
+      {canEdit && editingItem && (
+        <div
+          className="modal-backdrop"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && savingId !== editingItem.id_tt) {
+              setEditingItem(null);
+            }
+          }}
+        >
+          <section className="edit-stock-card" role="dialog" aria-modal="true" aria-labelledby="bed-edit-title">
+            <div className="edit-stock-heading">
+              <div>
+                <span className="section-eyebrow">KOREKSI KAPASITAS</span>
+                <h2 id="bed-edit-title">Update Tempat Tidur</h2>
+              </div>
+              <button
+                type="button"
+                className="icon-close-btn"
+                onClick={() => setEditingItem(null)}
+                disabled={savingId === editingItem.id_tt}
+                aria-label="Tutup form tempat tidur"
+              >
+                <X size={17} />
+              </button>
+            </div>
+            <p className="edit-stock-item-name">
+              {editingItem.kelas_ruang} · kapasitas {editingItem.total_kapasitas}
+            </p>
+            {error && (
+              <div className="alert-box alert-box--danger" role="alert">
+                <AlertCircle size={16} />
+                <span>{error}</span>
+              </div>
+            )}
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                saveOccupancy(editingItem, draftTerisi);
+              }}
+            >
+              <label className="form-label" htmlFor="bed-occupied-count">Tempat tidur terisi</label>
+              <input
+                id="bed-occupied-count"
+                type="number"
+                min="0"
+                max={editingItem.total_kapasitas}
+                step="1"
+                className="form-input stock-modal-input"
+                value={draftTerisi}
+                onChange={(event) => setDraftTerisi(event.target.value)}
+                autoFocus
+                disabled={savingId === editingItem.id_tt}
+              />
+              <div className="edit-stock-actions">
+                <button
+                  type="button"
+                  className="btn-outline"
+                  onClick={() => setEditingItem(null)}
+                  disabled={savingId === editingItem.id_tt}
+                >
+                  Batal
+                </button>
+                <button type="submit" className="btn-primary" disabled={savingId === editingItem.id_tt}>
+                  {savingId === editingItem.id_tt ? 'Menyimpan...' : 'Simpan'}
+                </button>
+              </div>
+            </form>
+          </section>
+        </div>
+      )}
+    </AppShell>
+  );
+}
