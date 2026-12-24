@@ -5,6 +5,8 @@ import apiClient from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useNotifications } from '../context/NotificationContext';
 
+const INPATIENT_ROOM_PATTERN = /\b(?:VVIP|VIP|ICU|Kelas\s*[1-3])\b/i;
+
 function getBorStatus(bor, capacity) {
   if (Number(capacity) <= 0) {
     return { key: 'neutral', label: 'Belum ada data', className: 'status-chip--neutral' };
@@ -92,21 +94,29 @@ export default function TempatTidurPage() {
     setError('');
   };
 
+  const roomItems = useMemo(
+    () => items.filter((item) => {
+      const roomText = `${item.kelas_ruang || ''} ${item.nama_poli || ''}`;
+      return INPATIENT_ROOM_PATTERN.test(roomText);
+    }),
+    [items]
+  );
+
   const summary = useMemo(() => {
-    const kapasitas = items.reduce((sum, item) => sum + Number(item.total_kapasitas || 0), 0);
-    const terisi = items.reduce((sum, item) => sum + Number(item.terisi || 0), 0);
+    const kapasitas = roomItems.reduce((sum, item) => sum + Number(item.total_kapasitas || 0), 0);
+    const terisi = roomItems.reduce((sum, item) => sum + Number(item.terisi || 0), 0);
     return {
       kapasitas,
       terisi,
       tersedia: Math.max(0, kapasitas - terisi),
       bor: kapasitas > 0 ? (terisi / kapasitas) * 100 : 0,
-      kritis: items.filter((item) => Number(item.bor_persen) > 85).length,
+      kritis: roomItems.filter((item) => Number(item.bor_persen) > 85).length,
     };
-  }, [items]);
+  }, [roomItems]);
   const summaryStatus = getBorStatus(summary.bor, summary.kapasitas);
   const normalizedSearch = roomSearch.trim().toLocaleLowerCase('id-ID');
   const visibleItems = useMemo(
-    () => items.filter((item) => {
+    () => roomItems.filter((item) => {
       const searchableText = `${item.kelas_ruang || ''} ${item.nama_poli || ''}`
         .toLocaleLowerCase('id-ID');
       const status = getBorStatus(Number(item.bor_persen) || 0, item.total_kapasitas);
@@ -114,7 +124,7 @@ export default function TempatTidurPage() {
       const matchesStatus = statusFilter === 'semua' || status.key === statusFilter;
       return matchesSearch && matchesStatus;
     }),
-    [items, normalizedSearch, statusFilter]
+    [roomItems, normalizedSearch, statusFilter]
   );
 
   return (
@@ -181,7 +191,7 @@ export default function TempatTidurPage() {
             <span className="section-eyebrow">KETERSEDIAAN RUANG</span>
             <h2 className="pwa-section-title">Kapasitas Bangsal Rawat Inap</h2>
           </div>
-          <span className="table-count">{visibleItems.length} dari {items.length} ruangan</span>
+          <span className="table-count">{visibleItems.length} dari {roomItems.length} bangsal</span>
         </div>
 
         <div className="beds-toolbar">
@@ -218,6 +228,11 @@ export default function TempatTidurPage() {
         {loading ? (
           <div className="beds-card-grid">
             <div className="beds-room-card beds-room-card--loading">Memuat kapasitas...</div>
+          </div>
+        ) : roomItems.length === 0 ? (
+          <div className="beds-empty-state">
+            <BedDouble size={22} />
+            <span>Belum ada data bangsal rawat inap.</span>
           </div>
         ) : visibleItems.length === 0 ? (
           <div className="beds-empty-state">
@@ -324,6 +339,8 @@ export default function TempatTidurPage() {
             <tbody>
               {loading ? (
                 <tr><td colSpan={canEdit ? 9 : 8} className="table-state">Memuat data tempat tidur...</td></tr>
+              ) : roomItems.length === 0 ? (
+                <tr><td colSpan={canEdit ? 9 : 8} className="table-state">Belum ada data bangsal rawat inap.</td></tr>
               ) : visibleItems.length === 0 ? (
                 <tr><td colSpan={canEdit ? 9 : 8} className="table-state">Belum ada ruangan yang cocok dengan filter.</td></tr>
               ) : (
