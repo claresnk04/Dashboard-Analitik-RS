@@ -5,7 +5,20 @@ import apiClient from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useNotifications } from '../context/NotificationContext';
 
-const INPATIENT_ROOM_PATTERN = /\b(?:VVIP|VIP|ICU|Kelas\s*[1-3])\b/i;
+const BED_SCOPE_OPTIONS = [
+  { value: 'semua', label: 'Semua' },
+  { value: 'igd', label: 'IGD' },
+  { value: 'icu', label: 'ICU' },
+  { value: 'rawat_inap', label: 'Rawat Inap' },
+];
+
+function getRoomCategory(item) {
+  const roomText = `${item.kelas_ruang || ''} ${item.nama_poli || ''}`;
+  if (/\bIGD\b/i.test(roomText)) return 'igd';
+  if (/\bICU\b/i.test(roomText)) return 'icu';
+  if (/\b(?:VVIP|VIP|Kelas\s*[1-3])\b/i.test(roomText)) return 'rawat_inap';
+  return null;
+}
 
 function getBorStatus(bor, capacity) {
   if (Number(capacity) <= 0) {
@@ -34,6 +47,7 @@ export default function TempatTidurPage() {
   const [draftTerisi, setDraftTerisi] = useState('');
   const [roomSearch, setRoomSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('semua');
+  const [scopeFilter, setScopeFilter] = useState('semua');
 
   const loadTempatTidur = async () => {
     setLoading(true);
@@ -95,28 +109,31 @@ export default function TempatTidurPage() {
   };
 
   const roomItems = useMemo(
-    () => items.filter((item) => {
-      const roomText = `${item.kelas_ruang || ''} ${item.nama_poli || ''}`;
-      return INPATIENT_ROOM_PATTERN.test(roomText);
-    }),
+    () => items.filter((item) => getRoomCategory(item)),
     [items]
+  );
+  const scopedItems = useMemo(
+    () => scopeFilter === 'semua'
+      ? roomItems
+      : roomItems.filter((item) => getRoomCategory(item) === scopeFilter),
+    [roomItems, scopeFilter]
   );
 
   const summary = useMemo(() => {
-    const kapasitas = roomItems.reduce((sum, item) => sum + Number(item.total_kapasitas || 0), 0);
-    const terisi = roomItems.reduce((sum, item) => sum + Number(item.terisi || 0), 0);
+    const kapasitas = scopedItems.reduce((sum, item) => sum + Number(item.total_kapasitas || 0), 0);
+    const terisi = scopedItems.reduce((sum, item) => sum + Number(item.terisi || 0), 0);
     return {
       kapasitas,
       terisi,
       tersedia: Math.max(0, kapasitas - terisi),
       bor: kapasitas > 0 ? (terisi / kapasitas) * 100 : 0,
-      kritis: roomItems.filter((item) => Number(item.bor_persen) > 85).length,
+      kritis: scopedItems.filter((item) => Number(item.bor_persen) > 85).length,
     };
-  }, [roomItems]);
+  }, [scopedItems]);
   const summaryStatus = getBorStatus(summary.bor, summary.kapasitas);
   const normalizedSearch = roomSearch.trim().toLocaleLowerCase('id-ID');
   const visibleItems = useMemo(
-    () => roomItems.filter((item) => {
+    () => scopedItems.filter((item) => {
       const searchableText = `${item.kelas_ruang || ''} ${item.nama_poli || ''}`
         .toLocaleLowerCase('id-ID');
       const status = getBorStatus(Number(item.bor_persen) || 0, item.total_kapasitas);
@@ -124,8 +141,10 @@ export default function TempatTidurPage() {
       const matchesStatus = statusFilter === 'semua' || status.key === statusFilter;
       return matchesSearch && matchesStatus;
     }),
-    [roomItems, normalizedSearch, statusFilter]
+    [scopedItems, normalizedSearch, statusFilter]
   );
+  const selectedScopeLabel =
+    BED_SCOPE_OPTIONS.find((option) => option.value === scopeFilter)?.label || 'Semua';
 
   return (
     <AppShell canEdit={canEdit} showGlobalFilter={false}>
@@ -133,7 +152,7 @@ export default function TempatTidurPage() {
         <div>
           <h2 className="page-title">Tempat Tidur (SIRS)</h2>
           <p className="page-subtitle">
-            Ringkasan kapasitas bangsal rawat inap dan BOR per kelas atau ruangan.
+            Ringkasan kapasitas IGD, ICU, dan bangsal rawat inap berdasarkan kategori.
           </p>
         </div>
         <button type="button" className="btn-outline" onClick={loadTempatTidur} disabled={loading}>
@@ -151,6 +170,21 @@ export default function TempatTidurPage() {
       <p className="feature-hint snapshot-note">
         Data tempat tidur merupakan snapshot terkini; filter periode tidak mengubah data ini.
       </p>
+
+      <div className="beds-scope-tabs" role="tablist" aria-label="Kategori tempat tidur">
+        {BED_SCOPE_OPTIONS.map((option) => (
+          <button
+            key={option.value}
+            type="button"
+            role="tab"
+            aria-selected={scopeFilter === option.value}
+            className={scopeFilter === option.value ? 'is-active' : ''}
+            onClick={() => setScopeFilter(option.value)}
+          >
+            {option.label}
+          </button>
+        ))}
+      </div>
 
       <section className="kpi-grid beds-summary-grid" aria-label="Ringkasan tempat tidur">
         <article className="kpi-card">
@@ -189,9 +223,11 @@ export default function TempatTidurPage() {
         <div className="section-heading-row">
           <div>
             <span className="section-eyebrow">KETERSEDIAAN RUANG</span>
-            <h2 className="pwa-section-title">Kapasitas Bangsal Rawat Inap</h2>
+            <h2 className="pwa-section-title">
+              Kapasitas {scopeFilter === 'semua' ? 'Tempat Tidur' : selectedScopeLabel}
+            </h2>
           </div>
-          <span className="table-count">{visibleItems.length} dari {roomItems.length} bangsal</span>
+          <span className="table-count">{visibleItems.length} dari {scopedItems.length} unit</span>
         </div>
 
         <div className="beds-toolbar">
@@ -229,10 +265,10 @@ export default function TempatTidurPage() {
           <div className="beds-card-grid">
             <div className="beds-room-card beds-room-card--loading">Memuat kapasitas...</div>
           </div>
-        ) : roomItems.length === 0 ? (
+        ) : scopedItems.length === 0 ? (
           <div className="beds-empty-state">
             <BedDouble size={22} />
-            <span>Belum ada data bangsal rawat inap.</span>
+            <span>Belum ada data untuk kategori {selectedScopeLabel}.</span>
           </div>
         ) : visibleItems.length === 0 ? (
           <div className="beds-empty-state">
@@ -339,8 +375,8 @@ export default function TempatTidurPage() {
             <tbody>
               {loading ? (
                 <tr><td colSpan={canEdit ? 9 : 8} className="table-state">Memuat data tempat tidur...</td></tr>
-              ) : roomItems.length === 0 ? (
-                <tr><td colSpan={canEdit ? 9 : 8} className="table-state">Belum ada data bangsal rawat inap.</td></tr>
+              ) : scopedItems.length === 0 ? (
+                <tr><td colSpan={canEdit ? 9 : 8} className="table-state">Belum ada data untuk kategori {selectedScopeLabel}.</td></tr>
               ) : visibleItems.length === 0 ? (
                 <tr><td colSpan={canEdit ? 9 : 8} className="table-state">Belum ada ruangan yang cocok dengan filter.</td></tr>
               ) : (

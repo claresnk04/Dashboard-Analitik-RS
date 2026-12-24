@@ -2568,6 +2568,45 @@ body {
   box-shadow: 0 1px 3px rgba(53, 80, 23, 0.18);
 }
 
+.beds-scope-tabs {
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 0 16px;
+  padding: 4px;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  border: 1px solid #dfe5d6;
+  border-radius: 10px;
+  background: #f6f8f2;
+  overflow-x: auto;
+}
+
+.beds-scope-tabs button {
+  min-height: 34px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #68715f;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.beds-scope-tabs button:hover {
+  background: #eef3e6;
+  color: #355017;
+}
+
+.beds-scope-tabs button.is-active {
+  background: var(--brand);
+  color: #fff;
+  box-shadow: 0 1px 3px rgba(53, 80, 23, 0.18);
+}
+
 .kpi-split-values {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
