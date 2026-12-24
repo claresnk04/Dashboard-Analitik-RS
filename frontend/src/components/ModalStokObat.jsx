@@ -34,12 +34,12 @@ export default function ModalStokObat({
   const isSaving = savingId !== null;
 
   const title = isEditingItem
-    ? 'Ubah / Opname Stok'
+    ? 'Edit Stok'
     : isEditingTransaction
-      ? `Koreksi Pembelian #${editingTrx.id_transaksi}`
+      ? `Edit Restok #${editingTrx.id_transaksi}`
       : isAddTab
         ? 'Tambah Obat / Alkes Baru'
-        : 'Pembelian / Restok';
+        : 'Restok';
 
   const handleBackdropMouseDown = (event) => {
     if (event.target === event.currentTarget && !isSaving) onClose();
@@ -78,8 +78,7 @@ export default function ModalStokObat({
             onClick={() => onChangeTab('add')}
             disabled={isSaving}
           >
-            Opname / Edit
-            <small>Stok</small>
+            Edit
           </button>
           <button
             type="button"
@@ -89,8 +88,7 @@ export default function ModalStokObat({
             onClick={() => onChangeTab('buy')}
             disabled={isSaving}
           >
-            Restok / Beli
-            <small>Transaksi</small>
+            Restok
           </button>
         </div>
 
@@ -259,7 +257,7 @@ export default function ModalStokObat({
         {!isAddTab && !isEditingTransaction && (
           <form onSubmit={onSubmitBuy} className="farmasi-modal-form">
             <p className="farmasi-modal-context">
-              Catat pembelian/restok dan stok utama akan bertambah otomatis.
+              Catat restok dan stok utama akan bertambah otomatis.
             </p>
             <div>
               <label className="form-label" htmlFor="buy-stock-item">Item</label>
@@ -282,7 +280,7 @@ export default function ModalStokObat({
               </select>
             </div>
             <div>
-              <label className="form-label" htmlFor="buy-stock-quantity">Jumlah Pembelian</label>
+              <label className="form-label" htmlFor="buy-stock-quantity">Jumlah Restok</label>
               <input
                 id="buy-stock-quantity"
                 type="number"
@@ -322,7 +320,7 @@ export default function ModalStokObat({
                 Batal
               </button>
               <button type="submit" className="btn-primary edit-stock-submit" disabled={isSaving}>
-                {isSaving ? 'Menyimpan...' : 'Simpan Pembelian'}
+                {isSaving ? 'Menyimpan...' : 'Simpan Restok'}
               </button>
             </div>
           </form>
@@ -369,7 +367,7 @@ export default function ModalStokObat({
                 Batal
               </button>
               <button type="submit" className="btn-primary edit-stock-submit" disabled={isSaving}>
-                {isSaving ? 'Menyimpan...' : 'Simpan Koreksi'}
+                {isSaving ? 'Menyimpan...' : 'Simpan Edit'}
               </button>
             </div>
           </form>

@@ -2582,10 +2582,25 @@ body {
   gap: 1px;
 }
 
+.kpi-split-values > span + span {
+  padding-left: 16px;
+  border-left: 1px solid var(--border-soft);
+}
+
 .kpi-split-values small {
   color: #77806b;
   font-size: 10px;
   font-weight: 600;
+}
+
+@media (max-width: 420px) {
+  .kpi-split-values {
+    gap: 6px;
+  }
+
+  .kpi-split-values > span + span {
+    padding-left: 10px;
+  }
 }
 
 .performance-toolbar {

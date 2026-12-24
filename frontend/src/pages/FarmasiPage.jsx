@@ -84,7 +84,7 @@ export default function FarmasiPage() {
   const [buyForm, setBuyForm] = useState({
     id_item: '',
     jumlah_beli: '',
-    keterangan: 'Pembelian / Restok',
+    keterangan: 'Restok',
   });
 
   // Modal UPDATE BUY (koreksi transaksi pembelian)
@@ -192,7 +192,7 @@ export default function FarmasiPage() {
     setBuyForm({
       id_item: items[0] ? String(items[0].id_item) : '',
       jumlah_beli: '',
-      keterangan: 'Pembelian / Restok',
+        keterangan: 'Restok',
     });
     setShowBuyModal(true);
   };
@@ -212,7 +212,7 @@ export default function FarmasiPage() {
         setBuyForm({
           id_item: items[0] ? String(items[0].id_item) : '',
           jumlah_beli: '',
-          keterangan: 'Pembelian / Restok',
+          keterangan: 'Restok',
         });
         setShowBuyModal(true);
       }
@@ -329,7 +329,7 @@ export default function FarmasiPage() {
     }
   };
 
-  // 3. CREATE BUY (Pembelian / Restok)
+  // 3. CREATE RESTOCK
   const submitBuy = async (event) => {
     event.preventDefault();
     const item = items.find((entry) => String(entry.id_item) === buyForm.id_item);
@@ -346,12 +346,12 @@ export default function FarmasiPage() {
       await apiClient.post('/farmasi/buy', {
         id_item: item.id_item,
         jumlah_beli: quantity,
-        keterangan: buyForm.keterangan.trim() || 'Pembelian / Restok',
+        keterangan: buyForm.keterangan.trim() || 'Restok',
         petugas: activePetugas,
       });
       setShowBuyModal(false);
-      setBuyForm({ id_item: '', jumlah_beli: '', keterangan: 'Pembelian / Restok' });
-      setNotice(`Pembelian +${quantity} ${item.satuan} "${item.nama_item}" dicatat oleh ${activePetugas}.`);
+      setBuyForm({ id_item: '', jumlah_beli: '', keterangan: 'Restok' });
+      setNotice(`Restok +${quantity} ${item.satuan} "${item.nama_item}" dicatat oleh ${activePetugas}.`);
       await Promise.all([reloadAll(), refreshNotifications()]);
     } catch (err) {
       if (err.response?.status === 401) return;
@@ -365,7 +365,7 @@ export default function FarmasiPage() {
     }
   };
 
-  // 4. UPDATE BUY (Koreksi transaksi pembelian)
+  // 4. UPDATE RESTOCK
   const submitEditTrx = async (event) => {
     event.preventDefault();
     if (!editingTrx) return;
@@ -524,7 +524,7 @@ export default function FarmasiPage() {
                  disabled={items.length === 0 || importing}
               >
                 <ShoppingCart size={14} />
-                <span>Restok / Beli</span>
+                <span>Restok</span>
               </button>
               <button
                 type="button"
@@ -677,14 +677,14 @@ export default function FarmasiPage() {
         )}
       </section>
 
-      {/* Riwayat Pembelian / Stok Masuk (Audit Trail + Koreksi UPDATE BUY) */}
+      {/* Riwayat restok (audit trail) */}
       <section className="pwa-section-card pharmacy-inventory-section">
         <div className="pwa-section-header">
           <div>
             <span className="section-eyebrow">RIWAYAT &amp; AUDIT TRAIL</span>
             <h2 className="pwa-section-title">
               <History size={15} style={{ verticalAlign: '-2px', marginRight: 6 }} />
-              Riwayat Pembelian / Stok Masuk
+              Riwayat Restok
             </h2>
           </div>
           <span className="table-count">{transactions.length} transaksi</span>
@@ -699,7 +699,7 @@ export default function FarmasiPage() {
                 <th>Jumlah</th>
                 <th>Keterangan</th>
                 <th>Dicatat / Diubah</th>
-                {canEdit && <th>Koreksi</th>}
+                {canEdit && <th>Edit</th>}
               </tr>
             </thead>
             <tbody>
@@ -719,7 +719,7 @@ export default function FarmasiPage() {
                     <td>{String(trx.tanggal).slice(0, 10)}</td>
                     <td className="table-primary-cell">{trx.nama_item}</td>
                     <td><strong>+{trx.jumlah}</strong> {trx.satuan}</td>
-                    <td>{trx.keterangan || 'Pembelian / Restok'}</td>
+                    <td>{trx.keterangan || 'Restok'}</td>
                     <td className="audit-cell">
                       <span>{trx.updated_by || trx.created_by || '—'}</span>
                       {trx.updated_at && <small>{formatAuditTime(trx.updated_at)}</small>}
@@ -730,8 +730,8 @@ export default function FarmasiPage() {
                           type="button"
                           className="stock-edit-btn"
                           onClick={() => startEditTrx(trx)}
-                          aria-label={`Koreksi transaksi ${trx.id_transaksi}`}
-                          title="Koreksi jumlah pembelian"
+                           aria-label={`Edit restok ${trx.id_transaksi}`}
+                           title="Edit jumlah restok"
                         >
                           <Pencil size={14} />
                         </button>
