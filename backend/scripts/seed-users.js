@@ -39,9 +39,12 @@ async function seedUsers() {
     for (const user of DEMO_USERS) {
       const passwordHash = await bcrypt.hash(user.password, 10);
       await db.execute(
-        `INSERT INTO users (nama, email, password_hash, role)
-         VALUES (?, ?, ?, ?)
-         ON DUPLICATE KEY UPDATE nama = VALUES(nama), password_hash = VALUES(password_hash), role = VALUES(role)`,
+         `INSERT INTO users (nama, email, password_hash, role)
+          VALUES (?, ?, ?, ?)
+          ON CONFLICT (email) DO UPDATE SET
+            nama = EXCLUDED.nama,
+            password_hash = EXCLUDED.password_hash,
+            role = EXCLUDED.role`,
         [user.nama, user.email.trim().toLowerCase(), passwordHash, user.role]
       );
       console.log(`Seeded user: ${user.email} (${user.role})`);

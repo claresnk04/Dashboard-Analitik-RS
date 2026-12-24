@@ -10,6 +10,17 @@ Table users {
   created_at timestamp [default: `now()`]
 }
 
+Table push_subscriptions {
+  id_subscription bigint [pk, increment]
+  id_user integer [not null, ref: > users.id_user]
+  endpoint text [not null]
+  endpoint_hash char(64) [unique, not null]
+  p256dh varchar(255) [not null]
+  auth varchar(255) [not null]
+  created_at timestamp [default: `now()`]
+  updated_at timestamp [default: `now()`]
+}
+
 Table unit_poli {
   id_poli integer [pk, increment]
   nama_poli varchar(100) [not null]
@@ -59,6 +70,7 @@ Table transaksi_logistik {
 
 Table notifikasi_kritis {
   id_notif integer [pk, increment]
+  id_poli integer [ref: > unit_poli.id_poli]
   kategori varchar(20) [not null, note: 'stok, bor, igd']
   pesan text [not null]
   level varchar(15) [not null, note: 'waspada, kritis']

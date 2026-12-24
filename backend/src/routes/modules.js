@@ -22,12 +22,13 @@ function parseIdPoli(value) {
 }
 
 async function insertCriticalNotification(connection, { id_poli, kategori, pesan }) {
-  const [result] = await connection.execute(
+  const [rows] = await connection.execute(
     `INSERT INTO notifikasi_kritis (id_poli, kategori, pesan, level, status_baca)
-     VALUES (?, ?, ?, 'kritis', FALSE)`,
+     VALUES (?, ?, ?, 'kritis', FALSE)
+     RETURNING id_notif`,
     [id_poli || null, kategori, pesan]
   );
-  return result.insertId;
+  return rows[0]?.id_notif || null;
 }
 
 async function sendPushSafely(payload) {
@@ -54,12 +55,12 @@ router.get('/beranda', authorizeRoles('manajemen', 'admin_it'), async (req, res)
     }
 
     const dateFilter = periode === 'harian'
-      ? 'tanggal = CURDATE()'
+      ? 'tanggal = CURRENT_DATE'
       : periode === 'bulanan'
-        ? `tanggal >= DATE_FORMAT(CURDATE(), '%Y-%m-01')
-           AND tanggal < DATE_ADD(LAST_DAY(CURDATE()), INTERVAL 1 DAY)`
-        : `tanggal >= MAKEDATE(YEAR(CURDATE()), 1)
-           AND tanggal < DATE_ADD(MAKEDATE(YEAR(CURDATE()), 1), INTERVAL 1 YEAR)`;
+        ? `tanggal >= DATE_TRUNC('month', CURRENT_DATE)::date
+           AND tanggal < (DATE_TRUNC('month', CURRENT_DATE) + INTERVAL '1 month')::date`
+        : `tanggal >= DATE_TRUNC('year', CURRENT_DATE)::date
+           AND tanggal < (DATE_TRUNC('year', CURRENT_DATE) + INTERVAL '1 year')::date`;
 
     const visitIdFilter = parsedIdPoli.ids
       ? ` AND id_poli IN (${parsedIdPoli.ids.map(() => '?').join(', ')})`
@@ -83,13 +84,13 @@ router.get('/beranda', authorizeRoles('manajemen', 'admin_it'), async (req, res)
          AND k.${dateFilter}`
     );
     const trendQuery = periode === 'tahunan'
-      ? `SELECT DATE_FORMAT(tanggal, '%Y-%m') AS label, SUM(jumlah_pasien) AS jumlah_pasien
-         FROM kunjungan_harian
-         WHERE ${dateFilter}${visitIdFilter}
-         GROUP BY DATE_FORMAT(tanggal, '%Y-%m')
-         ORDER BY label ASC
-         LIMIT 12`
-      : `SELECT DATE_FORMAT(tanggal, '%d/%m') AS label, SUM(jumlah_pasien) AS jumlah_pasien
+      ? `SELECT TO_CHAR(DATE_TRUNC('month', tanggal), 'YYYY-MM') AS label, SUM(jumlah_pasien) AS jumlah_pasien
+          FROM kunjungan_harian
+          WHERE ${dateFilter}${visitIdFilter}
+          GROUP BY DATE_TRUNC('month', tanggal)
+          ORDER BY DATE_TRUNC('month', tanggal) ASC
+          LIMIT 12`
+      : `SELECT TO_CHAR(tanggal, 'DD/MM') AS label, SUM(jumlah_pasien) AS jumlah_pasien
          FROM kunjungan_harian
          WHERE ${dateFilter}${visitIdFilter}
          GROUP BY tanggal
@@ -109,7 +110,9 @@ router.get('/beranda', authorizeRoles('manajemen', 'admin_it'), async (req, res)
       `SELECT id_notif, kategori, pesan, level, status_baca, created_at
        FROM notifikasi_kritis
        ${alertIdFilter}
-       ORDER BY status_baca ASC, FIELD(level, 'kritis', 'waspada'), created_at DESC
+        ORDER BY status_baca ASC,
+                 CASE level WHEN 'kritis' THEN 0 WHEN 'waspada' THEN 1 ELSE 2 END,
+                 created_at DESC
        LIMIT 3`,
       visitParams
     );
@@ -155,7 +158,9 @@ router.get('/notifikasi', authorizeRoles('manajemen', 'farmasi', 'admin_it'), as
       `SELECT id_notif, id_poli, kategori, pesan, level, status_baca, created_at
        FROM notifikasi_kritis
        ${baseWhere}
-       ORDER BY status_baca ASC, FIELD(level, 'kritis', 'waspada'), created_at DESC`,
+        ORDER BY status_baca ASC,
+                 CASE level WHEN 'kritis' THEN 0 WHEN 'waspada' THEN 1 ELSE 2 END,
+                 created_at DESC`,
       params
     );
 
@@ -232,12 +237,12 @@ router.post('/notifikasi/subscription', authorizeRoles('manajemen'), async (req,
       `INSERT INTO push_subscriptions
          (id_user, endpoint, endpoint_hash, p256dh, auth)
        VALUES (?, ?, ?, ?, ?)
-       ON DUPLICATE KEY UPDATE
-         id_user = VALUES(id_user),
-         endpoint = VALUES(endpoint),
-         p256dh = VALUES(p256dh),
-         auth = VALUES(auth),
-         updated_at = CURRENT_TIMESTAMP`,
+        ON CONFLICT (endpoint_hash) DO UPDATE SET
+          id_user = EXCLUDED.id_user,
+          endpoint = EXCLUDED.endpoint,
+          p256dh = EXCLUDED.p256dh,
+          auth = EXCLUDED.auth,
+          updated_at = CURRENT_TIMESTAMP`,
       [req.user.id_user, endpoint, endpointHash, p256dh, auth]
     );
     return res.status(201).json({ message: 'Perangkat berhasil berlangganan notifikasi.' });
@@ -332,12 +337,12 @@ router.get('/pelayanan', authorizeRoles('manajemen', 'admin_it'), async (req, re
       ? req.query.periode
       : 'harian';
     const dateFilter = periode === 'harian'
-      ? 'k.tanggal = CURDATE()'
+      ? 'k.tanggal = CURRENT_DATE'
       : periode === 'bulanan'
-        ? `k.tanggal >= DATE_FORMAT(CURDATE(), '%Y-%m-01')
-           AND k.tanggal < DATE_ADD(LAST_DAY(CURDATE()), INTERVAL 1 DAY)`
-        : `k.tanggal >= MAKEDATE(YEAR(CURDATE()), 1)
-           AND k.tanggal < DATE_ADD(MAKEDATE(YEAR(CURDATE()), 1), INTERVAL 1 YEAR)`;
+        ? `k.tanggal >= DATE_TRUNC('month', CURRENT_DATE)::date
+           AND k.tanggal < (DATE_TRUNC('month', CURRENT_DATE) + INTERVAL '1 month')::date`
+        : `k.tanggal >= DATE_TRUNC('year', CURRENT_DATE)::date
+           AND k.tanggal < (DATE_TRUNC('year', CURRENT_DATE) + INTERVAL '1 year')::date`;
     const parsedIdPoli = parseIdPoli(req.query.id_poli);
     if (parsedIdPoli.error) {
       return res.status(400).json({ message: parsedIdPoli.error });
@@ -435,7 +440,7 @@ router.put('/tempat-tidur/:id', authorizeRoles('admin_it'), async (req, res) => 
     }
 
     await connection.execute(
-      'UPDATE tempat_tidur SET terisi = ?, tanggal_update = CURDATE() WHERE id_tt = ?',
+      'UPDATE tempat_tidur SET terisi = ?, tanggal_update = CURRENT_DATE WHERE id_tt = ?',
       [terisi, idTempatTidur]
     );
     const previousBor = Number(room.total_kapasitas) > 0
@@ -587,13 +592,18 @@ async function saveVisit(req, res, isUpdate) {
       );
       savedVisit = { id_kunjungan: visitId, ...parsed.value, rata_rata_tunggu_menit: waitMinutes };
     } else {
-      const [result] = await connection.execute(
-        `INSERT INTO kunjungan_harian
-           (id_poli, tanggal, jumlah_pasien, rata_rata_tunggu_menit, jumlah_staf_jaga)
-         VALUES (?, ?, ?, ?, ?)`,
+       const [rows] = await connection.execute(
+         `INSERT INTO kunjungan_harian
+            (id_poli, tanggal, jumlah_pasien, rata_rata_tunggu_menit, jumlah_staf_jaga)
+          VALUES (?, ?, ?, ?, ?)
+          RETURNING id_kunjungan`,
         values
       );
-      savedVisit = { id_kunjungan: result.insertId, ...parsed.value, rata_rata_tunggu_menit: waitMinutes };
+       savedVisit = {
+         id_kunjungan: rows[0]?.id_kunjungan,
+         ...parsed.value,
+         rata_rata_tunggu_menit: waitMinutes,
+       };
     }
 
     const crossedWaitThreshold =
@@ -665,13 +675,13 @@ async function applyStockQuantity(connection, item, quantity) {
   if (difference !== 0) {
     await connection.execute(
       `INSERT INTO transaksi_logistik (id_item, tanggal, jenis, jumlah)
-       VALUES (?, CURDATE(), ?, ?)`,
+        VALUES (?, CURRENT_DATE, ?, ?)`,
       [item.id_item, difference > 0 ? 'masuk' : 'keluar', Math.abs(difference)]
     );
   }
 
   if (previous > threshold && quantity <= threshold) {
-    const message = `Stok ${item.nama_item} ${quantity}/${threshold} ${item.satuan}|Di bawah Tracehold Stock.`;
+    const message = `Stok ${item.nama_item} ${quantity}/${threshold} ${item.satuan}|Di bawah stock threshold.`;
     await insertCriticalNotification(connection, {
       id_poli: null,
       kategori: 'stok',
