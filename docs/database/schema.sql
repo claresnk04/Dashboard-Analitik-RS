@@ -39,7 +39,10 @@ CREATE TABLE kunjungan_harian (
         rata_rata_tunggu_menit IS NULL OR rata_rata_tunggu_menit >= 0
     ),
     jumlah_staf_jaga INTEGER NOT NULL DEFAULT 0 CHECK (jumlah_staf_jaga >= 0),
-    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    created_by VARCHAR(100),
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_by VARCHAR(100)
 );
 
 CREATE TABLE tempat_tidur (
@@ -48,7 +51,11 @@ CREATE TABLE tempat_tidur (
     kelas_ruang VARCHAR(30) NOT NULL,
     total_kapasitas INTEGER NOT NULL DEFAULT 0 CHECK (total_kapasitas >= 0),
     terisi INTEGER NOT NULL DEFAULT 0 CHECK (terisi >= 0 AND terisi <= total_kapasitas),
-    tanggal_update DATE NOT NULL
+    tanggal_update DATE NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    created_by VARCHAR(100),
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_by VARCHAR(100)
 );
 
 CREATE TABLE logistik_obat (
@@ -58,7 +65,10 @@ CREATE TABLE logistik_obat (
     satuan VARCHAR(30) NOT NULL,
     jumlah INTEGER NOT NULL DEFAULT 0 CHECK (jumlah >= 0),
     stock_threshold INTEGER NOT NULL DEFAULT 0 CHECK (stock_threshold >= 0),
-    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    created_by VARCHAR(100),
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_by VARCHAR(100)
 );
 
 CREATE TABLE transaksi_logistik (
@@ -68,7 +78,11 @@ CREATE TABLE transaksi_logistik (
     tanggal DATE NOT NULL,
     jenis VARCHAR(15) NOT NULL CHECK (jenis IN ('masuk', 'keluar')),
     jumlah INTEGER NOT NULL DEFAULT 0 CHECK (jumlah > 0),
-    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+    keterangan TEXT,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    created_by VARCHAR(100),
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_by VARCHAR(100)
 );
 
 CREATE TABLE notifikasi_kritis (

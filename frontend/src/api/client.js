@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { getStoredToken } from '../utils/auth';
+import { getStoredPetugas, getStoredToken } from '../utils/auth';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api';
 
@@ -24,6 +24,26 @@ apiClient.interceptors.request.use(
       config.headers = config.headers || {};
       config.headers.Authorization = `Bearer ${token}`;
     }
+
+    const method = (config.method || 'get').toLowerCase();
+    const requestUrl = config.url || '';
+    const isMutation = ['post', 'put', 'patch'].includes(method);
+    const isLoginRequest = requestUrl.includes('/auth/login');
+    if (
+      isMutation
+      && !isLoginRequest
+      && config.data
+      && typeof config.data === 'object'
+      && !(config.data instanceof FormData)
+      && !Array.isArray(config.data)
+      && !config.data.petugas
+    ) {
+      const petugasAktif = getStoredPetugas();
+      if (petugasAktif) {
+        config.data = { ...config.data, petugas: petugasAktif };
+      }
+    }
+
     return config;
   },
   (error) => Promise.reject(error)

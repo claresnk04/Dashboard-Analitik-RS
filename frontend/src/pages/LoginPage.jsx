@@ -11,10 +11,10 @@ import {
   SquarePlus,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { getHomeRouteForRole, isValidEmail } from '../utils/auth';
+import { getPostLoginRoute, isValidEmail } from '../utils/auth';
 
 export default function LoginPage() {
-  const { login, isAuthenticated, isInitializing, user, sessionNotice, clearSessionNotice } =
+  const { login, isAuthenticated, isInitializing, user, petugasAktif, sessionNotice, clearSessionNotice } =
     useAuth();
   const navigate = useNavigate();
   const location = useLocation();
@@ -26,12 +26,12 @@ export default function LoginPage() {
   const [formError, setFormError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Jika sudah login dengan sesi aktif, langsung arahkan ke halaman sesuai role
+  // Jika sudah login dengan sesi aktif, arahkan ke /pilih-petugas (farmasi/admin_it) atau halaman utama role
   useEffect(() => {
     if (!isInitializing && isAuthenticated && user) {
-      navigate(getHomeRouteForRole(user.role), { replace: true });
+      navigate(getPostLoginRoute(user.role, Boolean(petugasAktif)), { replace: true });
     }
-  }, [isAuthenticated, isInitializing, navigate, user]);
+  }, [isAuthenticated, isInitializing, navigate, petugasAktif, user]);
 
   // Tampilkan pesan jika diarahkan kembali karena sesi/token habis
   useEffect(() => {
@@ -79,7 +79,7 @@ export default function LoginPage() {
     setIsSubmitting(true);
     try {
       const loggedInUser = await login(trimmedEmail, password);
-      navigate(getHomeRouteForRole(loggedInUser.role), { replace: true });
+      navigate(getPostLoginRoute(loggedInUser.role), { replace: true });
     } catch (err) {
       if (!err.response) {
         // Server mati, koneksi putus, atau diblokir CORS

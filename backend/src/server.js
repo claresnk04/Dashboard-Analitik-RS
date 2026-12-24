@@ -3,6 +3,7 @@ require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const authRoutes = require('./routes/auth');
+const farmasiRoutes = require('./routes/farmasi');
 const moduleRoutes = require('./routes/modules');
 
 const app = express();
@@ -37,6 +38,7 @@ app.get('/api/health', (_req, res) => {
 });
 
 app.use('/api/auth', authRoutes);
+app.use('/api/farmasi', farmasiRoutes);
 app.use('/api', moduleRoutes);
 
 app.use((_req, res) => {

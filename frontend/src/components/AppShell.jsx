@@ -15,12 +15,14 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { DASHBOARD_PERIODS, useDashboard } from '../context/DashboardContext';
 import { useNotifications } from '../context/NotificationContext';
+import { needsPetugasSelection } from '../utils/auth';
 
 export default function AppShell({ canEdit, unitFilterContent, children }) {
-  const { user, logout } = useAuth();
+  const { user, petugasAktif, logout } = useAuth();
   const { unreadCount, openModal } = useNotifications();
   const { period, setPeriod, filterOpen, setFilterOpen } = useDashboard();
   const navigate = useNavigate();
+  const showPetugasBadge = needsPetugasSelection(user?.role);
   const filterMenuRef = useRef(null);
   const mobileFilterButtonRef = useRef(null);
   const desktopFilterButtonRef = useRef(null);
@@ -114,6 +116,21 @@ export default function AppShell({ canEdit, unitFilterContent, children }) {
         </nav>
 
         <div className="desktop-sidebar-footer">
+          {showPetugasBadge && (
+            <div className="sidebar-petugas-badge">
+              <div className="sidebar-petugas-text">
+                <span>Petugas Aktif</span>
+                <strong>{petugasAktif || 'Belum dipilih'}</strong>
+              </div>
+              <button
+                type="button"
+                className="petugas-change-btn"
+                onClick={() => navigate('/pilih-petugas')}
+              >
+                Ganti
+              </button>
+            </div>
+          )}
           <div className="sidebar-user">
             <div className="sidebar-avatar" aria-hidden="true">
               {(user?.nama || 'RS').slice(0, 1).toUpperCase()}
@@ -240,9 +257,24 @@ export default function AppShell({ canEdit, unitFilterContent, children }) {
         )}
 
         <div className="pwa-status-strip">
-          <span className="pwa-user-label">
-            {user?.nama} &middot; <code>{user?.role}</code>
-          </span>
+          <div className="pwa-status-left">
+            {showPetugasBadge ? (
+              <span className="petugas-inline-badge">
+                Petugas: <strong>{petugasAktif || 'Belum dipilih'}</strong>
+                <button
+                  type="button"
+                  className="petugas-inline-change"
+                  onClick={() => navigate('/pilih-petugas')}
+                >
+                  [Ganti]
+                </button>
+              </span>
+            ) : (
+              <span className="pwa-user-label">
+                {user?.nama} &middot; <code>{user?.role}</code>
+              </span>
+            )}
+          </div>
           <div className="pwa-status-right">
             <span
               className={`mode-badge ${canEdit ? 'mode-badge--edit' : 'mode-badge--readonly'}`}

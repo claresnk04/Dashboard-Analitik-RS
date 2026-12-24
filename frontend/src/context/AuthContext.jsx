@@ -2,10 +2,12 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 import apiClient, { setUnauthorizedHandler } from '../api/client';
 import {
   clearSession,
+  getStoredPetugas,
   getStoredToken,
   getStoredUser,
   getTokenRemainingMs,
   isTokenExpired,
+  savePetugas,
   saveSession,
 } from '../utils/auth';
 
@@ -16,6 +18,7 @@ const EXPIRED_SESSION_MESSAGE = 'Sesi Anda telah berakhir, silakan masuk kembali
 export function AuthProvider({ children }) {
   const [token, setToken] = useState(null);
   const [user, setUser] = useState(null);
+  const [petugasAktif, setPetugasAktifState] = useState(() => getStoredPetugas());
   const [isInitializing, setIsInitializing] = useState(true);
   const [sessionNotice, setSessionNotice] = useState('');
   const expiryTimerRef = useRef(null);
@@ -33,10 +36,17 @@ export function AuthProvider({ children }) {
       clearSession();
       setToken(null);
       setUser(null);
+      setPetugasAktifState('');
       setSessionNotice(reason);
     },
     [clearExpiryTimer]
   );
+
+  const setPetugasAktif = useCallback((nama, shift) => {
+    const label = savePetugas(nama, shift);
+    setPetugasAktifState(label);
+    return label;
+  }, []);
 
   const scheduleExpiryLogout = useCallback(
     (jwtToken) => {
@@ -145,6 +155,8 @@ export function AuthProvider({ children }) {
   const value = {
     token,
     user,
+    petugasAktif,
+    setPetugasAktif,
     isAuthenticated: Boolean(token && user),
     isInitializing,
     sessionNotice,

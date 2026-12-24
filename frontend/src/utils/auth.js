@@ -1,5 +1,9 @@
 export const TOKEN_STORAGE_KEY = 'rs_auth_token';
 export const USER_STORAGE_KEY = 'rs_auth_user';
+export const USER_ROLE_KEY = 'user_role';
+export const PETUGAS_AKTIF_KEY = 'petugas_aktif';
+export const PETUGAS_NAMA_KEY = 'petugas_nama';
+export const PETUGAS_SHIFT_KEY = 'petugas_shift';
 
 export const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
@@ -11,6 +15,17 @@ export const ROLE_HOME_ROUTES = {
 
 export function getHomeRouteForRole(role) {
   return ROLE_HOME_ROUTES[role] || '/login';
+}
+
+export function needsPetugasSelection(role) {
+  return role === 'farmasi' || role === 'admin_it';
+}
+
+export function getPostLoginRoute(role, hasPetugas = Boolean(getStoredPetugas())) {
+  if (needsPetugasSelection(role) && !hasPetugas) {
+    return '/pilih-petugas';
+  }
+  return getHomeRouteForRole(role);
 }
 
 export function isValidEmail(email) {
@@ -44,6 +59,9 @@ export function isTokenExpired(token) {
 export function saveSession(token, user) {
   localStorage.setItem(TOKEN_STORAGE_KEY, token);
   localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(user));
+  if (user?.role) {
+    localStorage.setItem(USER_ROLE_KEY, user.role);
+  }
 }
 
 export function getStoredToken() {
@@ -59,7 +77,50 @@ export function getStoredUser() {
   }
 }
 
+export function savePetugas(nama, shift) {
+  const cleanName = String(nama || '').trim();
+  const cleanShift = ['Pagi', 'Sore', 'Malam'].includes(shift) ? shift : 'Pagi';
+  const label = `${cleanName} (Shift ${cleanShift})`;
+  localStorage.setItem(PETUGAS_AKTIF_KEY, label);
+  localStorage.setItem(PETUGAS_NAMA_KEY, cleanName);
+  localStorage.setItem(PETUGAS_SHIFT_KEY, cleanShift);
+  return label;
+}
+
+export function getStoredPetugas() {
+  try {
+    return localStorage.getItem(PETUGAS_AKTIF_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
+export function getStoredPetugasNama() {
+  try {
+    return localStorage.getItem(PETUGAS_NAMA_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
+export function getStoredPetugasShift() {
+  try {
+    const shift = localStorage.getItem(PETUGAS_SHIFT_KEY);
+    return ['Pagi', 'Sore', 'Malam'].includes(shift) ? shift : 'Pagi';
+  } catch {
+    return 'Pagi';
+  }
+}
+
+export function clearPetugas() {
+  localStorage.removeItem(PETUGAS_AKTIF_KEY);
+  localStorage.removeItem(PETUGAS_NAMA_KEY);
+  localStorage.removeItem(PETUGAS_SHIFT_KEY);
+}
+
 export function clearSession() {
   localStorage.removeItem(TOKEN_STORAGE_KEY);
   localStorage.removeItem(USER_STORAGE_KEY);
+  localStorage.removeItem(USER_ROLE_KEY);
+  clearPetugas();
 }

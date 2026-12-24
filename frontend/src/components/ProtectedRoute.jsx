@@ -2,10 +2,10 @@ import React from 'react';
 import { Navigate } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { getHomeRouteForRole } from '../utils/auth';
+import { getHomeRouteForRole, needsPetugasSelection } from '../utils/auth';
 
-export default function ProtectedRoute({ allowedRoles, children }) {
-  const { isAuthenticated, isInitializing, user, sessionNotice } = useAuth();
+export default function ProtectedRoute({ allowedRoles, requirePetugas = true, children }) {
+  const { isAuthenticated, isInitializing, user, petugasAktif, sessionNotice } = useAuth();
 
   if (isInitializing) {
     return (
@@ -29,6 +29,11 @@ export default function ProtectedRoute({ allowedRoles, children }) {
   // Arahkan otomatis ke halaman sesuai role agar tidak error 403 / nyasar
   if (Array.isArray(allowedRoles) && !allowedRoles.includes(user.role)) {
     return <Navigate to={getHomeRouteForRole(user.role)} replace />;
+  }
+
+  // Farmasi & admin_it wajib mengisi petugas shift sebelum masuk ke modul operasional
+  if (requirePetugas && needsPetugasSelection(user.role) && !petugasAktif) {
+    return <Navigate to="/pilih-petugas" replace />;
   }
 
   return children;

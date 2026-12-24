@@ -9,6 +9,13 @@ const {
 
 const router = express.Router();
 
+function resolvePetugas(req) {
+  const raw = typeof req.body?.petugas === 'string' ? req.body.petugas.trim() : '';
+  if (raw) return raw.slice(0, 100);
+  if (req.user?.nama) return `${req.user.nama}`.slice(0, 100);
+  return 'Unknown';
+}
+
 function parseIdPoli(value) {
   if (value === undefined || value === null || value === '' || value === 'semua') {
     return { ids: null };
@@ -381,7 +388,8 @@ router.get('/pelayanan', authorizeRoles('manajemen', 'admin_it'), async (req, re
 router.get('/tempat-tidur', authorizeRoles('manajemen', 'admin_it'), async (req, res) => {
   try {
     const [rows] = await db.query(
-      `SELECT t.id_tt, t.id_poli, u.nama_poli, t.kelas_ruang, t.total_kapasitas, t.terisi, t.tanggal_update
+      `SELECT t.id_tt, t.id_poli, u.nama_poli, t.kelas_ruang, t.total_kapasitas, t.terisi,
+              t.tanggal_update, t.updated_at, t.updated_by
        FROM tempat_tidur t
        INNER JOIN unit_poli u ON u.id_poli = t.id_poli
        ORDER BY t.kelas_ruang ASC`
@@ -439,9 +447,12 @@ router.put('/tempat-tidur/:id', authorizeRoles('admin_it'), async (req, res) => 
       });
     }
 
+    const petugas = resolvePetugas(req);
     await connection.execute(
-      'UPDATE tempat_tidur SET terisi = ?, tanggal_update = CURRENT_DATE WHERE id_tt = ?',
-      [terisi, idTempatTidur]
+      `UPDATE tempat_tidur
+       SET terisi = ?, tanggal_update = CURRENT_DATE, updated_by = ?, updated_at = CURRENT_TIMESTAMP
+       WHERE id_tt = ?`,
+      [terisi, petugas, idTempatTidur]
     );
     const previousBor = Number(room.total_kapasitas) > 0
       ? (Number(room.terisi) / Number(room.total_kapasitas)) * 100
@@ -582,27 +593,31 @@ async function saveVisit(req, res, isUpdate) {
       parsed.value.jumlah_staf_jaga,
     ];
 
+    const petugas = resolvePetugas(req);
     if (isUpdate) {
       await connection.execute(
         `UPDATE kunjungan_harian
          SET id_poli = ?, tanggal = ?, jumlah_pasien = ?,
-             rata_rata_tunggu_menit = ?, jumlah_staf_jaga = ?
+             rata_rata_tunggu_menit = ?, jumlah_staf_jaga = ?,
+             updated_by = ?, updated_at = CURRENT_TIMESTAMP
          WHERE id_kunjungan = ?`,
-        [...values, visitId]
+        [...values, petugas, visitId]
       );
-      savedVisit = { id_kunjungan: visitId, ...parsed.value, rata_rata_tunggu_menit: waitMinutes };
+      savedVisit = { id_kunjungan: visitId, ...parsed.value, rata_rata_tunggu_menit: waitMinutes, updated_by: petugas };
     } else {
        const [rows] = await connection.execute(
          `INSERT INTO kunjungan_harian
-            (id_poli, tanggal, jumlah_pasien, rata_rata_tunggu_menit, jumlah_staf_jaga)
-          VALUES (?, ?, ?, ?, ?)
+            (id_poli, tanggal, jumlah_pasien, rata_rata_tunggu_menit, jumlah_staf_jaga, created_by, updated_by, created_at, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
           RETURNING id_kunjungan`,
-        values
+        [...values, petugas, petugas]
       );
        savedVisit = {
          id_kunjungan: rows[0]?.id_kunjungan,
          ...parsed.value,
          rata_rata_tunggu_menit: waitMinutes,
+         created_by: petugas,
+         updated_by: petugas,
        };
     }
 
@@ -648,7 +663,10 @@ router.put('/pelayanan/:id', authorizeRoles('admin_it'), (req, res) => saveVisit
 router.get('/farmasi', authorizeRoles('manajemen', 'farmasi', 'admin_it'), async (req, res) => {
   try {
     const [items] = await db.query(
-      'SELECT id_item, nama_item, kategori, satuan, jumlah, stock_threshold, updated_at FROM logistik_obat ORDER BY nama_item ASC'
+      `SELECT id_item, nama_item, kategori, satuan, jumlah, stock_threshold,
+              created_at, created_by, updated_at, updated_by
+       FROM logistik_obat
+       ORDER BY nama_item ASC`
     );
 
     return res.json({
@@ -663,25 +681,25 @@ router.get('/farmasi', authorizeRoles('manajemen', 'farmasi', 'admin_it'), async
   }
 });
 
-async function applyStockQuantity(connection, item, quantity) {
+async function applyStockQuantity(connection, item, quantity, petugas = 'Unknown') {
   const previous = Number(item.jumlah);
   const threshold = Number(item.stock_threshold);
   await connection.execute(
-    'UPDATE logistik_obat SET jumlah = ?, updated_at = CURRENT_TIMESTAMP WHERE id_item = ?',
-    [quantity, item.id_item]
+    'UPDATE logistik_obat SET jumlah = ?, updated_by = ?, updated_at = CURRENT_TIMESTAMP WHERE id_item = ?',
+    [quantity, petugas, item.id_item]
   );
 
   const difference = quantity - previous;
   if (difference !== 0) {
     await connection.execute(
-      `INSERT INTO transaksi_logistik (id_item, tanggal, jenis, jumlah)
-        VALUES (?, CURRENT_DATE, ?, ?)`,
-      [item.id_item, difference > 0 ? 'masuk' : 'keluar', Math.abs(difference)]
+      `INSERT INTO transaksi_logistik (id_item, tanggal, jenis, jumlah, created_by, updated_by, created_at, updated_at)
+        VALUES (?, CURRENT_DATE, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
+      [item.id_item, difference > 0 ? 'masuk' : 'keluar', Math.abs(difference), petugas, petugas]
     );
   }
 
   if (previous > threshold && quantity <= threshold) {
-    const message = `Stok ${item.nama_item} ${quantity}/${threshold} ${item.satuan}|Di bawah stock threshold.`;
+    const message = `Stok ${item.nama_item} ${quantity}/${threshold} ${item.satuan}|Di bawah buffer stock.`;
     await insertCriticalNotification(connection, {
       id_poli: null,
       kategori: 'stok',
@@ -722,7 +740,7 @@ router.put('/farmasi/:id', authorizeRoles('farmasi', 'admin_it'), async (req, re
       await connection.rollback();
       return res.status(404).json({ message: 'Item logistik tidak ditemukan.' });
     }
-    notification = await applyStockQuantity(connection, item, jumlah);
+    notification = await applyStockQuantity(connection, item, jumlah, resolvePetugas(req));
     await connection.commit();
   } catch (err) {
     if (connection) await connection.rollback();
@@ -771,7 +789,7 @@ router.post('/farmasi/:id/stock-in', authorizeRoles('farmasi', 'admin_it'), asyn
       await connection.rollback();
       return res.status(400).json({ message: 'Jumlah stok melebihi kapasitas kolom database.' });
     }
-    await applyStockQuantity(connection, item, nextQuantity);
+    await applyStockQuantity(connection, item, nextQuantity, resolvePetugas(req));
     await connection.commit();
   } catch (err) {
     if (connection) await connection.rollback();
@@ -832,7 +850,8 @@ router.post('/farmasi/import', authorizeRoles('farmasi', 'admin_it'), async (req
       const notification = await applyStockQuantity(
         connection,
         byId.get(importedItem.id_item),
-        importedItem.jumlah
+        importedItem.jumlah,
+        resolvePetugas(req)
       );
       if (notification) notifications.push(notification);
     }

@@ -7,14 +7,15 @@ import { DashboardProvider } from './context/DashboardContext';
 import ErrorBoundary from './components/ErrorBoundary';
 import ProtectedRoute from './components/ProtectedRoute';
 import LoginPage from './pages/LoginPage';
+import PilihPetugas from './pages/PilihPetugas';
 import BerandaPage from './pages/BerandaPage';
 import PelayananPage from './pages/PelayananPage';
 import TempatTidurPage from './pages/TempatTidurPage';
 import FarmasiPage from './pages/FarmasiPage';
-import { getHomeRouteForRole } from './utils/auth';
+import { getPostLoginRoute } from './utils/auth';
 
 function RootRedirect() {
-  const { isAuthenticated, isInitializing, user } = useAuth();
+  const { isAuthenticated, isInitializing, user, petugasAktif } = useAuth();
 
   if (isInitializing) {
     return (
@@ -26,7 +27,7 @@ function RootRedirect() {
   }
 
   if (isAuthenticated && user) {
-    return <Navigate to={getHomeRouteForRole(user.role)} replace />;
+    return <Navigate to={getPostLoginRoute(user.role, Boolean(petugasAktif))} replace />;
   }
 
   return <Navigate to="/login" replace />;
@@ -42,6 +43,14 @@ export default function App() {
               <Routes>
                 <Route path="/" element={<RootRedirect />} />
                 <Route path="/login" element={<LoginPage />} />
+                <Route
+                  path="/pilih-petugas"
+                  element={
+                    <ProtectedRoute allowedRoles={['farmasi', 'admin_it']} requirePetugas={false}>
+                      <PilihPetugas />
+                    </ProtectedRoute>
+                  }
+                />
                 <Route
                   path="/beranda"
                   element={

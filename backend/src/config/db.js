@@ -63,6 +63,7 @@ const pool = new Pool({
 });
 
 module.exports = {
+  pool,
   query(sql, params = []) {
     return pool.query(convertPlaceholders(sql), params).then(normalizeResult);
   },
