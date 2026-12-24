@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AlertCircle, Calendar } from 'lucide-react';
+import { AlertCircle, Calendar, RefreshCw } from 'lucide-react';
 import AppShell from '../components/AppShell';
 import NotificationPermissionBanner from '../components/NotificationPermissionBanner';
 import PatientTrendChart from '../components/PatientTrendChart';
@@ -127,14 +127,31 @@ export default function BerandaPage() {
 
   return (
     <AppShell canEdit={canEdit} unitFilterContent={unitFilterContent}>
+      <div className="beranda-intro">
+        <p className="page-subtitle">
+          Ringkasan operasional RS &middot; {unitFilter === 'semua' ? 'Keseluruhan RS' : 'Terfilter per Unit'}
+        </p>
+      </div>
+
       {showNotifPrompt && (
         <NotificationPermissionBanner onClose={() => setShowNotifPrompt(false)} />
       )}
 
       {error && (
-        <div className="alert-box alert-box--danger" role="alert">
-          <AlertCircle size={16} />
-          <span>{error}</span>
+        <div className="alert-box alert-box--danger beranda-error-banner" role="alert">
+          <div className="beranda-error-content">
+            <AlertCircle size={16} />
+            <span>{error}</span>
+          </div>
+          <button
+            type="button"
+            className="beranda-retry-btn"
+            onClick={loadBeranda}
+            disabled={loading}
+          >
+            <RefreshCw size={13} className={loading ? 'spin' : ''} />
+            <span>Coba lagi</span>
+          </button>
         </div>
       )}
 
@@ -142,14 +159,14 @@ export default function BerandaPage() {
         <div className="kpi-card">
           <span className="kpi-label">Kunjungan</span>
           <strong className="kpi-value">
-            {loading ? '—' : ringkasan.total_pasien.toLocaleString('en-US')}
+            {loading ? '—' : ringkasan.total_pasien.toLocaleString('id-ID')}
           </strong>
         </div>
 
         <div className="kpi-card">
           <span className="kpi-label">
             BOR (%)
-            {unitFilter !== 'semua' && <small className="kpi-scope-label">Seluruh RS</small>}
+            {unitFilter !== 'semua' && <small className="kpi-scope-label">(Seluruh RS)</small>}
           </span>
           <strong className="kpi-value">
             {loading ? '—' : `${ringkasan.bor_persen.toFixed(1)} %`}
@@ -159,7 +176,7 @@ export default function BerandaPage() {
         <div className="kpi-card">
           <span className="kpi-label">
             Waktu Tunggu IGD
-            {unitFilter !== 'semua' && <small className="kpi-scope-label">IGD</small>}
+            {unitFilter !== 'semua' && <small className="kpi-scope-label">(IGD)</small>}
           </span>
           <strong className="kpi-value">
             {loading ? '—' : `${ringkasan.waktu_tunggu_igd.toFixed(1)} mnt`}
@@ -179,12 +196,13 @@ export default function BerandaPage() {
                 type="button"
                 className="chart-period-btn"
                 onClick={() => setPeriodMenuOpen((isOpen) => !isOpen)}
-                title="Pilih periode"
-                aria-label={`Pilih periode; saat ini ${selectedPeriod}`}
+                title="Filter Periode"
+                aria-label={`Filter periode; saat ini ${selectedPeriod}`}
                 aria-expanded={periodMenuOpen}
                 aria-haspopup="true"
               >
-                <Calendar size={15} />
+                <Calendar size={15} className="chart-period-icon" />
+                <span>{selectedPeriod}</span>
               </button>
               {periodMenuOpen && (
                 <div className="chart-period-menu" role="group" aria-label="Pilih periode grafik pasien">

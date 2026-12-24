@@ -1218,25 +1218,30 @@ body {
 .chart-period-btn {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   border: 1px solid #d5dbc9;
-  background-color: var(--bg-surface);
+  background-color: #f7f9f4;
   color: var(--text-primary);
-  border-radius: 6px;
-  padding: 4px 8px;
+  border-radius: 8px;
+  padding: 6px 10px;
   font-family: inherit;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   cursor: pointer;
 }
 
+.chart-period-icon {
+  color: #4d6b2a;
+}
+
 .chart-period-btn:hover {
-  border-color: var(--brand);
+  border-color: #4d6b2a;
+  background-color: #eef3e6;
 }
 
 .chart-period-control {
   position: relative;
-  display: flex;
+  display: inline-flex;
 }
 
 .chart-period-menu {
@@ -1244,37 +1249,71 @@ body {
   z-index: 50;
   top: calc(100% + 8px);
   right: 0;
-  width: 168px;
+  width: max-content;
   padding: 6px;
-  display: grid;
+  display: flex;
+  align-items: center;
   gap: 4px;
+  background: #ffffff;
   border: 1px solid #dfe5d6;
-  border-radius: 10px;
-  background: #fff;
-  box-shadow: 0 10px 24px rgba(28, 32, 23, 0.16);
+  border-radius: 12px;
+  box-shadow: 0 10px 24px rgba(28, 32, 23, 0.14);
 }
 
 .chart-period-menu button {
-  min-height: 36px;
-  padding: 0 10px;
+  min-height: 32px;
+  padding: 0 12px;
   border: 0;
-  border-radius: 7px;
+  border-radius: 8px;
   background: transparent;
-  color: #536047;
+  color: #374151;
   font: inherit;
-  font-size: 11px;
-  text-align: left;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
 }
 
-.chart-period-menu button:hover,
-.chart-period-menu button.is-active {
-  background: #eef3e6;
-  color: #355017;
+.chart-period-menu button:hover {
+  background: #f1f4eb;
+  color: #2d3b1e;
 }
 
 .chart-period-menu button.is-active {
+  background: #4d6b2a;
+  color: #ffffff;
+}
+
+.beranda-intro {
+  margin-bottom: 2px;
+}
+
+.beranda-error-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.beranda-error-content {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.beranda-retry-btn {
+  border: none;
+  background: transparent;
+  color: var(--danger-text);
+  font-family: inherit;
+  font-size: 12px;
   font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  text-decoration: underline;
+  cursor: pointer;
 }
 
 .chart-frame {
