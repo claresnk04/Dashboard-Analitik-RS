@@ -13,6 +13,7 @@ const BED_SCOPE_OPTIONS = [
 ];
 
 function getRoomCategory(item) {
+  if (item.kategori_tempat_tidur) return item.kategori_tempat_tidur;
   const roomText = `${item.kelas_ruang || ''} ${item.nama_poli || ''}`;
   if (/\bIGD\b/i.test(roomText)) return 'igd';
   if (/\bICU\b/i.test(roomText)) return 'icu';
@@ -37,6 +38,10 @@ export default function TempatTidurPage() {
   const { user } = useAuth();
   const { refreshNotifications } = useNotifications();
   const canEdit = user?.role === 'admin_it' || user?.role === 'pelayanan_igd';
+  const canEditItem = (item) => (
+    user?.role === 'admin_it'
+    || (user?.role === 'pelayanan_igd' && getRoomCategory(item) === 'igd')
+  );
 
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -72,6 +77,10 @@ export default function TempatTidurPage() {
   }, []);
 
   const saveOccupancy = async (item, terisi) => {
+    if (!canEditItem(item)) {
+      setError('Anda tidak memiliki izin mengubah kategori tempat tidur ini.');
+      return false;
+    }
     const quantity = Number(terisi);
     if (!Number.isInteger(quantity) || quantity < 0 || quantity > Number(item.total_kapasitas)) {
       setError(`Keterisian harus berada di antara 0 dan ${item.total_kapasitas}.`);
@@ -145,6 +154,7 @@ export default function TempatTidurPage() {
   );
   const selectedScopeLabel =
     BED_SCOPE_OPTIONS.find((option) => option.value === scopeFilter)?.label || 'Semua';
+  const showActionColumn = canEdit && visibleItems.some((item) => canEditItem(item));
 
   return (
     <AppShell canEdit={canEdit} showGlobalFilter={false}>
@@ -312,7 +322,7 @@ export default function TempatTidurPage() {
                       style={{ width: `${progress}%` }}
                     />
                   </div>
-                  {canEdit && (
+                  {canEditItem(item) && (
                     <div className="beds-room-actions">
                       <button
                         type="button"
@@ -369,16 +379,16 @@ export default function TempatTidurPage() {
                 <th>BOR</th>
                 <th>Status</th>
                 <th>Pembaruan</th>
-                {canEdit && <th>Aksi</th>}
+                {showActionColumn && <th>Aksi</th>}
               </tr>
             </thead>
             <tbody>
               {loading ? (
-                <tr><td colSpan={canEdit ? 9 : 8} className="table-state">Memuat data tempat tidur...</td></tr>
+                <tr><td colSpan={showActionColumn ? 9 : 8} className="table-state">Memuat data tempat tidur...</td></tr>
               ) : scopedItems.length === 0 ? (
-                <tr><td colSpan={canEdit ? 9 : 8} className="table-state">Belum ada data untuk kategori {selectedScopeLabel}.</td></tr>
+                <tr><td colSpan={showActionColumn ? 9 : 8} className="table-state">Belum ada data untuk kategori {selectedScopeLabel}.</td></tr>
               ) : visibleItems.length === 0 ? (
-                <tr><td colSpan={canEdit ? 9 : 8} className="table-state">Belum ada ruangan yang cocok dengan filter.</td></tr>
+                <tr><td colSpan={showActionColumn ? 9 : 8} className="table-state">Belum ada ruangan yang cocok dengan filter.</td></tr>
               ) : (
                 visibleItems.map((item) => {
                   const bor = Number(item.bor_persen) || 0;
@@ -397,38 +407,40 @@ export default function TempatTidurPage() {
                         </span>
                       </td>
                       <td>{item.tanggal_update ? String(item.tanggal_update).slice(0, 10) : '—'}</td>
-                      {canEdit && (
+                      {showActionColumn && (
                         <td>
-                          <div className="stock-row-actions">
-                            <button
-                              type="button"
-                              className="stock-step-btn"
-                              onClick={() => saveOccupancy(item, Number(item.terisi) - 1)}
-                              disabled={savingId === item.id_tt || Number(item.terisi) <= 0}
-                              aria-label={`Kurangi keterisian ${item.kelas_ruang}`}
-                            >
-                              <Minus size={14} />
-                            </button>
-                            <button
-                              type="button"
-                              className="stock-step-btn"
-                              onClick={() => saveOccupancy(item, Number(item.terisi) + 1)}
-                              disabled={savingId === item.id_tt || Number(item.terisi) >= Number(item.total_kapasitas)}
-                              aria-label={`Tambah keterisian ${item.kelas_ruang}`}
-                            >
-                              <Plus size={14} />
-                            </button>
-                            <button
-                              type="button"
-                              className="stock-edit-btn"
-                              onClick={() => startEdit(item)}
-                              disabled={savingId === item.id_tt}
-                              aria-label={`Edit keterisian ${item.kelas_ruang}`}
-                              title="Edit keterisian"
-                            >
-                              <Pencil size={14} />
-                            </button>
-                          </div>
+                          {canEditItem(item) && (
+                            <div className="stock-row-actions">
+                              <button
+                                type="button"
+                                className="stock-step-btn"
+                                onClick={() => saveOccupancy(item, Number(item.terisi) - 1)}
+                                disabled={savingId === item.id_tt || Number(item.terisi) <= 0}
+                                aria-label={`Kurangi keterisian ${item.kelas_ruang}`}
+                              >
+                                <Minus size={14} />
+                              </button>
+                              <button
+                                type="button"
+                                className="stock-step-btn"
+                                onClick={() => saveOccupancy(item, Number(item.terisi) + 1)}
+                                disabled={savingId === item.id_tt || Number(item.terisi) >= Number(item.total_kapasitas)}
+                                aria-label={`Tambah keterisian ${item.kelas_ruang}`}
+                              >
+                                <Plus size={14} />
+                              </button>
+                              <button
+                                type="button"
+                                className="stock-edit-btn"
+                                onClick={() => startEdit(item)}
+                                disabled={savingId === item.id_tt}
+                                aria-label={`Edit keterisian ${item.kelas_ruang}`}
+                                title="Edit keterisian"
+                              >
+                                <Pencil size={14} />
+                              </button>
+                            </div>
+                          )}
                         </td>
                       )}
                     </tr>
@@ -442,7 +454,7 @@ export default function TempatTidurPage() {
 
       {notice && <div className="alert-box alert-box--success" role="status">{notice}</div>}
 
-      {canEdit && editingItem && (
+      {editingItem && canEditItem(editingItem) && (
         <div
           className="modal-backdrop"
           role="presentation"

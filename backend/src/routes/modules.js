@@ -28,6 +28,30 @@ function parseIdPoli(value) {
   return { ids: [...new Set(parsedIds)] };
 }
 
+function getBedCategory({ nama_poli = '', jenis_unit = '', kelas_ruang = '' } = {}) {
+  const unitType = String(jenis_unit).trim().toLowerCase();
+  const roomText = `${nama_poli} ${jenis_unit} ${kelas_ruang}`;
+
+  if (
+    unitType === 'igd'
+    || /\bIGD\b/i.test(roomText)
+    || /gawat darurat/i.test(roomText)
+  ) {
+    return 'igd';
+  }
+  if (
+    unitType === 'icu'
+    || /\bICU\b/i.test(roomText)
+    || /intensive care/i.test(roomText)
+  ) {
+    return 'icu';
+  }
+  if (/(?:VVIP|VIP|Kelas\s*[1-3])/i.test(roomText)) {
+    return 'rawat_inap';
+  }
+  return null;
+}
+
 async function insertCriticalNotification(connection, { id_poli, kategori, pesan }) {
   const [rows] = await connection.execute(
     `INSERT INTO notifikasi_kritis (id_poli, kategori, pesan, level, status_baca)
@@ -296,8 +320,9 @@ router.get('/pelayanan', authorizeRoles('manajemen', 'pelayanan_igd', 'admin_it'
 router.get('/tempat-tidur', authorizeRoles('manajemen', 'pelayanan_igd', 'admin_it'), async (req, res) => {
   try {
     const [rows] = await db.query(
-      `SELECT t.id_tt, t.id_poli, u.nama_poli, t.kelas_ruang, t.total_kapasitas, t.terisi,
-              t.tanggal_update, t.updated_at, t.updated_by
+      `SELECT t.id_tt, t.id_poli, u.nama_poli, u.jenis_unit, t.kelas_ruang,
+               t.total_kapasitas, t.terisi,
+               t.tanggal_update, t.updated_at, t.updated_by
        FROM tempat_tidur t
        INNER JOIN unit_poli u ON u.id_poli = t.id_poli
        ORDER BY t.kelas_ruang ASC`
@@ -305,6 +330,7 @@ router.get('/tempat-tidur', authorizeRoles('manajemen', 'pelayanan_igd', 'admin_
 
     const items = rows.map((row) => ({
       ...row,
+      kategori_tempat_tidur: getBedCategory(row),
       bor_persen: row.total_kapasitas > 0
         ? Number(((row.terisi / row.total_kapasitas) * 100).toFixed(1))
         : 0,
@@ -339,14 +365,25 @@ router.put('/tempat-tidur/:id', authorizeRoles('pelayanan_igd', 'admin_it'), asy
     connection = await db.getConnection();
     await connection.beginTransaction();
     const [rows] = await connection.execute(
-      `SELECT id_tt, id_poli, kelas_ruang, total_kapasitas, terisi
-       FROM tempat_tidur WHERE id_tt = ? FOR UPDATE`,
+      `SELECT t.id_tt, t.id_poli, u.nama_poli, u.jenis_unit, t.kelas_ruang,
+              t.total_kapasitas, t.terisi
+       FROM tempat_tidur t
+       INNER JOIN unit_poli u ON u.id_poli = t.id_poli
+       WHERE t.id_tt = ? FOR UPDATE`,
       [idTempatTidur]
     );
     room = rows[0];
     if (!room) {
       await connection.rollback();
       return res.status(404).json({ message: 'Data tempat tidur tidak ditemukan.' });
+    }
+    const category = getBedCategory(room);
+    if (req.user.role === 'pelayanan_igd' && category !== 'igd') {
+      await connection.rollback();
+      return res.status(403).json({
+        code: 'BED_CATEGORY_FORBIDDEN',
+        message: 'Petugas IGD hanya dapat memperbarui tempat tidur kategori IGD.',
+      });
     }
     if (terisi > Number(room.total_kapasitas)) {
       await connection.rollback();
