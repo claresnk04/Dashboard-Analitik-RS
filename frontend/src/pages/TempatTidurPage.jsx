@@ -118,7 +118,7 @@ export default function TempatTidurPage() {
   );
 
   return (
-    <AppShell canEdit={canEdit}>
+    <AppShell canEdit={canEdit} showGlobalFilter={false}>
       <div className="page-header">
         <div>
           <h2 className="page-title">Tempat Tidur (SIRS)</h2>

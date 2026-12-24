@@ -450,7 +450,7 @@ export default function FarmasiPage() {
   };
 
   return (
-    <AppShell canEdit={canEdit}>
+    <AppShell canEdit={canEdit} showGlobalFilter={false}>
       <div className="page-header">
         <div>
           <h1 className="page-title">Farmasi &amp; Logistik</h1>

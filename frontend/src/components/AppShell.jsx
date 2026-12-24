@@ -24,7 +24,7 @@ import {
   needsPetugasSelection,
 } from '../utils/auth';
 
-export default function AppShell({ canEdit, unitFilterContent, children }) {
+export default function AppShell({ canEdit, unitFilterContent, showGlobalFilter = true, children }) {
   const { user, petugasAktif, logout } = useAuth();
   const { unreadCount, openModal } = useNotifications();
   const { period, setPeriod, filterOpen, setFilterOpen } = useDashboard();
@@ -46,7 +46,7 @@ export default function AppShell({ canEdit, unitFilterContent, children }) {
     : `${user?.nama || 'Pengguna'} (${user?.role || ''})`;
 
   useEffect(() => {
-    if (!filterOpen) return undefined;
+    if (!filterOpen || !showGlobalFilter) return undefined;
 
     const updateFilterMenuPosition = () => {
       const filterButton = [
@@ -88,7 +88,11 @@ export default function AppShell({ canEdit, unitFilterContent, children }) {
       document.removeEventListener('pointerdown', handlePointerDown);
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [filterOpen, setFilterOpen]);
+  }, [filterOpen, setFilterOpen, showGlobalFilter]);
+
+  useEffect(() => {
+    if (!showGlobalFilter && filterOpen) setFilterOpen(false);
+  }, [filterOpen, setFilterOpen, showGlobalFilter]);
 
   useEffect(() => {
     if (!desktopAccountOpen && !mobileAccountOpen) return undefined;
@@ -248,20 +252,22 @@ export default function AppShell({ canEdit, unitFilterContent, children }) {
           </div>
 
           <div className="pwa-header-actions">
-            <button
-              type="button"
-              ref={mobileFilterButtonRef}
-              className="pwa-icon-btn pwa-filter-toggle"
-              onClick={() => {
-                setMobileAccountOpen(false);
-                setFilterOpen((open) => !open);
-              }}
-              aria-label={filterOpen ? 'Tutup filter' : 'Buka filter'}
-              aria-expanded={filterOpen}
-              title="Filter"
-            >
-              <ListFilter size={18} strokeWidth={2} />
-            </button>
+            {showGlobalFilter && (
+              <button
+                type="button"
+                ref={mobileFilterButtonRef}
+                className="pwa-icon-btn pwa-filter-toggle"
+                onClick={() => {
+                  setMobileAccountOpen(false);
+                  setFilterOpen((open) => !open);
+                }}
+                aria-label={filterOpen ? 'Tutup filter' : 'Buka filter'}
+                aria-expanded={filterOpen}
+                title="Filter"
+              >
+                <ListFilter size={18} strokeWidth={2} />
+              </button>
+            )}
 
             <div className="pwa-account-wrap" ref={mobileAccountRef}>
               <button
@@ -342,17 +348,19 @@ export default function AppShell({ canEdit, unitFilterContent, children }) {
             <h1>Dashboard Analitik</h1>
           </div>
           <div className="desktop-topbar-actions">
-            <button
-              type="button"
-              ref={desktopFilterButtonRef}
-              className="desktop-filter-btn pwa-filter-toggle"
-              onClick={() => setFilterOpen((open) => !open)}
-              aria-label={filterOpen ? 'Tutup filter' : 'Buka filter'}
-              aria-expanded={filterOpen}
-              title="Filter"
-            >
-              <ListFilter size={19} />
-            </button>
+            {showGlobalFilter && (
+              <button
+                type="button"
+                ref={desktopFilterButtonRef}
+                className="desktop-filter-btn pwa-filter-toggle"
+                onClick={() => setFilterOpen((open) => !open)}
+                aria-label={filterOpen ? 'Tutup filter' : 'Buka filter'}
+                aria-expanded={filterOpen}
+                title="Filter"
+              >
+                <ListFilter size={19} />
+              </button>
+            )}
             <button
               type="button"
               className="desktop-notification-btn"
@@ -370,7 +378,7 @@ export default function AppShell({ canEdit, unitFilterContent, children }) {
           </div>
         </header>
 
-        {filterOpen && (
+        {showGlobalFilter && filterOpen && (
           <div
             ref={filterMenuRef}
             className="dashboard-filter-menu"
