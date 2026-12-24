@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertCircle, Calendar, RefreshCw } from 'lucide-react';
 import AppShell from '../components/AppShell';
 import NotificationPermissionBanner from '../components/NotificationPermissionBanner';
+import PwaInstallBanner from '../components/PwaInstallBanner';
 import PatientTrendChart from '../components/PatientTrendChart';
 import UnitFilterControl, { getUnitPoliIds } from '../components/UnitFilterControl';
 import apiClient from '../api/client';
@@ -132,6 +133,8 @@ export default function BerandaPage() {
           Ringkasan operasional RS &middot; {unitFilter === 'semua' ? 'Keseluruhan RS' : 'Terfilter per Unit'}
         </p>
       </div>
+
+      <PwaInstallBanner />
 
       {showNotifPrompt && (
         <NotificationPermissionBanner onClose={() => setShowNotifPrompt(false)} />

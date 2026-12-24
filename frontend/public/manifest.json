@@ -4,7 +4,7 @@
   "description": "Sistem Monitoring Operasional Rumah Sakit (PWA)",
   "start_url": "/beranda",
   "display": "standalone",
-  "background_color": "#fdfdfb",
-  "theme_color": "#5f822d",
+  "background_color": "#f7f9f4",
+  "theme_color": "#6b8e3d",
   "lang": "id"
 }
