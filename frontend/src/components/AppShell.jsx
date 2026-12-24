@@ -2,8 +2,10 @@ import React, { useEffect, useRef, useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import {
   Activity,
+  ArrowLeftRight,
   BedDouble,
   Bell,
+  ChevronUp,
   Eye,
   LayoutGrid,
   ListFilter,
@@ -11,22 +13,37 @@ import {
   Pencil,
   Pill,
   SquarePlus,
+  User,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { DASHBOARD_PERIODS, useDashboard } from '../context/DashboardContext';
 import { useNotifications } from '../context/NotificationContext';
-import { needsPetugasSelection } from '../utils/auth';
+import {
+  getStoredPetugasNama,
+  getStoredPetugasShift,
+  needsPetugasSelection,
+} from '../utils/auth';
 
 export default function AppShell({ canEdit, unitFilterContent, children }) {
   const { user, petugasAktif, logout } = useAuth();
   const { unreadCount, openModal } = useNotifications();
   const { period, setPeriod, filterOpen, setFilterOpen } = useDashboard();
   const navigate = useNavigate();
-  const showPetugasBadge = needsPetugasSelection(user?.role);
+  const showPetugasSwitch = needsPetugasSelection(user?.role);
   const filterMenuRef = useRef(null);
   const mobileFilterButtonRef = useRef(null);
   const desktopFilterButtonRef = useRef(null);
+  const desktopAccountRef = useRef(null);
+  const mobileAccountRef = useRef(null);
   const [filterMenuPosition, setFilterMenuPosition] = useState({});
+  const [desktopAccountOpen, setDesktopAccountOpen] = useState(false);
+  const [mobileAccountOpen, setMobileAccountOpen] = useState(false);
+
+  const petugasNama = showPetugasSwitch ? (getStoredPetugasNama() || user?.nama || 'Petugas') : (user?.nama || 'Pengguna');
+  const petugasShift = showPetugasSwitch ? getStoredPetugasShift() : '';
+  const activeSummary = showPetugasSwitch && petugasAktif
+    ? `${petugasNama} · Shift ${petugasShift} (${user?.role})`
+    : `${user?.nama || 'Pengguna'} (${user?.role || ''})`;
 
   useEffect(() => {
     if (!filterOpen) return undefined;
@@ -73,9 +90,44 @@ export default function AppShell({ canEdit, unitFilterContent, children }) {
     };
   }, [filterOpen, setFilterOpen]);
 
+  useEffect(() => {
+    if (!desktopAccountOpen && !mobileAccountOpen) return undefined;
+
+    const handlePointerDown = (event) => {
+      if (!(event.target instanceof Node)) return;
+      if (desktopAccountOpen && !desktopAccountRef.current?.contains(event.target)) {
+        setDesktopAccountOpen(false);
+      }
+      if (mobileAccountOpen && !mobileAccountRef.current?.contains(event.target)) {
+        setMobileAccountOpen(false);
+      }
+    };
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        setDesktopAccountOpen(false);
+        setMobileAccountOpen(false);
+      }
+    };
+
+    document.addEventListener('pointerdown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [desktopAccountOpen, mobileAccountOpen]);
+
   const handleLogout = () => {
+    setDesktopAccountOpen(false);
+    setMobileAccountOpen(false);
     logout('');
     navigate('/login', { replace: true });
+  };
+
+  const handleSwitchPetugas = () => {
+    setDesktopAccountOpen(false);
+    setMobileAccountOpen(false);
+    navigate('/pilih-petugas');
   };
 
   const canViewBeranda = user?.role === 'manajemen' || user?.role === 'admin_it';
@@ -120,37 +172,64 @@ export default function AppShell({ canEdit, unitFilterContent, children }) {
         </nav>
 
         <div className="desktop-sidebar-footer">
-          {showPetugasBadge && (
-            <div className="sidebar-petugas-badge">
-              <div className="sidebar-petugas-text">
-                <span>Petugas Aktif</span>
-                <strong>{petugasAktif || 'Belum dipilih'}</strong>
-              </div>
-              <button
-                type="button"
-                className="petugas-change-btn"
-                onClick={() => navigate('/pilih-petugas')}
+          <div className="sidebar-account-wrap" ref={desktopAccountRef}>
+            {desktopAccountOpen && (
+              <div
+                className="account-dropdown account-dropdown--up"
+                role="menu"
+                aria-label="Menu akun dan shift"
               >
-                Ganti
-              </button>
-            </div>
-          )}
-          <div className="sidebar-user">
-            <div className="sidebar-avatar" aria-hidden="true">
-              {(user?.nama || 'RS').slice(0, 1).toUpperCase()}
-            </div>
-            <div className="sidebar-user-copy">
-              <strong>{user?.nama}</strong>
-              <span>{user?.role}</span>
-            </div>
+                <div className="account-dropdown-header">
+                  <span className="account-dropdown-kicker">Info Aktif</span>
+                  <strong>{activeSummary}</strong>
+                </div>
+                <div className="account-dropdown-divider" />
+                {showPetugasSwitch && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="account-dropdown-item"
+                    onClick={handleSwitchPetugas}
+                  >
+                    <ArrowLeftRight size={15} />
+                    <span>Ganti Petugas Shift</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="account-dropdown-item account-dropdown-item--danger"
+                  onClick={handleLogout}
+                >
+                  <LogOut size={15} />
+                  <span>Keluar / Logout</span>
+                </button>
+              </div>
+            )}
+
             <button
               type="button"
-              className="sidebar-logout-btn"
-              onClick={handleLogout}
-              aria-label="Keluar"
-              title="Keluar"
+              className={`sidebar-user sidebar-user-trigger${desktopAccountOpen ? ' is-open' : ''}`}
+              onClick={() => setDesktopAccountOpen((open) => !open)}
+              aria-expanded={desktopAccountOpen}
+              aria-haspopup="menu"
             >
-              <LogOut size={16} />
+              <div className="sidebar-avatar" aria-hidden="true">
+                {(petugasNama || 'RS').slice(0, 1).toUpperCase()}
+              </div>
+              <div className="sidebar-user-copy">
+                <strong>{showPetugasSwitch && petugasAktif ? petugasNama : user?.nama}</strong>
+                <span>
+                  {showPetugasSwitch && petugasAktif
+                    ? `Shift ${petugasShift} · ${user?.role}`
+                    : user?.role}
+                </span>
+              </div>
+              <ChevronUp
+                size={16}
+                className={`sidebar-user-chevron${desktopAccountOpen ? ' is-open' : ''}`}
+                aria-hidden="true"
+              />
             </button>
           </div>
         </div>
@@ -173,7 +252,10 @@ export default function AppShell({ canEdit, unitFilterContent, children }) {
               type="button"
               ref={mobileFilterButtonRef}
               className="pwa-icon-btn pwa-filter-toggle"
-              onClick={() => setFilterOpen((open) => !open)}
+              onClick={() => {
+                setMobileAccountOpen(false);
+                setFilterOpen((open) => !open);
+              }}
               aria-label={filterOpen ? 'Tutup filter' : 'Buka filter'}
               aria-expanded={filterOpen}
               title="Filter"
@@ -181,10 +263,66 @@ export default function AppShell({ canEdit, unitFilterContent, children }) {
               <ListFilter size={18} strokeWidth={2} />
             </button>
 
+            <div className="pwa-account-wrap" ref={mobileAccountRef}>
+              <button
+                type="button"
+                className="pwa-icon-btn pwa-profile-btn"
+                onClick={() => {
+                  setFilterOpen(false);
+                  setMobileAccountOpen((open) => !open);
+                }}
+                aria-label="Menu akun dan petugas shift"
+                aria-expanded={mobileAccountOpen}
+                aria-haspopup="menu"
+                title="Akun & Shift"
+              >
+                <User size={18} strokeWidth={2} />
+              </button>
+
+              {mobileAccountOpen && (
+                <div
+                  className="account-dropdown account-dropdown--down"
+                  role="menu"
+                  aria-label="Menu akun dan shift"
+                >
+                  <div className="account-dropdown-header">
+                    <span className="account-dropdown-kicker">
+                      {showPetugasSwitch ? 'Petugas Shift Aktif' : 'Akun Aktif'}
+                    </span>
+                    <strong>{activeSummary}</strong>
+                  </div>
+                  <div className="account-dropdown-divider" />
+                  {showPetugasSwitch && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="account-dropdown-item"
+                      onClick={handleSwitchPetugas}
+                    >
+                      <ArrowLeftRight size={15} />
+                      <span>Ganti Petugas Shift</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="account-dropdown-item account-dropdown-item--danger"
+                    onClick={handleLogout}
+                  >
+                    <LogOut size={15} />
+                    <span>Keluar / Logout</span>
+                  </button>
+                </div>
+              )}
+            </div>
+
             <button
               type="button"
               className="pwa-icon-btn pwa-bell-btn"
-              onClick={openModal}
+              onClick={() => {
+                setMobileAccountOpen(false);
+                openModal();
+              }}
               aria-label={`Notifikasi kritis (${unreadCount} belum dibaca)`}
               title="Notifikasi Kritis"
             >
@@ -262,22 +400,17 @@ export default function AppShell({ canEdit, unitFilterContent, children }) {
 
         <div className="pwa-status-strip">
           <div className="pwa-status-left">
-            {showPetugasBadge ? (
-              <span className="petugas-inline-badge">
-                Petugas: <strong>{petugasAktif || 'Belum dipilih'}</strong>
-                <button
-                  type="button"
-                  className="petugas-inline-change"
-                  onClick={() => navigate('/pilih-petugas')}
-                >
-                  [Ganti]
-                </button>
-              </span>
-            ) : (
-              <span className="pwa-user-label">
-                {user?.nama} &middot; <code>{user?.role}</code>
-              </span>
-            )}
+            <span className="pwa-user-label">
+              {showPetugasSwitch && petugasAktif ? (
+                <>
+                  <strong>{petugasNama}</strong> &middot; Shift {petugasShift}
+                </>
+              ) : (
+                <>
+                  {user?.nama} &middot; <code>{user?.role}</code>
+                </>
+              )}
+            </span>
           </div>
           <div className="pwa-status-right">
             <span
@@ -286,15 +419,6 @@ export default function AppShell({ canEdit, unitFilterContent, children }) {
               {canEdit ? <Pencil size={11} /> : <Eye size={11} />}
               {canEdit ? 'Mode Edit' : 'Read-Only'}
             </span>
-            <button
-              type="button"
-              className="pwa-logout-link"
-              onClick={handleLogout}
-              title="Keluar"
-            >
-              <LogOut size={13} />
-              <span>Keluar</span>
-            </button>
           </div>
         </div>
 

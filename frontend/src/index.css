@@ -3525,3 +3525,132 @@ body {
   border-radius: 8px;
   padding: 7px 10px;
 }
+
+/* =========================
+   Account / Shift Dropdown
+   ========================= */
+.sidebar-account-wrap {
+  position: relative;
+  width: 100%;
+}
+
+.sidebar-user-trigger {
+  width: 100%;
+  border: 1px solid transparent;
+  background: transparent;
+  padding: 8px 6px;
+  border-radius: 12px;
+  cursor: pointer;
+  text-align: left;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.sidebar-user-trigger:hover,
+.sidebar-user-trigger.is-open {
+  background-color: #f4f7ef;
+  border-color: #dde5d0;
+}
+
+.sidebar-user-chevron {
+  flex-shrink: 0;
+  color: #6b7265;
+  transition: transform 0.18s ease;
+}
+
+.sidebar-user-chevron.is-open {
+  transform: rotate(180deg);
+}
+
+.pwa-account-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.pwa-profile-btn {
+  border-radius: 999px;
+}
+
+.account-dropdown {
+  position: absolute;
+  z-index: 60;
+  background-color: #ffffff;
+  border: 1px solid #d5dbc9;
+  border-radius: 12px;
+  box-shadow: 0 12px 28px rgba(28, 32, 23, 0.16);
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.account-dropdown--up {
+  bottom: calc(100% + 8px);
+  left: 0;
+  right: 0;
+  min-width: 224px;
+}
+
+.account-dropdown--down {
+  top: calc(100% + 8px);
+  right: 0;
+  min-width: 230px;
+}
+
+.account-dropdown-header {
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.account-dropdown-kicker {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #6f7766;
+}
+
+.account-dropdown-header strong {
+  font-size: 12px;
+  font-weight: 700;
+  color: #1c2017;
+  line-height: 1.35;
+}
+
+.account-dropdown-divider {
+  height: 1px;
+  background-color: #e6eadf;
+  margin: 4px 2px;
+}
+
+.account-dropdown-item {
+  width: 100%;
+  border: none;
+  background: transparent;
+  padding: 9px 10px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #2d3b1e;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.account-dropdown-item:hover {
+  background-color: #eef3e6;
+}
+
+.account-dropdown-item--danger {
+  color: #b43c3c;
+}
+
+.account-dropdown-item--danger:hover {
+  background-color: #fef2f2;
+  color: #991b1b;
+}

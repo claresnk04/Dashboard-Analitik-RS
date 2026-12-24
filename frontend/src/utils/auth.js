@@ -122,6 +122,8 @@ export function clearPetugas() {
 export function clearSession() {
   localStorage.removeItem(TOKEN_STORAGE_KEY);
   localStorage.removeItem(USER_STORAGE_KEY);
+  localStorage.removeItem('token');
+  localStorage.removeItem('user_nama');
   localStorage.removeItem(USER_ROLE_KEY);
   clearPetugas();
 }
