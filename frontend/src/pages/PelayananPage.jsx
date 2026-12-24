@@ -1,10 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertCircle, FilePlus2, Pencil, RefreshCw, X } from 'lucide-react';
+import { AlertCircle, FilePlus2, Pencil, RefreshCw, Search, X } from 'lucide-react';
 import AppShell from '../components/AppShell';
 import UnitFilterControl, { getUnitPoliIds } from '../components/UnitFilterControl';
 import apiClient from '../api/client';
 import { useAuth } from '../context/AuthContext';
-import { useDashboard } from '../context/DashboardContext';
+import { DASHBOARD_PERIODS, useDashboard } from '../context/DashboardContext';
 import { useNotifications } from '../context/NotificationContext';
 
 function getTodayDate() {
@@ -51,6 +51,46 @@ function summarizeUnits(items) {
         ? unit.tungguWeighted / unit.pasienDenganWaktuTunggu
         : null,
   }));
+}
+
+function getRatioStatus(ratio) {
+  if (!Number.isFinite(ratio)) {
+    return {
+      key: 'neutral',
+      label: 'Belum ada staf',
+      className: 'status-chip--neutral',
+    };
+  }
+  if (ratio >= 20) {
+    return {
+      key: 'kritis',
+      label: 'Kritis · ≥ 20 pasien/staf',
+      className: 'status-chip--critical',
+    };
+  }
+  if (ratio >= 15) {
+    return {
+      key: 'waspada',
+      label: 'Waspada · ≥ 15 pasien/staf',
+      className: 'status-chip--warning',
+    };
+  }
+  return {
+    key: 'aman',
+    label: 'Aman · < 15 pasien/staf',
+    className: 'status-chip--ok',
+  };
+}
+
+function getUnitStatus(unit) {
+  if (unit.waktuTunggu !== null && unit.waktuTunggu > 5) {
+    return {
+      key: 'kritis',
+      label: 'Kritis · waktu tunggu > 5 mnt',
+      className: 'status-chip--critical',
+    };
+  }
+  return getRatioStatus(unit.rasio);
 }
 
 function WaitingTimeChart({ items }) {
@@ -147,6 +187,7 @@ export default function PelayananPage() {
   const { refreshNotifications } = useNotifications();
   const {
     period,
+    setPeriod,
     unitFilter,
     setUnitFilter,
     setFilterOpen,
@@ -162,6 +203,8 @@ export default function PelayananPage() {
   const [editingRecord, setEditingRecord] = useState(null);
   const [showVisitModal, setShowVisitModal] = useState(false);
   const [savingVisit, setSavingVisit] = useState(false);
+  const [unitSearch, setUnitSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('semua');
   const [visitForm, setVisitForm] = useState({
     id_poli: '',
     tanggal: getTodayDate(),
@@ -212,10 +255,10 @@ export default function PelayananPage() {
     (sum, item) => sum + (Number(item.jumlah_pasien) || 0),
     0
   );
-  const totalTarget = filteredItems.reduce(
-    (sum, item) => sum + (Number(item.target_pasien_harian) || 0),
-    0
-  );
+  const igdPatients = filteredItems
+    .filter((item) => item.jenis_unit === 'igd')
+    .reduce((sum, item) => sum + (Number(item.jumlah_pasien) || 0), 0);
+  const poliPatients = totalPatients - igdPatients;
   const waitItems = filteredItems.filter(
     (item) => item.jenis_unit === 'igd' && item.rata_rata_tunggu_menit !== null
   );
@@ -228,11 +271,32 @@ export default function PelayananPage() {
     0
   );
   const averageWait = waitPatients > 0 ? weightedWait / waitPatients : null;
-  const achievement = totalTarget > 0 ? (totalPatients / totalTarget) * 100 : null;
+  const normalizedSearch = unitSearch.trim().toLocaleLowerCase('id-ID');
+  const visibleUnitSummaries = useMemo(
+    () => unitSummaries.filter((unit) => {
+      const matchesSearch =
+        !normalizedSearch || unit.nama.toLocaleLowerCase('id-ID').includes(normalizedSearch);
+      const status = getUnitStatus(unit);
+      const matchesStatus = statusFilter === 'semua' || status.key === statusFilter;
+      return matchesSearch && matchesStatus;
+    }),
+    [normalizedSearch, statusFilter, unitSummaries]
+  );
   const chartMax = Math.max(
     1,
     ...unitSummaries.flatMap((unit) => [unit.pasien, unit.target])
   );
+  const previewPatients = Number(visitForm.jumlah_pasien);
+  const previewStaff = Number(visitForm.jumlah_staf_jaga);
+  const previewRatio =
+    visitForm.jumlah_pasien !== ''
+    && visitForm.jumlah_staf_jaga !== ''
+    && Number.isFinite(previewPatients)
+    && Number.isFinite(previewStaff)
+    && previewStaff > 0
+      ? previewPatients / previewStaff
+      : null;
+  const previewStatus = getRatioStatus(previewRatio);
 
   const unitFilterContent = (
     <div className="dashboard-unit-filter-group">
@@ -340,6 +404,21 @@ export default function PelayananPage() {
         </div>
       </div>
 
+      <div className="pelayanan-period-tabs" role="tablist" aria-label="Periode pelayanan">
+        {DASHBOARD_PERIODS.map((option) => (
+          <button
+            key={option.value}
+            type="button"
+            role="tab"
+            aria-selected={period === option.value}
+            className={period === option.value ? 'is-active' : ''}
+            onClick={() => setPeriod(option.value)}
+          >
+            {option.label}
+          </button>
+        ))}
+      </div>
+
       {error && (
         <div className="alert-box alert-box--danger" role="alert">
           <AlertCircle size={16} />
@@ -357,11 +436,20 @@ export default function PelayananPage() {
 
       <section className="kpi-grid pelayanan-kpi-grid" aria-label="Ringkasan pelayanan">
         <article className="kpi-card">
-          <span className="kpi-label">Pasien Masuk</span>
-          <strong className="kpi-value">
-            {loading ? '—' : totalPatients.toLocaleString('id-ID')}
-          </strong>
-          <span className="kpi-helper">Total pada unit terpilih</span>
+          <span className="kpi-label">Statistik Pasien Masuk</span>
+          <div className="kpi-split-values">
+            <span>
+              <strong className="kpi-value">{loading ? '—' : igdPatients.toLocaleString('id-ID')}</strong>
+              <small>IGD</small>
+            </span>
+            <span>
+              <strong className="kpi-value">{loading ? '—' : poliPatients.toLocaleString('id-ID')}</strong>
+              <small>Poli</small>
+            </span>
+          </div>
+          <span className="kpi-helper">
+            Total {loading ? '—' : totalPatients.toLocaleString('id-ID')} pasien pada periode ini
+          </span>
         </article>
         <article className="kpi-card">
           <span className="kpi-label">Rata-rata Waktu Tunggu IGD</span>
@@ -381,13 +469,11 @@ export default function PelayananPage() {
           </span>
         </article>
         <article className="kpi-card">
-          <span className="kpi-label">Pencapaian Target Poli</span>
+          <span className="kpi-label">Unit Aktif</span>
           <strong className="kpi-value">
-            {loading || achievement === null ? '—' : `${achievement.toFixed(1)}%`}
+            {loading ? '—' : unitSummaries.length}
           </strong>
-          <span className="kpi-helper">
-            {unitSummaries.length} unit aktif · target {totalTarget.toLocaleString('id-ID')}
-          </span>
+          <span className="kpi-helper">Jumlah poli/unit pada filter periode ini</span>
         </article>
       </section>
 
@@ -445,7 +531,37 @@ export default function PelayananPage() {
             <span className="section-eyebrow">EVALUASI OPERASIONAL</span>
             <h2 className="pwa-section-title">Evaluasi Performa Tim &amp; Unit Poli</h2>
           </div>
-          <span className="table-count">{unitSummaries.length} unit</span>
+          <span className="table-count">{visibleUnitSummaries.length} unit</span>
+        </div>
+        <div className="performance-toolbar">
+          <label className="performance-search">
+            <Search size={15} aria-hidden="true" />
+            <input
+              type="search"
+              value={unitSearch}
+              onChange={(event) => setUnitSearch(event.target.value)}
+              placeholder="Cari poli atau unit..."
+              aria-label="Cari poli atau unit"
+            />
+          </label>
+          <div className="performance-status-filters" role="group" aria-label="Filter status performa">
+            {[
+              { value: 'semua', label: 'Semua' },
+              { value: 'kritis', label: 'Kritis' },
+              { value: 'waspada', label: 'Waspada' },
+              { value: 'aman', label: 'Aman' },
+            ].map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                className={`unit-filter-pill${statusFilter === option.value ? ' is-active' : ''}`}
+                onClick={() => setStatusFilter(option.value)}
+                aria-pressed={statusFilter === option.value}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
         </div>
         <div className="table-wrap">
           <table className="data-table performance-table">
@@ -453,8 +569,7 @@ export default function PelayananPage() {
               <tr>
                 <th>Nama Poli / Unit</th>
                 <th>Pasien Masuk</th>
-                <th>Target Harian</th>
-                <th>Staf / Dokter Jaga</th>
+                <th>Jumlah Staf Jaga</th>
                 <th>Rasio Beban Kerja</th>
                 <th>Status KPI</th>
                 {canEdit && <th>Aksi</th>}
@@ -462,25 +577,16 @@ export default function PelayananPage() {
             </thead>
             <tbody>
               {loading ? (
-                <tr><td colSpan={canEdit ? 7 : 6} className="table-state">Memuat data pelayanan...</td></tr>
-              ) : unitSummaries.length === 0 ? (
-                <tr><td colSpan={canEdit ? 7 : 6} className="table-state">Belum ada data pada filter ini.</td></tr>
+                <tr><td colSpan={canEdit ? 6 : 5} className="table-state">Memuat data pelayanan...</td></tr>
+              ) : visibleUnitSummaries.length === 0 ? (
+                <tr><td colSpan={canEdit ? 6 : 5} className="table-state">Belum ada data yang cocok dengan filter ini.</td></tr>
               ) : (
-                unitSummaries.map((unit) => {
-                  const unitWaitIsCritical = unit.waktuTunggu !== null && unit.waktuTunggu > 5;
-                  const status = unitWaitIsCritical
-                    ? { label: 'Kritis', className: 'status-chip--critical' }
-                    : unit.target === 0
-                      ? { label: 'Target belum diatur', className: 'status-chip--neutral' }
-                      : unit.pasien >= unit.target
-                        ? { label: 'Aman · target tercapai', className: 'status-chip--ok' }
-                        : { label: 'Waspada · di bawah target', className: 'status-chip--warning' };
-
+                visibleUnitSummaries.map((unit) => {
+                  const status = getUnitStatus(unit);
                   return (
                     <tr key={unit.id}>
                       <td className="table-primary-cell">{unit.nama}</td>
                       <td>{unit.pasien.toLocaleString('id-ID')}</td>
-                      <td>{unit.target.toLocaleString('id-ID')}</td>
                       <td>{unit.staf.toLocaleString('id-ID')}</td>
                       <td>{unit.rasio === null ? '—' : `${unit.rasio.toFixed(1)} pasien/staf`}</td>
                       <td><span className={`status-chip ${status.className}`}>{status.label}</span></td>
@@ -604,7 +710,7 @@ export default function PelayananPage() {
                 </>
               )}
 
-              <label className="form-label" htmlFor="visit-staff">Staf / dokter jaga</label>
+              <label className="form-label" htmlFor="visit-staff">Jumlah Staf Jaga</label>
               <input
                 id="visit-staff"
                 type="number"
@@ -616,6 +722,25 @@ export default function PelayananPage() {
                 required
                 disabled={savingVisit}
               />
+
+              <div className="visit-ratio-preview" role="status" aria-live="polite">
+                <div className="visit-ratio-preview-heading">
+                  <span>Preview Rasio Beban Kerja</span>
+                  <strong>
+                    {previewRatio === null ? '—' : `${previewRatio.toFixed(1)} pasien/staf`}
+                  </strong>
+                </div>
+                <span className={`status-chip ${previewStatus.className}`}>
+                  {previewRatio === null
+                    ? 'Isi pasien & staf untuk melihat status'
+                    : previewStatus.label}
+                </span>
+                <p>
+                  {previewRatio === null
+                    ? 'Rasio dihitung dari jumlah pasien dibagi jumlah staf jaga.'
+                    : 'Aman di bawah 15, waspada mulai 15, dan kritis mulai 20 pasien per staf.'}
+                </p>
+              </div>
 
               <div className="edit-stock-actions">
                 <button
