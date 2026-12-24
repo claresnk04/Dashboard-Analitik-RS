@@ -1,15 +1,21 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { AlertCircle, BedDouble, Minus, Pencil, Plus, RefreshCw, X } from 'lucide-react';
+import { AlertCircle, BedDouble, Minus, Pencil, Plus, RefreshCw, Search, X } from 'lucide-react';
 import AppShell from '../components/AppShell';
 import apiClient from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useNotifications } from '../context/NotificationContext';
 
 function getBorStatus(bor, capacity) {
-  if (Number(capacity) <= 0) return { label: 'Belum ada data', className: 'status-chip--neutral' };
-  if (bor > 85) return { label: 'Kritis · > 85%', className: 'status-chip--critical' };
-  if (bor < 60) return { label: 'Waspada · < 60%', className: 'status-chip--warning' };
-  return { label: 'Aman · 60–85%', className: 'status-chip--ok' };
+  if (Number(capacity) <= 0) {
+    return { key: 'neutral', label: 'Belum ada data', className: 'status-chip--neutral' };
+  }
+  if (bor > 85) {
+    return { key: 'kritis', label: 'Kritis · > 85%', className: 'status-chip--critical' };
+  }
+  if (bor < 60) {
+    return { key: 'waspada', label: 'Waspada · < 60%', className: 'status-chip--warning' };
+  }
+  return { key: 'aman', label: 'Aman · 60–85%', className: 'status-chip--ok' };
 }
 
 export default function TempatTidurPage() {
@@ -24,6 +30,8 @@ export default function TempatTidurPage() {
   const [savingId, setSavingId] = useState(null);
   const [editingItem, setEditingItem] = useState(null);
   const [draftTerisi, setDraftTerisi] = useState('');
+  const [roomSearch, setRoomSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('semua');
 
   const loadTempatTidur = async () => {
     setLoading(true);
@@ -96,6 +104,18 @@ export default function TempatTidurPage() {
     };
   }, [items]);
   const summaryStatus = getBorStatus(summary.bor, summary.kapasitas);
+  const normalizedSearch = roomSearch.trim().toLocaleLowerCase('id-ID');
+  const visibleItems = useMemo(
+    () => items.filter((item) => {
+      const searchableText = `${item.kelas_ruang || ''} ${item.nama_poli || ''}`
+        .toLocaleLowerCase('id-ID');
+      const status = getBorStatus(Number(item.bor_persen) || 0, item.total_kapasitas);
+      const matchesSearch = !normalizedSearch || searchableText.includes(normalizedSearch);
+      const matchesStatus = statusFilter === 'semua' || status.key === statusFilter;
+      return matchesSearch && matchesStatus;
+    }),
+    [items, normalizedSearch, statusFilter]
+  );
 
   return (
     <AppShell canEdit={canEdit}>
@@ -161,21 +181,52 @@ export default function TempatTidurPage() {
             <span className="section-eyebrow">KETERSEDIAAN RUANG</span>
             <h2 className="pwa-section-title">Kapasitas per Kelas / Ruangan</h2>
           </div>
-          <span className="table-count">{items.length} ruangan</span>
+          <span className="table-count">{visibleItems.length} dari {items.length} ruangan</span>
+        </div>
+
+        <div className="beds-toolbar">
+          <label className="beds-search">
+            <Search size={15} aria-hidden="true" />
+            <input
+              type="search"
+              value={roomSearch}
+              onChange={(event) => setRoomSearch(event.target.value)}
+              placeholder="Cari kelas atau ruangan..."
+              aria-label="Cari kelas atau ruangan"
+            />
+          </label>
+          <div className="beds-status-filters" role="group" aria-label="Filter status BOR">
+            {[
+              { value: 'semua', label: 'Semua' },
+              { value: 'kritis', label: 'Kritis' },
+              { value: 'waspada', label: 'Waspada' },
+              { value: 'aman', label: 'Aman' },
+            ].map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                className={`unit-filter-pill${statusFilter === option.value ? ' is-active' : ''}`}
+                onClick={() => setStatusFilter(option.value)}
+                aria-pressed={statusFilter === option.value}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
         </div>
 
         {loading ? (
           <div className="beds-card-grid">
             <div className="beds-room-card beds-room-card--loading">Memuat kapasitas...</div>
           </div>
-        ) : items.length === 0 ? (
+        ) : visibleItems.length === 0 ? (
           <div className="beds-empty-state">
             <BedDouble size={22} />
-            <span>Belum ada data tempat tidur.</span>
+            <span>Belum ada ruangan yang cocok dengan filter.</span>
           </div>
         ) : (
           <div className="beds-card-grid">
-            {items.map((item) => {
+            {visibleItems.map((item) => {
               const bor = Number(item.bor_persen) || 0;
               const status = getBorStatus(bor, item.total_kapasitas);
               const critical = bor > 85;
@@ -273,10 +324,10 @@ export default function TempatTidurPage() {
             <tbody>
               {loading ? (
                 <tr><td colSpan={canEdit ? 9 : 8} className="table-state">Memuat data tempat tidur...</td></tr>
-              ) : items.length === 0 ? (
-                <tr><td colSpan={canEdit ? 9 : 8} className="table-state">Belum ada data tempat tidur.</td></tr>
+              ) : visibleItems.length === 0 ? (
+                <tr><td colSpan={canEdit ? 9 : 8} className="table-state">Belum ada ruangan yang cocok dengan filter.</td></tr>
               ) : (
-                items.map((item) => {
+                visibleItems.map((item) => {
                   const bor = Number(item.bor_persen) || 0;
                   const status = getBorStatus(bor, item.total_kapasitas);
                   return (
