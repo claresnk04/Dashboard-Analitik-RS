@@ -118,7 +118,7 @@ export default function LoginPage() {
         <header className="login-header">
           <div className="logo-box" aria-label="Logo RS">
             <SquarePlus size={22} strokeWidth={2} aria-hidden="true" />
-            <span className="logo-box-text">LOGO RS</span>
+            <span className="logo-box-text">RS</span>
           </div>
           <h1 className="login-title">Dashboard Analitik RS</h1>
           <p className="login-subtitle">Sistem Monitoring Operasional (PWA)</p>

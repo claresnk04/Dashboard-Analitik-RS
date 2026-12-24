@@ -380,9 +380,9 @@ export default function PelayananPage() {
     <AppShell canEdit={canEdit} unitFilterContent={unitFilterContent}>
       <div className="page-header">
         <div>
-          <h2 className="page-title">Pelayanan &amp; IGD</h2>
+          <h2 className="page-title">Pelayanan dan IGD</h2>
           <p className="page-subtitle">
-            Pantau kunjungan, target poli, dan waktu tunggu IGD.
+            Pantau kunjungan, waktu tunggu IGD, dan performa unit.
           </p>
         </div>
         <div className="page-header-actions">
@@ -398,7 +398,7 @@ export default function PelayananPage() {
               disabled={units.length === 0 || unitsLoading}
             >
               <FilePlus2 size={14} />
-              <span>Input Harian</span>
+              <span>+ Input Harian</span>
             </button>
           )}
         </div>
@@ -692,7 +692,7 @@ export default function PelayananPage() {
 
               {selectedUnit?.jenis_unit === 'igd' && (
                 <>
-                  <label className="form-label" htmlFor="visit-wait">Rata-rata waktu tunggu (menit)</label>
+                  <label className="form-label" htmlFor="visit-wait">Rata-rata Tunggu IGD (menit)</label>
                   <input
                     id="visit-wait"
                     type="number"

@@ -123,7 +123,7 @@ export default function TempatTidurPage() {
         <div>
           <h2 className="page-title">Tempat Tidur (SIRS)</h2>
           <p className="page-subtitle">
-            Ringkasan kapasitas tempat tidur dan BOR per kelas atau ruangan.
+            Ringkasan kapasitas bangsal rawat inap dan BOR per kelas atau ruangan.
           </p>
         </div>
         <button type="button" className="btn-outline" onClick={loadTempatTidur} disabled={loading}>
@@ -179,7 +179,7 @@ export default function TempatTidurPage() {
         <div className="section-heading-row">
           <div>
             <span className="section-eyebrow">KETERSEDIAAN RUANG</span>
-            <h2 className="pwa-section-title">Kapasitas per Kelas / Ruangan</h2>
+            <h2 className="pwa-section-title">Kapasitas Bangsal Rawat Inap</h2>
           </div>
           <span className="table-count">{visibleItems.length} dari {items.length} ruangan</span>
         </div>

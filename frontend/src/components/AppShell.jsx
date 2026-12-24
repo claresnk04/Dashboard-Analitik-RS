@@ -154,7 +154,7 @@ export default function AppShell({ canEdit, unitFilterContent, children }) {
           {canViewPelayanan && (
             <NavLink to="/pelayanan" className={({ isActive }) => `desktop-nav-link${isActive ? ' is-active' : ''}`}>
               <Activity size={18} />
-              <span>Pelayanan &amp; IGD</span>
+              <span>Pelayanan dan IGD</span>
             </NavLink>
           )}
           {canViewPelayanan && (
@@ -338,6 +338,7 @@ export default function AppShell({ canEdit, unitFilterContent, children }) {
 
         <header className="desktop-topbar">
           <div className="desktop-page-heading">
+            <span className="desktop-breadcrumb">RS</span>
             <h1>Dashboard Analitik</h1>
           </div>
           <div className="desktop-topbar-actions">
@@ -441,7 +442,7 @@ export default function AppShell({ canEdit, unitFilterContent, children }) {
               className={({ isActive }) => `pwa-nav-item${isActive ? ' is-active' : ''}`}
             >
               <Activity size={18} strokeWidth={1.9} />
-              <span>Pelayanan &amp; IGD</span>
+              <span>Pelayanan dan IGD</span>
             </NavLink>
           )}
 

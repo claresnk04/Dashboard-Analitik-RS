@@ -1,7 +1,7 @@
 import React from 'react';
 import { AlertCircle, X } from 'lucide-react';
 
-export default function FarmasiStockModal({
+export default function ModalStokObat({
   mode,
   modalError,
   savingId,
@@ -196,7 +196,7 @@ export default function FarmasiStockModal({
                 Batal
               </button>
               <button type="submit" className="btn-primary edit-stock-submit" disabled={isSaving}>
-                {isSaving ? 'Menyimpan...' : 'Simpan Item Baru'}
+                {isSaving ? 'Menyimpan...' : 'Simpan Obat / Alkes Baru'}
               </button>
             </div>
           </form>

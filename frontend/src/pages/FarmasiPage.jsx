@@ -13,7 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import AppShell from '../components/AppShell';
-import FarmasiStockModal from '../components/FarmasiStockModal';
+import ModalStokObat from '../components/ModalStokObat';
 import apiClient from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useNotifications } from '../context/NotificationContext';
@@ -515,7 +515,7 @@ export default function FarmasiPage() {
                  disabled={importing}
               >
                 <PackagePlus size={14} />
-                <span>Item Baru</span>
+                <span>+ Tambah Obat</span>
               </button>
               <button
                  type="button"
@@ -746,7 +746,7 @@ export default function FarmasiPage() {
       </section>
 
       {canEdit && (showNewItemModal || editingItem || showBuyModal || editingTrx) && (
-        <FarmasiStockModal
+        <ModalStokObat
           mode={modalTab}
           modalError={modalError}
           savingId={savingId}

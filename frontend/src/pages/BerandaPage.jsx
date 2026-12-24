@@ -128,12 +128,6 @@ export default function BerandaPage() {
 
   return (
     <AppShell canEdit={canEdit} unitFilterContent={unitFilterContent}>
-      <div className="beranda-intro">
-        <p className="page-subtitle">
-          Ringkasan operasional RS &middot; {unitFilter === 'semua' ? 'Keseluruhan RS' : 'Terfilter per Unit'}
-        </p>
-      </div>
-
       <PwaInstallBanner />
 
       {showNotifPrompt && (

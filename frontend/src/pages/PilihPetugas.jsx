@@ -24,7 +24,7 @@ export default function PilihPetugas() {
     role === 'admin_it'
       ? 'Admin IT (Semua Modul)'
       : role === 'pelayanan_igd'
-        ? 'Pelayanan & IGD + Tempat Tidur'
+        ? 'Pelayanan dan IGD + Tempat Tidur'
         : 'Farmasi & Logistik';
 
   const handleMulaiTugas = (e) => {
@@ -130,7 +130,7 @@ export default function PilihPetugas() {
 
           <div className="shift-logout-wrap">
             <button type="button" className="shift-logout-link" onClick={handleLogout}>
-              Ganti Akun / Logout
+              Logout
             </button>
           </div>
         </form>
