@@ -3674,10 +3674,77 @@ body {
   margin: 0;
   font-size: 11.5px;
   color: #4d6b2a;
-  background-color: #eef3e6;
+  background-color: var(--brand-soft);
   border: 1px solid #dce5cd;
   border-radius: 8px;
   padding: 7px 10px;
+}
+
+.farmasi-stock-modal {
+  width: min(100%, 480px);
+}
+
+.farmasi-modal-tabs {
+  margin: 2px 0 16px;
+  padding: 4px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  border: 1px solid var(--border-soft);
+  border-radius: 10px;
+  background: var(--bg-surface);
+}
+
+.farmasi-modal-tabs button {
+  min-height: 42px;
+  padding: 7px 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.farmasi-modal-tabs button small {
+  color: var(--text-muted);
+  font-size: 9.5px;
+  font-weight: 500;
+}
+
+.farmasi-modal-tabs button:hover:not(:disabled) {
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+
+.farmasi-modal-tabs button.is-active {
+  background: var(--brand);
+  color: #fff;
+  box-shadow: 0 1px 3px rgba(77, 107, 42, 0.2);
+}
+
+.farmasi-modal-tabs button.is-active small {
+  color: #eef3e6;
+}
+
+.farmasi-modal-tabs button:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+.farmasi-modal-context {
+  margin: -2px 0 0;
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  line-height: 1.4;
 }
 
 /* =========================

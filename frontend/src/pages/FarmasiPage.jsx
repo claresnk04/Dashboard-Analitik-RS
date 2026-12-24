@@ -13,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import AppShell from '../components/AppShell';
+import FarmasiStockModal from '../components/FarmasiStockModal';
 import apiClient from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useNotifications } from '../context/NotificationContext';
@@ -61,6 +62,7 @@ export default function FarmasiPage() {
   const [filter, setFilter] = useState('semua');
   const [savingId, setSavingId] = useState(null);
   const [notice, setNotice] = useState('');
+  const [modalTab, setModalTab] = useState('add');
 
   // Modal UPDATE ADD (opname / edit stok & buffer stock)
   const [editingItem, setEditingItem] = useState(null);
@@ -155,6 +157,67 @@ export default function FarmasiPage() {
   }, [filter, items, search]);
 
   const activePetugas = petugasAktif || getStoredPetugas() || 'Unknown';
+
+  const closeStockModal = () => {
+    if (savingId !== null) return;
+    setShowNewItemModal(false);
+    setEditingItem(null);
+    setShowBuyModal(false);
+    setEditingTrx(null);
+    setModalError('');
+  };
+
+  const openNewItemModal = () => {
+    setModalTab('add');
+    setEditingItem(null);
+    setEditingTrx(null);
+    setShowBuyModal(false);
+    setModalError('');
+    setNewItemForm({
+      nama_item: '',
+      kategori: 'obat',
+      satuan: 'strip',
+      jumlah: '0',
+      buffer_stock: '10',
+    });
+    setShowNewItemModal(true);
+  };
+
+  const openBuyModal = () => {
+    setModalTab('buy');
+    setShowNewItemModal(false);
+    setEditingItem(null);
+    setEditingTrx(null);
+    setModalError('');
+    setBuyForm({
+      id_item: items[0] ? String(items[0].id_item) : '',
+      jumlah_beli: '',
+      keterangan: 'Pembelian / Restok',
+    });
+    setShowBuyModal(true);
+  };
+
+  const changeModalTab = (nextTab) => {
+    if (savingId !== null || nextTab === modalTab) return;
+    setModalTab(nextTab);
+    setModalError('');
+    if (nextTab === 'add') {
+      setShowBuyModal(false);
+      setEditingTrx(null);
+      if (!editingItem) setShowNewItemModal(true);
+    } else {
+      setShowNewItemModal(false);
+      setEditingItem(null);
+      if (!editingTrx) {
+        setBuyForm({
+          id_item: items[0] ? String(items[0].id_item) : '',
+          jumlah_beli: '',
+          keterangan: 'Pembelian / Restok',
+        });
+        setShowBuyModal(true);
+      }
+    }
+  };
 
   // 1. CREATE ADD
   const submitNewItem = async (event) => {
@@ -365,6 +428,10 @@ export default function FarmasiPage() {
   };
 
   const startEdit = (item) => {
+    setModalTab('add');
+    setShowNewItemModal(false);
+    setShowBuyModal(false);
+    setEditingTrx(null);
     setEditingItem(item);
     setDraftJumlah(String(item.jumlah));
     setDraftBuffer(String(item.stock_threshold));
@@ -372,6 +439,10 @@ export default function FarmasiPage() {
   };
 
   const startEditTrx = (trx) => {
+    setModalTab('buy');
+    setShowNewItemModal(false);
+    setShowBuyModal(false);
+    setEditingItem(null);
     setEditingTrx(trx);
     setTrxDraftQty(String(trx.jumlah));
     setTrxDraftNote(trx.keterangan || '');
@@ -438,30 +509,19 @@ export default function FarmasiPage() {
           {canEdit && (
             <div className="inventory-toolbar-actions">
               <button
-                type="button"
-                className="btn-outline"
-                onClick={() => {
-                  setModalError('');
-                  setShowNewItemModal(true);
-                }}
-                disabled={importing}
+                 type="button"
+                 className="btn-outline"
+                 onClick={openNewItemModal}
+                 disabled={importing}
               >
                 <PackagePlus size={14} />
                 <span>Item Baru</span>
               </button>
               <button
-                type="button"
-                className="btn-outline"
-                onClick={() => {
-                  setModalError('');
-                  setBuyForm({
-                    id_item: items[0] ? String(items[0].id_item) : '',
-                    jumlah_beli: '',
-                    keterangan: 'Pembelian / Restok',
-                  });
-                  setShowBuyModal(true);
-                }}
-                disabled={items.length === 0 || importing}
+                 type="button"
+                 className="btn-outline"
+                 onClick={openBuyModal}
+                 disabled={items.length === 0 || importing}
               >
                 <ShoppingCart size={14} />
                 <span>Restok / Beli</span>
@@ -685,403 +745,36 @@ export default function FarmasiPage() {
         </div>
       </section>
 
-      {/* Modal 1: CREATE ADD (Item Baru) */}
-      {canEdit && showNewItemModal && (
-        <div
-          className="modal-backdrop"
-          role="presentation"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget && savingId !== 'new') {
-              setShowNewItemModal(false);
-            }
-          }}
-        >
-          <section className="edit-stock-card" role="dialog" aria-modal="true" aria-labelledby="new-item-title">
-            <div className="edit-stock-heading">
-              <div>
-                <span className="section-eyebrow">CREATE ADD</span>
-                <h2 id="new-item-title">Tambah Obat / Alkes Baru</h2>
-              </div>
-              <button
-                type="button"
-                className="icon-close-btn"
-                onClick={() => setShowNewItemModal(false)}
-                disabled={savingId === 'new'}
-                aria-label="Tutup form item baru"
-              >
-                <X size={17} />
-              </button>
-            </div>
-            {modalError && (
-              <div className="alert-box alert-box--danger" role="alert">
-                <AlertCircle size={16} />
-                <span>{modalError}</span>
-              </div>
-            )}
-            <form onSubmit={submitNewItem} className="farmasi-modal-form">
-              <div>
-                <label className="form-label" htmlFor="new-item-name">Nama Item</label>
-                <input
-                  id="new-item-name"
-                  type="text"
-                  className="form-input stock-modal-input"
-                  value={newItemForm.nama_item}
-                  onChange={(e) => setNewItemForm((p) => ({ ...p, nama_item: e.target.value }))}
-                  placeholder="Misal: Cefixime 100mg"
-                  required
-                  autoFocus
-                />
-              </div>
-              <div className="farmasi-form-row">
-                <div>
-                  <label className="form-label" htmlFor="new-item-category">Kategori</label>
-                  <select
-                    id="new-item-category"
-                    className="form-input stock-modal-input"
-                    value={newItemForm.kategori}
-                    onChange={(e) => setNewItemForm((p) => ({ ...p, kategori: e.target.value }))}
-                  >
-                    <option value="obat">Obat</option>
-                    <option value="alkes">Alkes</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="form-label" htmlFor="new-item-unit">Satuan</label>
-                  <input
-                    id="new-item-unit"
-                    type="text"
-                    className="form-input stock-modal-input"
-                    value={newItemForm.satuan}
-                    onChange={(e) => setNewItemForm((p) => ({ ...p, satuan: e.target.value }))}
-                    placeholder="strip / box / pcs"
-                    required
-                  />
-                </div>
-              </div>
-              <div className="farmasi-form-row">
-                <div>
-                  <label className="form-label" htmlFor="new-item-qty">Stok Awal</label>
-                  <input
-                    id="new-item-qty"
-                    type="number"
-                    min="0"
-                    step="1"
-                    className="form-input stock-modal-input"
-                    value={newItemForm.jumlah}
-                    onChange={(e) => setNewItemForm((p) => ({ ...p, jumlah: e.target.value }))}
-                    required
-                  />
-                </div>
-                <div>
-                  <label className="form-label" htmlFor="new-item-buffer">Buffer Stock</label>
-                  <input
-                    id="new-item-buffer"
-                    type="number"
-                    min="0"
-                    step="1"
-                    className="form-input stock-modal-input"
-                    value={newItemForm.buffer_stock}
-                    onChange={(e) => setNewItemForm((p) => ({ ...p, buffer_stock: e.target.value }))}
-                    required
-                  />
-                </div>
-              </div>
-              <p className="audit-preview-note">Dicatat sebagai: <strong>{activePetugas}</strong></p>
-              <div className="edit-stock-actions">
-                <button
-                  type="button"
-                  className="btn-outline"
-                  onClick={() => setShowNewItemModal(false)}
-                  disabled={savingId === 'new'}
-                >
-                  Batal
-                </button>
-                <button type="submit" className="btn-primary edit-stock-submit" disabled={savingId === 'new'}>
-                  {savingId === 'new' ? 'Menyimpan...' : 'Simpan Item Baru'}
-                </button>
-              </div>
-            </form>
-          </section>
-        </div>
+      {canEdit && (showNewItemModal || editingItem || showBuyModal || editingTrx) && (
+        <FarmasiStockModal
+          mode={modalTab}
+          modalError={modalError}
+          savingId={savingId}
+          activePetugas={activePetugas}
+          items={items}
+          newItemForm={newItemForm}
+          setNewItemForm={setNewItemForm}
+          onSubmitNewItem={submitNewItem}
+          editingItem={editingItem}
+          draftJumlah={draftJumlah}
+          setDraftJumlah={setDraftJumlah}
+          draftBuffer={draftBuffer}
+          setDraftBuffer={setDraftBuffer}
+          onUpdateStock={updateStock}
+          buyForm={buyForm}
+          setBuyForm={setBuyForm}
+          onSubmitBuy={submitBuy}
+          editingTrx={editingTrx}
+          trxDraftQty={trxDraftQty}
+          setTrxDraftQty={setTrxDraftQty}
+          trxDraftNote={trxDraftNote}
+          setTrxDraftNote={setTrxDraftNote}
+          onSubmitEditTrx={submitEditTrx}
+          onClose={closeStockModal}
+          onChangeTab={changeModalTab}
+        />
       )}
 
-      {/* Modal 2: UPDATE ADD (Ubah Stok & Buffer Stock) */}
-      {editingItem && (
-        <div
-          className="modal-backdrop"
-          role="presentation"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget && savingId !== editingItem.id_item) {
-              setEditingItem(null);
-            }
-          }}
-        >
-          <section className="edit-stock-card" role="dialog" aria-modal="true" aria-labelledby="edit-stock-title">
-            <div className="edit-stock-heading">
-              <div>
-                <span className="section-eyebrow">UPDATE ADD</span>
-                <h2 id="edit-stock-title">Ubah / Opname Stok</h2>
-              </div>
-              <button
-                type="button"
-                className="icon-close-btn"
-                onClick={() => setEditingItem(null)}
-                disabled={savingId === editingItem.id_item}
-                aria-label="Tutup form ubah stok"
-              >
-                <X size={17} />
-              </button>
-            </div>
-            <p className="edit-stock-item-name">{editingItem.nama_item}</p>
-            {modalError && (
-              <div className="alert-box alert-box--danger" role="alert">
-                <AlertCircle size={16} />
-                <span>{modalError}</span>
-              </div>
-            )}
-            <form
-              onSubmit={(event) => {
-                event.preventDefault();
-                updateStock(editingItem, draftJumlah, draftBuffer);
-              }}
-              className="farmasi-modal-form"
-            >
-              <div>
-                <label className="form-label" htmlFor="edit-stock-quantity">
-                  Jumlah stok ({editingItem.satuan})
-                </label>
-                <input
-                  id="edit-stock-quantity"
-                  type="number"
-                  min="0"
-                  step="1"
-                  className="form-input stock-modal-input"
-                  value={draftJumlah}
-                  onChange={(event) => setDraftJumlah(event.target.value)}
-                  autoFocus
-                  disabled={savingId === editingItem.id_item}
-                />
-              </div>
-              <div>
-                <label className="form-label" htmlFor="edit-buffer-stock">
-                  Buffer Stock ({editingItem.satuan})
-                </label>
-                <input
-                  id="edit-buffer-stock"
-                  type="number"
-                  min="0"
-                  step="1"
-                  className="form-input stock-modal-input"
-                  value={draftBuffer}
-                  onChange={(event) => setDraftBuffer(event.target.value)}
-                  disabled={savingId === editingItem.id_item}
-                />
-              </div>
-              <p className="audit-preview-note">Diperbarui oleh: <strong>{activePetugas}</strong></p>
-              <div className="edit-stock-actions">
-                <button
-                  type="button"
-                  className="btn-outline"
-                  onClick={() => setEditingItem(null)}
-                  disabled={savingId === editingItem.id_item}
-                >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  className="btn-primary edit-stock-submit"
-                  disabled={savingId === editingItem.id_item}
-                >
-                  {savingId === editingItem.id_item ? 'Menyimpan...' : 'Simpan Perubahan'}
-                </button>
-              </div>
-            </form>
-          </section>
-        </div>
-      )}
-
-      {/* Modal 3: CREATE BUY (Pembelian / Restok Baru) */}
-      {canEdit && showBuyModal && (
-        <div
-          className="modal-backdrop"
-          role="presentation"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget && savingId === null) {
-              setShowBuyModal(false);
-            }
-          }}
-        >
-          <section className="edit-stock-card" role="dialog" aria-modal="true" aria-labelledby="buy-stock-title">
-            <div className="edit-stock-heading">
-              <div>
-                <span className="section-eyebrow">CREATE BUY</span>
-                <h2 id="buy-stock-title">Pembelian / Restok</h2>
-              </div>
-              <button
-                type="button"
-                className="icon-close-btn"
-                onClick={() => setShowBuyModal(false)}
-                disabled={savingId !== null}
-                aria-label="Tutup form pembelian"
-              >
-                <X size={17} />
-              </button>
-            </div>
-            {modalError && (
-              <div className="alert-box alert-box--danger" role="alert">
-                <AlertCircle size={16} />
-                <span>{modalError}</span>
-              </div>
-            )}
-            <form onSubmit={submitBuy} className="farmasi-modal-form">
-              <div>
-                <label className="form-label" htmlFor="buy-stock-item">Item</label>
-                <select
-                  id="buy-stock-item"
-                  className="form-input stock-modal-input"
-                  value={buyForm.id_item}
-                  onChange={(event) => setBuyForm((p) => ({ ...p, id_item: event.target.value }))}
-                  required
-                  disabled={savingId !== null}
-                >
-                  {items.map((item) => (
-                    <option key={item.id_item} value={item.id_item}>
-                      {item.nama_item} · {item.jumlah} {item.satuan}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="form-label" htmlFor="buy-stock-quantity">Jumlah Pembelian</label>
-                <input
-                  id="buy-stock-quantity"
-                  type="number"
-                  min="1"
-                  step="1"
-                  className="form-input stock-modal-input"
-                  value={buyForm.jumlah_beli}
-                  onChange={(event) => setBuyForm((p) => ({ ...p, jumlah_beli: event.target.value }))}
-                  required
-                  autoFocus
-                  disabled={savingId !== null}
-                />
-              </div>
-              <div>
-                <label className="form-label" htmlFor="buy-stock-note">Keterangan</label>
-                <input
-                  id="buy-stock-note"
-                  type="text"
-                  className="form-input stock-modal-input"
-                  value={buyForm.keterangan}
-                  onChange={(event) => setBuyForm((p) => ({ ...p, keterangan: event.target.value }))}
-                  placeholder="Misal: Restok Supplier"
-                  disabled={savingId !== null}
-                />
-              </div>
-              <p className="audit-preview-note">Dicatat sebagai: <strong>{activePetugas}</strong></p>
-              <div className="edit-stock-actions">
-                <button
-                  type="button"
-                  className="btn-outline"
-                  onClick={() => setShowBuyModal(false)}
-                  disabled={savingId !== null}
-                >
-                  Batal
-                </button>
-                <button type="submit" className="btn-primary edit-stock-submit" disabled={savingId !== null}>
-                  {savingId !== null ? 'Menyimpan...' : 'Simpan Pembelian'}
-                </button>
-              </div>
-            </form>
-          </section>
-        </div>
-      )}
-
-      {/* Modal 4: UPDATE BUY (Koreksi Transaksi Pembelian) */}
-      {canEdit && editingTrx && (
-        <div
-          className="modal-backdrop"
-          role="presentation"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget && savingId === null) {
-              setEditingTrx(null);
-            }
-          }}
-        >
-          <section className="edit-stock-card" role="dialog" aria-modal="true" aria-labelledby="edit-trx-title">
-            <div className="edit-stock-heading">
-              <div>
-                <span className="section-eyebrow">UPDATE BUY</span>
-                <h2 id="edit-trx-title">Koreksi Pembelian #{editingTrx.id_transaksi}</h2>
-              </div>
-              <button
-                type="button"
-                className="icon-close-btn"
-                onClick={() => setEditingTrx(null)}
-                disabled={savingId !== null}
-                aria-label="Tutup form koreksi transaksi"
-              >
-                <X size={17} />
-              </button>
-            </div>
-            <p className="edit-stock-item-name">
-              {editingTrx.nama_item} (sebelumnya +{editingTrx.jumlah} {editingTrx.satuan})
-            </p>
-            {modalError && (
-              <div className="alert-box alert-box--danger" role="alert">
-                <AlertCircle size={16} />
-                <span>{modalError}</span>
-              </div>
-            )}
-            <form onSubmit={submitEditTrx} className="farmasi-modal-form">
-              <div>
-                <label className="form-label" htmlFor="edit-trx-qty">
-                  Jumlah Baru ({editingTrx.satuan})
-                </label>
-                <input
-                  id="edit-trx-qty"
-                  type="number"
-                  min="1"
-                  step="1"
-                  className="form-input stock-modal-input"
-                  value={trxDraftQty}
-                  onChange={(e) => setTrxDraftQty(e.target.value)}
-                  required
-                  autoFocus
-                  disabled={savingId !== null}
-                />
-              </div>
-              <div>
-                <label className="form-label" htmlFor="edit-trx-note">Keterangan</label>
-                <input
-                  id="edit-trx-note"
-                  type="text"
-                  className="form-input stock-modal-input"
-                  value={trxDraftNote}
-                  onChange={(e) => setTrxDraftNote(e.target.value)}
-                  disabled={savingId !== null}
-                />
-              </div>
-              <p className="audit-preview-note">
-                Selisih akan otomatis menyesuaikan stok utama. Diubah oleh: <strong>{activePetugas}</strong>
-              </p>
-              <div className="edit-stock-actions">
-                <button
-                  type="button"
-                  className="btn-outline"
-                  onClick={() => setEditingTrx(null)}
-                  disabled={savingId !== null}
-                >
-                  Batal
-                </button>
-                <button type="submit" className="btn-primary edit-stock-submit" disabled={savingId !== null}>
-                  {savingId !== null ? 'Menyimpan...' : 'Simpan Koreksi'}
-                </button>
-              </div>
-            </form>
-          </section>
-        </div>
-      )}
     </AppShell>
   );
 }
