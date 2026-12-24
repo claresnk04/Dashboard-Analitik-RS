@@ -10,6 +10,7 @@ export const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 export const ROLE_HOME_ROUTES = {
   manajemen: '/beranda',
   farmasi: '/farmasi',
+  pelayanan_igd: '/pelayanan',
   admin_it: '/beranda',
 };
 
@@ -18,7 +19,7 @@ export function getHomeRouteForRole(role) {
 }
 
 export function needsPetugasSelection(role) {
-  return role === 'farmasi' || role === 'admin_it';
+  return role === 'farmasi' || role === 'pelayanan_igd' || role === 'admin_it';
 }
 
 export function getPostLoginRoute(role, hasPetugas = Boolean(getStoredPetugas())) {

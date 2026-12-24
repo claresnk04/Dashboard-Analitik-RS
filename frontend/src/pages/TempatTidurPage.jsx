@@ -15,7 +15,7 @@ function getBorStatus(bor, capacity) {
 export default function TempatTidurPage() {
   const { user } = useAuth();
   const { refreshNotifications } = useNotifications();
-  const canEdit = user?.role === 'admin_it';
+  const canEdit = user?.role === 'admin_it' || user?.role === 'pelayanan_igd';
 
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);

@@ -20,7 +20,11 @@ export default function PilihPetugas() {
 
   const role = user?.role || localStorage.getItem('user_role') || 'farmasi';
   const aksesLabel =
-    role === 'admin_it' ? 'Admin IT (Semua Modul)' : 'Farmasi & Logistik';
+    role === 'admin_it'
+      ? 'Admin IT (Semua Modul)'
+      : role === 'pelayanan_igd'
+        ? 'Pelayanan & IGD + Tempat Tidur'
+        : 'Farmasi & Logistik';
 
   const handleMulaiTugas = (e) => {
     e.preventDefault();
@@ -31,7 +35,13 @@ export default function PilihPetugas() {
     }
 
     setPetugasAktif(trimmed, shift);
-    navigate(getHomeRouteForRole(role), { replace: true });
+    if (role === 'farmasi') {
+      navigate('/farmasi', { replace: true });
+    } else if (role === 'pelayanan_igd') {
+      navigate('/pelayanan', { replace: true });
+    } else {
+      navigate(getHomeRouteForRole(role), { replace: true });
+    }
   };
 
   const handleLogout = () => {

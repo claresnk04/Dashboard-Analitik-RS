@@ -154,7 +154,7 @@ export default function PelayananPage() {
     unitsLoading,
     unitsError,
   } = useDashboard();
-  const canEdit = user?.role === 'admin_it';
+  const canEdit = user?.role === 'admin_it' || user?.role === 'pelayanan_igd';
 
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);

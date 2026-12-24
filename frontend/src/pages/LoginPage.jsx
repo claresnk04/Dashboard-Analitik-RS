@@ -231,7 +231,7 @@ export default function LoginPage() {
         </section>
 
         <footer className="role-banner" aria-label="Daftar hak akses">
-          ROLE: manajemen &middot; farmasi &middot; admin_it
+          ROLE: manajemen &middot; farmasi &middot; pelayanan_igd &middot; admin_it
         </footer>
       </div>
     </main>

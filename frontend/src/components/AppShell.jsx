@@ -78,7 +78,9 @@ export default function AppShell({ canEdit, unitFilterContent, children }) {
     navigate('/login', { replace: true });
   };
 
-  const canViewAllModules = user?.role === 'manajemen' || user?.role === 'admin_it';
+  const canViewBeranda = user?.role === 'manajemen' || user?.role === 'admin_it';
+  const canViewPelayanan = user?.role === 'manajemen' || user?.role === 'pelayanan_igd' || user?.role === 'admin_it';
+  const canViewFarmasi = user?.role === 'manajemen' || user?.role === 'farmasi' || user?.role === 'admin_it';
 
   return (
     <div className="pwa-shell">
@@ -91,28 +93,30 @@ export default function AppShell({ canEdit, unitFilterContent, children }) {
         </div>
 
         <nav className="desktop-nav" aria-label="Menu utama">
-          {canViewAllModules && (
+          {canViewBeranda && (
             <NavLink to="/beranda" className={({ isActive }) => `desktop-nav-link${isActive ? ' is-active' : ''}`}>
               <LayoutGrid size={18} />
               <span>Beranda</span>
             </NavLink>
           )}
-          {canViewAllModules && (
+          {canViewPelayanan && (
             <NavLink to="/pelayanan" className={({ isActive }) => `desktop-nav-link${isActive ? ' is-active' : ''}`}>
               <Activity size={18} />
               <span>Pelayanan &amp; IGD</span>
             </NavLink>
           )}
-          {canViewAllModules && (
+          {canViewPelayanan && (
             <NavLink to="/tempat-tidur" className={({ isActive }) => `desktop-nav-link${isActive ? ' is-active' : ''}`}>
               <BedDouble size={18} />
               <span>Tempat Tidur</span>
             </NavLink>
           )}
-          <NavLink to="/farmasi" className={({ isActive }) => `desktop-nav-link${isActive ? ' is-active' : ''}`}>
-            <Pill size={18} />
-            <span>Farmasi</span>
-          </NavLink>
+          {canViewFarmasi && (
+            <NavLink to="/farmasi" className={({ isActive }) => `desktop-nav-link${isActive ? ' is-active' : ''}`}>
+              <Pill size={18} />
+              <span>Farmasi</span>
+            </NavLink>
+          )}
         </nav>
 
         <div className="desktop-sidebar-footer">
@@ -297,7 +301,7 @@ export default function AppShell({ canEdit, unitFilterContent, children }) {
         <main className="pwa-main">{children}</main>
 
         <nav className="pwa-bottom-nav" aria-label="Navigasi utama">
-          {canViewAllModules && (
+          {canViewBeranda && (
             <NavLink
               to="/beranda"
               className={({ isActive }) => `pwa-nav-item${isActive ? ' is-active' : ''}`}
@@ -307,7 +311,7 @@ export default function AppShell({ canEdit, unitFilterContent, children }) {
             </NavLink>
           )}
 
-          {canViewAllModules && (
+          {canViewPelayanan && (
             <NavLink
               to="/pelayanan"
               className={({ isActive }) => `pwa-nav-item${isActive ? ' is-active' : ''}`}
@@ -317,7 +321,7 @@ export default function AppShell({ canEdit, unitFilterContent, children }) {
             </NavLink>
           )}
 
-          {canViewAllModules && (
+          {canViewPelayanan && (
             <NavLink
               to="/tempat-tidur"
               className={({ isActive }) => `pwa-nav-item${isActive ? ' is-active' : ''}`}
@@ -327,13 +331,15 @@ export default function AppShell({ canEdit, unitFilterContent, children }) {
             </NavLink>
           )}
 
-          <NavLink
-            to="/farmasi"
-            className={({ isActive }) => `pwa-nav-item${isActive ? ' is-active' : ''}`}
-          >
-            <Pill size={18} strokeWidth={1.9} />
-            <span>Farmasi</span>
-          </NavLink>
+          {canViewFarmasi && (
+            <NavLink
+              to="/farmasi"
+              className={({ isActive }) => `pwa-nav-item${isActive ? ' is-active' : ''}`}
+            >
+              <Pill size={18} strokeWidth={1.9} />
+              <span>Farmasi</span>
+            </NavLink>
+          )}
         </nav>
       </div>
     </div>

@@ -148,16 +148,17 @@ router.get('/beranda', authorizeRoles('manajemen', 'admin_it'), async (req, res)
 });
 
 // Notifikasi Kritis (shared header badge & modal)
-router.get('/notifikasi', authorizeRoles('manajemen', 'farmasi', 'admin_it'), async (req, res) => {
+router.get('/notifikasi', authorizeRoles('manajemen', 'farmasi', 'pelayanan_igd', 'admin_it'), async (req, res) => {
   try {
     const levelFilter = ['kritis', 'waspada'].includes(req.query.level) ? req.query.level : 'semua';
-    const roleFilter = req.user.role === 'farmasi';
 
     const whereClauses = [];
     const params = [];
 
-    if (roleFilter) {
+    if (req.user.role === 'farmasi') {
       whereClauses.push("kategori = 'stok'");
+    } else if (req.user.role === 'pelayanan_igd') {
+      whereClauses.push("kategori IN ('bor', 'igd')");
     }
 
     const baseWhere = whereClauses.length > 0 ? `WHERE ${whereClauses.join(' AND ')}` : '';
@@ -278,11 +279,15 @@ router.delete('/notifikasi/subscription', authorizeRoles('manajemen'), async (re
   }
 });
 
-router.patch('/notifikasi/read-all', authorizeRoles('manajemen', 'farmasi', 'admin_it'), async (req, res) => {
+router.patch('/notifikasi/read-all', authorizeRoles('manajemen', 'farmasi', 'pelayanan_igd', 'admin_it'), async (req, res) => {
   try {
     if (req.user.role === 'farmasi') {
       await db.execute(
         "UPDATE notifikasi_kritis SET status_baca = TRUE WHERE status_baca = FALSE AND kategori = 'stok'"
+      );
+    } else if (req.user.role === 'pelayanan_igd') {
+      await db.execute(
+        "UPDATE notifikasi_kritis SET status_baca = TRUE WHERE status_baca = FALSE AND kategori IN ('bor', 'igd')"
       );
     } else {
       await db.execute(
@@ -302,7 +307,7 @@ router.patch('/notifikasi/read-all', authorizeRoles('manajemen', 'farmasi', 'adm
   }
 });
 
-router.patch('/notifikasi/:id/read', authorizeRoles('manajemen', 'farmasi', 'admin_it'), async (req, res) => {
+router.patch('/notifikasi/:id/read', authorizeRoles('manajemen', 'farmasi', 'pelayanan_igd', 'admin_it'), async (req, res) => {
   try {
     const idNotif = Number(req.params.id);
     if (!Number.isInteger(idNotif) || idNotif <= 0) {
@@ -323,7 +328,7 @@ router.patch('/notifikasi/:id/read', authorizeRoles('manajemen', 'farmasi', 'adm
   }
 });
 
-router.get('/pelayanan/units', authorizeRoles('manajemen', 'admin_it'), async (_req, res) => {
+router.get('/pelayanan/units', authorizeRoles('manajemen', 'pelayanan_igd', 'admin_it'), async (_req, res) => {
   try {
     const [items] = await db.query(
       'SELECT id_poli, nama_poli, jenis_unit FROM unit_poli ORDER BY nama_poli ASC'
@@ -338,7 +343,7 @@ router.get('/pelayanan/units', authorizeRoles('manajemen', 'admin_it'), async (_
 });
 
 // Pelayanan & IGD
-router.get('/pelayanan', authorizeRoles('manajemen', 'admin_it'), async (req, res) => {
+router.get('/pelayanan', authorizeRoles('manajemen', 'pelayanan_igd', 'admin_it'), async (req, res) => {
   try {
     const periode = ['harian', 'bulanan', 'tahunan'].includes(req.query.periode)
       ? req.query.periode
@@ -373,7 +378,7 @@ router.get('/pelayanan', authorizeRoles('manajemen', 'admin_it'), async (req, re
     );
 
     return res.json({
-      canEdit: req.user.role === 'admin_it',
+      canEdit: req.user.role === 'admin_it' || req.user.role === 'pelayanan_igd',
       items: rows,
     });
   } catch (err) {
@@ -385,7 +390,7 @@ router.get('/pelayanan', authorizeRoles('manajemen', 'admin_it'), async (req, re
 });
 
 // Tempat Tidur (selaras SIRS)
-router.get('/tempat-tidur', authorizeRoles('manajemen', 'admin_it'), async (req, res) => {
+router.get('/tempat-tidur', authorizeRoles('manajemen', 'pelayanan_igd', 'admin_it'), async (req, res) => {
   try {
     const [rows] = await db.query(
       `SELECT t.id_tt, t.id_poli, u.nama_poli, t.kelas_ruang, t.total_kapasitas, t.terisi,
@@ -403,7 +408,7 @@ router.get('/tempat-tidur', authorizeRoles('manajemen', 'admin_it'), async (req,
     }));
 
     return res.json({
-      canEdit: req.user.role === 'admin_it',
+      canEdit: req.user.role === 'admin_it' || req.user.role === 'pelayanan_igd',
       items,
     });
   } catch (err) {
@@ -414,7 +419,7 @@ router.get('/tempat-tidur', authorizeRoles('manajemen', 'admin_it'), async (req,
   }
 });
 
-router.put('/tempat-tidur/:id', authorizeRoles('admin_it'), async (req, res) => {
+router.put('/tempat-tidur/:id', authorizeRoles('pelayanan_igd', 'admin_it'), async (req, res) => {
   const idTempatTidur = Number(req.params.id);
   const terisi = Number(req.body?.terisi);
   if (!Number.isInteger(idTempatTidur) || idTempatTidur <= 0) {
@@ -656,8 +661,8 @@ async function saveVisit(req, res, isUpdate) {
   });
 }
 
-router.post('/pelayanan', authorizeRoles('admin_it'), (req, res) => saveVisit(req, res, false));
-router.put('/pelayanan/:id', authorizeRoles('admin_it'), (req, res) => saveVisit(req, res, true));
+router.post('/pelayanan', authorizeRoles('pelayanan_igd', 'admin_it'), (req, res) => saveVisit(req, res, false));
+router.put('/pelayanan/:id', authorizeRoles('pelayanan_igd', 'admin_it'), (req, res) => saveVisit(req, res, true));
 
 // Farmasi: dapat dilihat oleh manajemen (read-only), farmasi (edit), admin_it (edit)
 router.get('/farmasi', authorizeRoles('manajemen', 'farmasi', 'admin_it'), async (req, res) => {

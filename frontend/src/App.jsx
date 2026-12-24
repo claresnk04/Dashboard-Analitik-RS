@@ -46,7 +46,7 @@ export default function App() {
                 <Route
                   path="/pilih-petugas"
                   element={
-                    <ProtectedRoute allowedRoles={['farmasi', 'admin_it']} requirePetugas={false}>
+                    <ProtectedRoute allowedRoles={['farmasi', 'pelayanan_igd', 'admin_it']} requirePetugas={false}>
                       <PilihPetugas />
                     </ProtectedRoute>
                   }
@@ -62,7 +62,7 @@ export default function App() {
                 <Route
                   path="/pelayanan"
                   element={
-                    <ProtectedRoute allowedRoles={['manajemen', 'admin_it']}>
+                    <ProtectedRoute allowedRoles={['manajemen', 'pelayanan_igd', 'admin_it']}>
                       <PelayananPage />
                     </ProtectedRoute>
                   }
@@ -70,7 +70,7 @@ export default function App() {
                 <Route
                   path="/tempat-tidur"
                   element={
-                    <ProtectedRoute allowedRoles={['manajemen', 'admin_it']}>
+                    <ProtectedRoute allowedRoles={['manajemen', 'pelayanan_igd', 'admin_it']}>
                       <TempatTidurPage />
                     </ProtectedRoute>
                   }

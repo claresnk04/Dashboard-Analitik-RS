@@ -1,6 +1,6 @@
 const jwt = require('jsonwebtoken');
 
-const VALID_ROLES = ['manajemen', 'farmasi', 'admin_it'];
+const VALID_ROLES = ['manajemen', 'farmasi', 'pelayanan_igd', 'admin_it'];
 
 function getJwtSecret() {
   const secret = process.env.JWT_SECRET;
