@@ -3112,6 +3112,16 @@ body {
   flex-wrap: wrap;
 }
 
+.pharmacy-table-heading {
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
+
+.pharmacy-table-heading > div:first-child {
+  min-width: 0;
+  flex: 1 1 220px;
+}
+
 .inventory-toolbar-actions {
   display: flex;
   align-items: center;
@@ -3166,6 +3176,16 @@ body {
 .inventory-filters {
   gap: 6px;
   min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  flex-wrap: nowrap;
+  padding-bottom: 3px;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.inventory-filters .unit-filter-pill {
+  flex: 0 0 auto;
 }
 
 .category-tag {
@@ -3772,6 +3792,16 @@ body {
 }
 
 @media (max-width: 719px) {
+  .pwa-brand-title {
+    font-size: 14px;
+    white-space: nowrap;
+  }
+
+  .pwa-main > .page-header > .btn-outline {
+    width: fit-content;
+    margin-inline: auto;
+  }
+
   .page-header {
     align-items: stretch;
   }
@@ -3783,22 +3813,40 @@ body {
 
   .page-header-actions {
     width: 100%;
+    justify-content: center;
   }
 
-  .page-header-actions > .btn-outline,
+  .page-header-actions > .btn-outline {
+    flex: 0 1 auto;
+    justify-content: center;
+  }
+
   .page-header-actions > .btn-primary {
-    flex: 1 1 160px;
+    flex: 0 1 auto;
+    width: min(100%, 240px);
+    margin-inline: auto;
     justify-content: center;
   }
 
   .inventory-toolbar-actions {
     width: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     justify-content: stretch;
   }
 
   .inventory-toolbar-actions > .btn-outline {
-    flex: 1 1 140px;
+    width: 100%;
+    min-width: 0;
     justify-content: center;
+  }
+
+  .pharmacy-table-heading .inventory-toolbar-actions {
+    flex-basis: 100%;
+  }
+
+  .pharmacy-summary-grid {
+    grid-template-columns: 1fr;
   }
 
   .beds-toolbar,
@@ -3838,8 +3886,12 @@ body {
 }
 
 @media (max-width: 420px) {
-  .inventory-toolbar-actions > .btn-outline {
-    flex-basis: 100%;
+  .pwa-brand-title {
+    font-size: 13.5px;
+  }
+
+  .inventory-toolbar-actions {
+    grid-template-columns: 1fr;
   }
 
   .beds-status-filters .unit-filter-pill,

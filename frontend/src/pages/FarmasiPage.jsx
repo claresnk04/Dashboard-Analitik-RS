@@ -710,7 +710,7 @@ export default function FarmasiPage() {
               ) : transactions.length === 0 ? (
                 <tr>
                   <td colSpan={canEdit ? 6 : 5} className="table-state">
-                    Belum ada riwayat pembelian / stok masuk.
+                    Belum ada riwayat restok.
                   </td>
                 </tr>
               ) : (
