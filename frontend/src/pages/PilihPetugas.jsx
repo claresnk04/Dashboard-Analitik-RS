@@ -4,6 +4,7 @@ import { AlertCircle, ArrowRight, PlusSquare, User } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import {
   getHomeRouteForRole,
+  getStoredUser,
   getStoredPetugasNama,
   getStoredPetugasShift,
 } from '../utils/auth';
@@ -18,7 +19,7 @@ export default function PilihPetugas() {
   const [shift, setShift] = useState(() => getStoredPetugasShift());
   const [error, setError] = useState('');
 
-  const role = user?.role || localStorage.getItem('user_role') || 'farmasi';
+  const role = user?.role || getStoredUser()?.role || 'farmasi';
   const aksesLabel =
     role === 'admin_it'
       ? 'Admin IT (Semua Modul)'

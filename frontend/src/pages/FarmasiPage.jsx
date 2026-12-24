@@ -16,6 +16,7 @@ import AppShell from '../components/AppShell';
 import apiClient from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useNotifications } from '../context/NotificationContext';
+import { getStoredPetugas } from '../utils/auth';
 
 const INVENTORY_FILTERS = [
   { value: 'semua', label: 'Semua' },
@@ -153,7 +154,7 @@ export default function FarmasiPage() {
     });
   }, [filter, items, search]);
 
-  const activePetugas = petugasAktif || localStorage.getItem('petugas_aktif') || 'Unknown';
+  const activePetugas = petugasAktif || getStoredPetugas() || 'Unknown';
 
   // 1. CREATE ADD
   const submitNewItem = async (event) => {

@@ -1,6 +1,7 @@
 export const TOKEN_STORAGE_KEY = 'rs_auth_token';
 export const USER_STORAGE_KEY = 'rs_auth_user';
 export const USER_ROLE_KEY = 'user_role';
+export const USER_NAME_KEY = 'user_nama';
 export const PETUGAS_AKTIF_KEY = 'petugas_aktif';
 export const PETUGAS_NAMA_KEY = 'petugas_nama';
 export const PETUGAS_SHIFT_KEY = 'petugas_shift';
@@ -33,6 +34,22 @@ export function isValidEmail(email) {
   return EMAIL_REGEX.test(email.trim());
 }
 
+function getSessionStorage() {
+  try {
+    return typeof window !== 'undefined' ? window.sessionStorage : null;
+  } catch {
+    return null;
+  }
+}
+
+function removeLegacyLocalStorageKeys(keys) {
+  try {
+    keys.forEach((key) => window.localStorage.removeItem(key));
+  } catch {
+    // Abaikan jika localStorage tidak tersedia.
+  }
+}
+
 export function parseJwtPayload(token) {
   if (!token || typeof token !== 'string') return null;
   const parts = token.split('.');
@@ -58,20 +75,43 @@ export function isTokenExpired(token) {
 }
 
 export function saveSession(token, user) {
-  localStorage.setItem(TOKEN_STORAGE_KEY, token);
-  localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(user));
-  if (user?.role) {
-    localStorage.setItem(USER_ROLE_KEY, user.role);
+  const storage = getSessionStorage();
+  if (!storage) return;
+
+  const previousUser = getStoredUser();
+  if (previousUser?.email && user?.email && previousUser.email !== user.email) {
+    clearPetugas();
   }
+
+  storage.setItem(TOKEN_STORAGE_KEY, token);
+  storage.setItem(USER_STORAGE_KEY, JSON.stringify(user));
+  if (user?.role) {
+    storage.setItem(USER_ROLE_KEY, user.role);
+  }
+  if (user?.nama) {
+    storage.setItem(USER_NAME_KEY, user.nama);
+  }
+
+  // Hapus sesi lama yang mungkin tersisa dari versi localStorage.
+  removeLegacyLocalStorageKeys([
+    TOKEN_STORAGE_KEY,
+    USER_STORAGE_KEY,
+    'token',
+    USER_NAME_KEY,
+    USER_ROLE_KEY,
+    PETUGAS_AKTIF_KEY,
+    PETUGAS_NAMA_KEY,
+    PETUGAS_SHIFT_KEY,
+  ]);
 }
 
 export function getStoredToken() {
-  return localStorage.getItem(TOKEN_STORAGE_KEY);
+  return getSessionStorage()?.getItem(TOKEN_STORAGE_KEY) || null;
 }
 
 export function getStoredUser() {
   try {
-    const raw = localStorage.getItem(USER_STORAGE_KEY);
+    const raw = getSessionStorage()?.getItem(USER_STORAGE_KEY);
     return raw ? JSON.parse(raw) : null;
   } catch {
     return null;
@@ -82,15 +122,16 @@ export function savePetugas(nama, shift) {
   const cleanName = String(nama || '').trim();
   const cleanShift = ['Pagi', 'Sore', 'Malam'].includes(shift) ? shift : 'Pagi';
   const label = `${cleanName} (Shift ${cleanShift})`;
-  localStorage.setItem(PETUGAS_AKTIF_KEY, label);
-  localStorage.setItem(PETUGAS_NAMA_KEY, cleanName);
-  localStorage.setItem(PETUGAS_SHIFT_KEY, cleanShift);
+  const storage = getSessionStorage();
+  storage?.setItem(PETUGAS_AKTIF_KEY, label);
+  storage?.setItem(PETUGAS_NAMA_KEY, cleanName);
+  storage?.setItem(PETUGAS_SHIFT_KEY, cleanShift);
   return label;
 }
 
 export function getStoredPetugas() {
   try {
-    return localStorage.getItem(PETUGAS_AKTIF_KEY) || '';
+    return getSessionStorage()?.getItem(PETUGAS_AKTIF_KEY) || '';
   } catch {
     return '';
   }
@@ -98,7 +139,7 @@ export function getStoredPetugas() {
 
 export function getStoredPetugasNama() {
   try {
-    return localStorage.getItem(PETUGAS_NAMA_KEY) || '';
+    return getSessionStorage()?.getItem(PETUGAS_NAMA_KEY) || '';
   } catch {
     return '';
   }
@@ -106,7 +147,7 @@ export function getStoredPetugasNama() {
 
 export function getStoredPetugasShift() {
   try {
-    const shift = localStorage.getItem(PETUGAS_SHIFT_KEY);
+    const shift = getSessionStorage()?.getItem(PETUGAS_SHIFT_KEY);
     return ['Pagi', 'Sore', 'Malam'].includes(shift) ? shift : 'Pagi';
   } catch {
     return 'Pagi';
@@ -114,16 +155,28 @@ export function getStoredPetugasShift() {
 }
 
 export function clearPetugas() {
-  localStorage.removeItem(PETUGAS_AKTIF_KEY);
-  localStorage.removeItem(PETUGAS_NAMA_KEY);
-  localStorage.removeItem(PETUGAS_SHIFT_KEY);
+  const storage = getSessionStorage();
+  storage?.removeItem(PETUGAS_AKTIF_KEY);
+  storage?.removeItem(PETUGAS_NAMA_KEY);
+  storage?.removeItem(PETUGAS_SHIFT_KEY);
+  removeLegacyLocalStorageKeys([PETUGAS_AKTIF_KEY, PETUGAS_NAMA_KEY, PETUGAS_SHIFT_KEY]);
 }
 
 export function clearSession() {
-  localStorage.removeItem(TOKEN_STORAGE_KEY);
-  localStorage.removeItem(USER_STORAGE_KEY);
-  localStorage.removeItem('token');
-  localStorage.removeItem('user_nama');
-  localStorage.removeItem(USER_ROLE_KEY);
+  const storage = getSessionStorage();
+  [
+    TOKEN_STORAGE_KEY,
+    USER_STORAGE_KEY,
+    'token',
+    USER_NAME_KEY,
+    USER_ROLE_KEY,
+  ].forEach((key) => storage?.removeItem(key));
+  removeLegacyLocalStorageKeys([
+    TOKEN_STORAGE_KEY,
+    USER_STORAGE_KEY,
+    'token',
+    USER_NAME_KEY,
+    USER_ROLE_KEY,
+  ]);
   clearPetugas();
 }
