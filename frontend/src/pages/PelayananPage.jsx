@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertCircle, FilePlus2, Pencil, RefreshCw, Search, X } from 'lucide-react';
+import { AlertCircle, Download, FilePlus2, Pencil, RefreshCw, Search, X } from 'lucide-react';
 import AppShell from '../components/AppShell';
 import UnitFilterControl, { getUnitPoliIds } from '../components/UnitFilterControl';
 import useModalAccessibility from '../hooks/useModalAccessibility';
@@ -52,6 +52,33 @@ function summarizeUnits(items) {
         ? unit.tungguWeighted / unit.pasienDenganWaktuTunggu
         : null,
   }));
+}
+
+function formatAuditTime(value) {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  return date.toLocaleString('id-ID', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+function wasVisitEdited(record) {
+  if (!record?.created_at || !record?.updated_at) return false;
+  const createdAt = new Date(record.created_at).getTime();
+  const updatedAt = new Date(record.updated_at).getTime();
+  return Number.isFinite(createdAt) && Number.isFinite(updatedAt) && updatedAt !== createdAt;
+}
+
+function escapeCsvValue(value) {
+  const text = value === null || value === undefined ? '' : String(value);
+  return /[",\r\n]/.test(text)
+    ? `"${text.replace(/"/g, '""')}"`
+    : text;
 }
 
 function getRatioStatus(ratio) {
@@ -382,6 +409,45 @@ export default function PelayananPage() {
     }
   };
 
+  const exportPelayananCsv = () => {
+    if (filteredItems.length === 0) {
+      setError('Belum ada data pelayanan yang dapat diunduh.');
+      return;
+    }
+
+    const headers = [
+      'id_kunjungan',
+      'tanggal',
+      'id_poli',
+      'nama_poli',
+      'jenis_unit',
+      'jumlah_pasien',
+      'jumlah_staf_jaga',
+      'rata_rata_tunggu_menit',
+      'created_by',
+      'created_at',
+      'updated_by',
+      'updated_at',
+    ];
+    const csvContent = [
+      headers.join(','),
+      ...filteredItems.map((item) => headers.map((header) => item[header]).map(escapeCsvValue).join(',')),
+    ].join('\r\n');
+    const blob = new Blob([`\uFEFF${csvContent}`], {
+      type: 'text/csv;charset=utf-8;',
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    const dateLabel = new Date().toISOString().slice(0, 10);
+    link.href = url;
+    link.download = `data-pelayanan-${dateLabel}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    setError('');
+  };
+
   const selectedUnit = units.find((unit) => String(unit.id_poli) === visitForm.id_poli);
 
   return (
@@ -397,6 +463,16 @@ export default function PelayananPage() {
           <button type="button" className="btn-outline" onClick={loadPelayanan} disabled={loading}>
             <RefreshCw size={14} className={loading ? 'spin' : ''} />
             <span>Muat Ulang</span>
+          </button>
+          <button
+            type="button"
+            className="btn-outline"
+            onClick={exportPelayananCsv}
+            disabled={loading || filteredItems.length === 0}
+            title={filteredItems.length === 0 ? 'Belum ada data pelayanan untuk diunduh.' : 'Unduh data pelayanan'}
+          >
+            <Download size={14} />
+            <span>Unduh Data Pelayanan</span>
           </button>
           {canEdit && (
             <button
@@ -580,14 +656,16 @@ export default function PelayananPage() {
                 <th>Jumlah Staf Jaga</th>
                 <th>Rasio Beban Kerja</th>
                 <th>Status KPI</th>
+                <th>Dibuat oleh</th>
+                <th>Diubah oleh</th>
                 {canEdit && <th>Aksi</th>}
               </tr>
             </thead>
             <tbody>
               {loading ? (
-                <tr><td colSpan={canEdit ? 6 : 5} className="table-state">Memuat data pelayanan...</td></tr>
+                <tr><td colSpan={canEdit ? 8 : 7} className="table-state">Memuat data pelayanan...</td></tr>
               ) : visibleUnitSummaries.length === 0 ? (
-                <tr><td colSpan={canEdit ? 6 : 5} className="table-state">Belum ada data yang cocok dengan filter ini.</td></tr>
+                <tr><td colSpan={canEdit ? 8 : 7} className="table-state">Belum ada data yang cocok dengan filter ini.</td></tr>
               ) : (
                 visibleUnitSummaries.map((unit) => {
                   const status = getUnitStatus(unit);
@@ -598,6 +676,22 @@ export default function PelayananPage() {
                       <td>{unit.staf.toLocaleString('id-ID')}</td>
                       <td>{unit.rasio === null ? '—' : `${unit.rasio.toFixed(1)} pasien/staf`}</td>
                       <td><span className={`status-chip ${status.className}`}>{status.label}</span></td>
+                      <td className="audit-cell">
+                        <span>{unit.latestRecord?.created_by || '—'}</span>
+                        <small>{formatAuditTime(unit.latestRecord?.created_at) || 'Waktu: —'}</small>
+                      </td>
+                      <td className="audit-cell">
+                        <span>
+                          {wasVisitEdited(unit.latestRecord)
+                            ? (unit.latestRecord.updated_by || '—')
+                            : 'Belum pernah diedit'}
+                        </span>
+                        <small>
+                          {wasVisitEdited(unit.latestRecord)
+                            ? formatAuditTime(unit.latestRecord.updated_at)
+                            : 'Waktu: —'}
+                        </small>
+                      </td>
                       {canEdit && (
                         <td>
                           <button

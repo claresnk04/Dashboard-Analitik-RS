@@ -295,7 +295,8 @@ router.get('/pelayanan', authorizeRoles('manajemen', 'pelayanan_igd', 'admin_it'
 
     const [rows] = await db.query(
       `SELECT k.id_kunjungan, u.nama_poli, u.jenis_unit, k.tanggal, k.jumlah_pasien,
-              k.id_poli, u.target_pasien_harian, k.rata_rata_tunggu_menit, k.jumlah_staf_jaga
+               k.id_poli, u.target_pasien_harian, k.rata_rata_tunggu_menit, k.jumlah_staf_jaga,
+               k.created_by, k.created_at, k.updated_by, k.updated_at
        FROM kunjungan_harian k
        INNER JOIN unit_poli u ON u.id_poli = k.id_poli
        WHERE ${whereClauses.join(' AND ')}
@@ -505,7 +506,8 @@ async function saveVisit(req, res, isUpdate) {
     let previousWait = null;
     if (isUpdate) {
       const [oldRows] = await connection.execute(
-        'SELECT id_kunjungan, rata_rata_tunggu_menit FROM kunjungan_harian WHERE id_kunjungan = ? FOR UPDATE',
+        `SELECT id_kunjungan, rata_rata_tunggu_menit
+         FROM kunjungan_harian WHERE id_kunjungan = ? FOR UPDATE`,
         [visitId]
       );
       if (oldRows.length === 0) {
@@ -540,38 +542,37 @@ async function saveVisit(req, res, isUpdate) {
 
     const petugas = resolvePetugas(req);
     if (isUpdate) {
-      await connection.execute(
+      const [updatedRows] = await connection.execute(
         `UPDATE kunjungan_harian
          SET id_poli = ?, tanggal = ?, jumlah_pasien = ?,
-             rata_rata_tunggu_menit = ?, jumlah_staf_jaga = ?,
+              rata_rata_tunggu_menit = ?, jumlah_staf_jaga = ?,
              updated_by = ?, updated_at = CURRENT_TIMESTAMP
-         WHERE id_kunjungan = ?`,
+         WHERE id_kunjungan = ?
+         RETURNING id_kunjungan, id_poli, tanggal, jumlah_pasien,
+                   rata_rata_tunggu_menit, jumlah_staf_jaga,
+                   created_by, created_at, updated_by, updated_at`,
         [...values, petugas, visitId]
       );
-      savedVisit = { id_kunjungan: visitId, ...parsed.value, rata_rata_tunggu_menit: waitMinutes, updated_by: petugas };
+      savedVisit = updatedRows[0];
     } else {
-       const [rows] = await connection.execute(
-         `INSERT INTO kunjungan_harian
-            (id_poli, tanggal, jumlah_pasien, rata_rata_tunggu_menit, jumlah_staf_jaga, created_by, updated_by, created_at, updated_at)
-          VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-          RETURNING id_kunjungan`,
+      const [rows] = await connection.execute(
+        `INSERT INTO kunjungan_harian
+           (id_poli, tanggal, jumlah_pasien, rata_rata_tunggu_menit, jumlah_staf_jaga, created_by, updated_by, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+         RETURNING id_kunjungan, id_poli, tanggal, jumlah_pasien,
+                   rata_rata_tunggu_menit, jumlah_staf_jaga,
+                   created_by, created_at, updated_by, updated_at`,
         [...values, petugas, petugas]
       );
-       savedVisit = {
-         id_kunjungan: rows[0]?.id_kunjungan,
-         ...parsed.value,
-         rata_rata_tunggu_menit: waitMinutes,
-         created_by: petugas,
-         updated_by: petugas,
-       };
+      savedVisit = rows[0];
     }
 
     const crossedWaitThreshold =
       waitMinutes !== null
-      && waitMinutes > 5.5
-      && (!isUpdate || previousWait === null || previousWait <= 5.5);
+      && waitMinutes > 5
+      && (!isUpdate || previousWait === null || previousWait <= 5);
     if (crossedWaitThreshold) {
-      const message = `Waktu tunggu ${unit.nama_poli} ${waitMinutes.toFixed(1)} menit|Melebihi batas aman 5.5 menit.`;
+      const message = `Waktu tunggu ${unit.nama_poli} ${waitMinutes.toFixed(1)} menit|Melebihi batas aman 5 menit.`;
       await insertCriticalNotification(connection, {
         id_poli: unit.id_poli,
         kategori: 'igd',
