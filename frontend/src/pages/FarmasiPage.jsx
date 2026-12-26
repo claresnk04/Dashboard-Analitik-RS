@@ -49,6 +49,13 @@ function formatAuditTime(value) {
   });
 }
 
+function wasTransactionEdited(transaction) {
+  if (!transaction?.updated_at || !transaction?.created_at) return false;
+  const createdAt = new Date(transaction.created_at).getTime();
+  const updatedAt = new Date(transaction.updated_at).getTime();
+  return Number.isFinite(createdAt) && Number.isFinite(updatedAt) && updatedAt !== createdAt;
+}
+
 function escapeCsvValue(value) {
   const text = value === null || value === undefined ? '' : String(value);
   return /[",\r\n]/.test(text)
@@ -512,6 +519,45 @@ export default function FarmasiPage() {
     setNotice(`${items.length} data stok berhasil diunduh.`);
   };
 
+  const exportRestockCsv = () => {
+    if (transactions.length === 0) {
+      setError('Belum ada riwayat restok yang dapat diunduh.');
+      return;
+    }
+
+    const headers = [
+      'id_transaksi',
+      'tanggal',
+      'id_item',
+      'nama_item',
+      'satuan',
+      'jumlah',
+      'keterangan',
+      'created_by',
+      'created_at',
+      'updated_by',
+      'updated_at',
+    ];
+    const csvRows = transactions.map((transaction) => headers.map((header) => transaction[header]));
+    const csvContent = [
+      headers.join(','),
+      ...csvRows.map((row) => row.map(escapeCsvValue).join(',')),
+    ].join('\r\n');
+    const blob = new Blob([`\uFEFF${csvContent}`], {
+      type: 'text/csv;charset=utf-8;',
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    const dateLabel = new Date().toISOString().slice(0, 10);
+    link.href = url;
+    link.download = `riwayat-restok-farmasi-${dateLabel}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    setNotice(`${transactions.length} riwayat restok berhasil diunduh.`);
+  };
+
   const startEdit = (item) => {
     setModalTab('add');
     setShowNewItemModal(false);
@@ -798,7 +844,19 @@ export default function FarmasiPage() {
               Riwayat Restok
             </h2>
           </div>
-          <span className="table-count">{transactions.length} transaksi</span>
+          <div className="pharmacy-history-actions">
+            <span className="table-count">{transactions.length} transaksi</span>
+            <button
+              type="button"
+              className="btn-outline"
+              onClick={exportRestockCsv}
+              disabled={trxLoading || transactions.length === 0}
+              title={transactions.length === 0 ? 'Belum ada riwayat restok untuk diunduh.' : 'Unduh riwayat restok'}
+            >
+              <Download size={14} />
+              <span>Unduh Riwayat Restok</span>
+            </button>
+          </div>
         </div>
 
         <div className="table-wrap">
@@ -832,8 +890,24 @@ export default function FarmasiPage() {
                     <td><strong>+{trx.jumlah}</strong> {trx.satuan}</td>
                     <td>{trx.keterangan || 'Restok'}</td>
                     <td className="audit-cell">
-                      <span>{trx.updated_by || trx.created_by || '—'}</span>
-                      {trx.updated_at && <small>{formatAuditTime(trx.updated_at)}</small>}
+                      <span>
+                        Dicatat oleh: {trx.created_by || '—'}
+                      </span>
+                      <small>
+                        {formatAuditTime(trx.created_at)
+                          ? `Waktu dicatat: ${formatAuditTime(trx.created_at)}`
+                          : 'Waktu dicatat: —'}
+                      </small>
+                      <span className="audit-cell__updated">
+                        {wasTransactionEdited(trx) && trx.updated_by
+                          ? `Diubah oleh: ${trx.updated_by}`
+                          : 'Belum pernah diedit'}
+                      </span>
+                      <small>
+                        {wasTransactionEdited(trx)
+                          ? `Waktu diubah: ${formatAuditTime(trx.updated_at)}`
+                          : 'Waktu diubah: —'}
+                      </small>
                     </td>
                     {canEdit && (
                       <td>

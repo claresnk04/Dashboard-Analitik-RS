@@ -3924,6 +3924,11 @@ body {
     flex-basis: 100%;
   }
 
+  .pharmacy-history-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+
   .pharmacy-summary-grid {
     grid-template-columns: 1fr;
   }
@@ -4056,6 +4061,19 @@ body {
   display: block;
   font-size: 10.5px;
   color: var(--text-secondary);
+}
+
+.audit-cell__updated {
+  display: block;
+  margin-top: 5px;
+}
+
+.pharmacy-history-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
 }
 
 .farmasi-modal-form {
