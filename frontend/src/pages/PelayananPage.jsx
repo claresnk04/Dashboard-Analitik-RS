@@ -27,10 +27,12 @@ function summarizeUnits(items) {
       staf: 0,
       tungguWeighted: 0,
       pasienDenganWaktuTunggu: 0,
-      latestRecord: item,
+      latestRecord: null,
     };
 
-    if (!summary.latestRecord) summary.latestRecord = item;
+    if (isRecordNewer(item, summary.latestRecord)) {
+      summary.latestRecord = item;
+    }
     const pasien = Number(item.jumlah_pasien) || 0;
     const target = Number(item.target_pasien_harian) || 0;
     summary.pasien += pasien;
@@ -52,6 +54,19 @@ function summarizeUnits(items) {
         ? unit.tungguWeighted / unit.pasienDenganWaktuTunggu
         : null,
   }));
+}
+
+function isRecordNewer(candidate, current) {
+  if (!candidate) return false;
+  if (!current) return true;
+
+  const candidateDate = String(candidate.tanggal || '');
+  const currentDate = String(current.tanggal || '');
+  if (candidateDate !== currentDate) {
+    return candidateDate > currentDate;
+  }
+
+  return Number(candidate.id_kunjungan || 0) > Number(current.id_kunjungan || 0);
 }
 
 function formatAuditTime(value) {

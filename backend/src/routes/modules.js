@@ -300,7 +300,7 @@ router.get('/pelayanan', authorizeRoles('manajemen', 'pelayanan_igd', 'admin_it'
        FROM kunjungan_harian k
        INNER JOIN unit_poli u ON u.id_poli = k.id_poli
        WHERE ${whereClauses.join(' AND ')}
-       ORDER BY k.tanggal DESC, u.nama_poli ASC
+       ORDER BY k.tanggal DESC, k.id_kunjungan DESC, u.nama_poli ASC
        LIMIT 500`,
       params
     );
