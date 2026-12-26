@@ -1,0 +1,174 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const test = require('node:test');
+
+const {
+  VALID_ROLES,
+  authorizeRoles,
+} = require('../src/middleware/auth');
+
+const ROOT = path.resolve(__dirname, '..');
+const ALL_ROLES = [...VALID_ROLES];
+
+function runAuthorization(allowedRoles, role) {
+  let statusCode = null;
+  let responseBody = null;
+  let nextCalled = false;
+  const response = {
+    status(code) {
+      statusCode = code;
+      return this;
+    },
+    json(body) {
+      responseBody = body;
+      return this;
+    },
+  };
+
+  authorizeRoles(...allowedRoles)(
+    { user: role ? { role } : null },
+    response,
+    () => {
+      nextCalled = true;
+    }
+  );
+
+  return { statusCode, responseBody, nextCalled };
+}
+
+function escapeRegExp(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function getRouteRoles(file, method, routePath) {
+  const source = fs.readFileSync(path.join(ROOT, 'src', 'routes', file), 'utf8');
+  const routePattern = new RegExp(
+    `router\\.${method}\\(\\s*['"]${escapeRegExp(routePath)}['"]\\s*,\\s*authorizeRoles\\(([^)]*)\\)`
+  );
+  const match = source.match(routePattern);
+  assert.ok(match, `Deklarasi role untuk ${method.toUpperCase()} ${file}:${routePath} tidak ditemukan.`);
+  return [...match[1].matchAll(/['"]([^'"]+)['"]/g)].map((item) => item[1]);
+}
+
+const routePolicies = [
+  {
+    name: 'Beranda dapat dibaca semua role',
+    file: 'beranda.js',
+    method: 'get',
+    path: '/',
+    allowed: ALL_ROLES,
+  },
+  {
+    name: 'Daftar unit dapat dibaca semua role',
+    file: 'modules.js',
+    method: 'get',
+    path: '/pelayanan/units',
+    allowed: ALL_ROLES,
+  },
+  {
+    name: 'Pelayanan dapat dibaca role non-farmasi',
+    file: 'modules.js',
+    method: 'get',
+    path: '/pelayanan',
+    allowed: ['manajemen', 'pelayanan_igd', 'admin_it'],
+  },
+  {
+    name: 'Riwayat Pelayanan dapat dibaca role non-farmasi',
+    file: 'modules.js',
+    method: 'get',
+    path: '/pelayanan/riwayat',
+    allowed: ['manajemen', 'pelayanan_igd', 'admin_it'],
+  },
+  {
+    name: 'Pelayanan dapat diubah petugas berwenang',
+    file: 'modules.js',
+    method: 'post',
+    path: '/pelayanan',
+    allowed: ['pelayanan_igd', 'admin_it'],
+  },
+  {
+    name: 'Pelayanan lama dapat diedit petugas berwenang',
+    file: 'modules.js',
+    method: 'put',
+    path: '/pelayanan/:id',
+    allowed: ['pelayanan_igd', 'admin_it'],
+  },
+  {
+    name: 'Tempat Tidur dapat dibaca role non-farmasi',
+    file: 'modules.js',
+    method: 'get',
+    path: '/tempat-tidur',
+    allowed: ['manajemen', 'pelayanan_igd', 'admin_it'],
+  },
+  {
+    name: 'Semua kategori Tempat Tidur dapat diedit petugas berwenang',
+    file: 'modules.js',
+    method: 'put',
+    path: '/tempat-tidur/:id',
+    allowed: ['pelayanan_igd', 'admin_it'],
+  },
+  {
+    name: 'Stok Farmasi dapat dibaca semua role terkait',
+    file: 'modules.js',
+    method: 'get',
+    path: '/farmasi',
+    allowed: ALL_ROLES,
+  },
+  {
+    name: 'Master Farmasi hanya dapat diedit farmasi/admin IT',
+    file: 'farmasi.js',
+    method: 'put',
+    path: '/add/:id',
+    allowed: ['farmasi', 'admin_it'],
+  },
+  {
+    name: 'Restok Farmasi hanya dapat dilakukan farmasi/admin IT',
+    file: 'farmasi.js',
+    method: 'post',
+    path: '/buy',
+    allowed: ['farmasi', 'admin_it'],
+  },
+  {
+    name: 'Import Farmasi hanya dapat dilakukan farmasi/admin IT',
+    file: 'modules.js',
+    method: 'post',
+    path: '/farmasi/import',
+    allowed: ['farmasi', 'admin_it'],
+  },
+];
+
+test.describe('RBAC middleware', () => {
+  for (const policy of routePolicies) {
+    test(`${policy.name}: deklarasi route sesuai matriks`, () => {
+      const actualRoles = getRouteRoles(policy.file, policy.method, policy.path);
+      assert.deepEqual(
+        actualRoles,
+        policy.allowed,
+        `${policy.method.toUpperCase()} ${policy.path} memiliki role yang tidak sesuai.`
+      );
+    });
+
+    test(`${policy.name}: role yang diizinkan lolos middleware`, () => {
+      for (const role of policy.allowed) {
+        const result = runAuthorization(policy.allowed, role);
+        assert.equal(result.nextCalled, true, `${role} seharusnya diizinkan.`);
+        assert.equal(result.statusCode, null);
+      }
+    });
+
+    test(`${policy.name}: role lain ditolak dengan 403`, () => {
+      const deniedRoles = ALL_ROLES.filter((role) => !policy.allowed.includes(role));
+      for (const role of deniedRoles) {
+        const result = runAuthorization(policy.allowed, role);
+        assert.equal(result.nextCalled, false, `${role} seharusnya ditolak.`);
+        assert.equal(result.statusCode, 403);
+        assert.equal(result.responseBody?.code, 'FORBIDDEN');
+      }
+
+      const missingTokenResult = runAuthorization(policy.allowed, null);
+      assert.equal(missingTokenResult.nextCalled, false);
+      assert.equal(missingTokenResult.statusCode, 403);
+    });
+  }
+});
