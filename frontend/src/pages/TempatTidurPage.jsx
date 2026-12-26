@@ -21,6 +21,19 @@ function getRoomCategory(item) {
   return null;
 }
 
+function formatAuditTime(value) {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  return date.toLocaleString('id-ID', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
 function getBorStatus(bor, capacity) {
   if (Number(capacity) <= 0) {
     return { key: 'neutral', label: 'Belum ada data', className: 'status-chip--neutral' };
@@ -375,7 +388,7 @@ export default function TempatTidurPage() {
                 <th>Tersedia</th>
                 <th>BOR</th>
                 <th>Status</th>
-                <th>Pembaruan</th>
+                <th>Audit Pembaruan</th>
                 {showActionColumn && <th>Aksi</th>}
               </tr>
             </thead>
@@ -403,7 +416,15 @@ export default function TempatTidurPage() {
                           {status.label}
                         </span>
                       </td>
-                      <td>{item.tanggal_update ? String(item.tanggal_update).slice(0, 10) : '—'}</td>
+                      <td className="audit-cell">
+                        <span>
+                          {item.updated_by ? `Diubah oleh: ${item.updated_by}` : 'Belum ada catatan perubahan'}
+                        </span>
+                        <small>
+                          {formatAuditTime(item.updated_at)
+                            || (item.tanggal_update ? `Tanggal: ${String(item.tanggal_update).slice(0, 10)}` : '—')}
+                        </small>
+                      </td>
                       {showActionColumn && (
                         <td>
                           {canEditItem(item) && (
