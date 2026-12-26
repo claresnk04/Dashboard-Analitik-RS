@@ -2989,6 +2989,32 @@ body {
   margin: 12px 0 0;
 }
 
+.pagination-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 14px;
+  flex-wrap: wrap;
+}
+
+.pagination-summary,
+.pagination-page {
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+
+.pagination-buttons {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pagination-button {
+  min-height: 32px;
+  padding: 6px 10px;
+}
+
 .beds-table-section .data-table {
   min-width: 780px;
 }
@@ -3986,6 +4012,15 @@ body {
   }
 
   .pelayanan-history-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .pagination-controls {
+    align-items: stretch;
+  }
+
+  .pagination-buttons {
     width: 100%;
     justify-content: space-between;
   }

@@ -1038,7 +1038,7 @@ async function parseStockFile(file) {
     throw new Error('Pilih file CSV atau Excel (.xlsx).');
   }
 
-  const XLSX = await import('xlsx');
+  const XLSX = await import('@e965/xlsx');
   const workbook = XLSX.read(await file.arrayBuffer(), { type: 'array', raw: false });
   const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
   const rows = XLSX.utils.sheet_to_json(firstSheet, { header: 1, defval: '', raw: false });

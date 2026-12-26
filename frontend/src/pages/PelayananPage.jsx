@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertCircle, Download, FilePlus2, Pencil, RefreshCw, Search, X } from 'lucide-react';
 import AppShell from '../components/AppShell';
+import PaginationControls from '../components/PaginationControls';
 import UnitFilterControl, { getUnitPoliIds } from '../components/UnitFilterControl';
 import useModalAccessibility from '../hooks/useModalAccessibility';
 import apiClient from '../api/client';
@@ -271,6 +272,7 @@ export default function PelayananPage() {
   const [error, setError] = useState('');
   const [historyItems, setHistoryItems] = useState([]);
   const [historyTotal, setHistoryTotal] = useState(0);
+  const [historyPage, setHistoryPage] = useState(1);
   const [historyLoading, setHistoryLoading] = useState(true);
   const [historyError, setHistoryError] = useState('');
   const [editingRecord, setEditingRecord] = useState(null);
@@ -371,7 +373,17 @@ export default function PelayananPage() {
     loadHistory();
   }, [loadHistory]);
 
+  useEffect(() => {
+    setHistoryPage(1);
+  }, [historyItems]);
+
   const filteredItems = items;
+  const historyPageSize = 20;
+  const historyPageCount = Math.max(1, Math.ceil(historyItems.length / historyPageSize));
+  const pagedHistoryItems = historyItems.slice(
+    (historyPage - 1) * historyPageSize,
+    historyPage * historyPageSize
+  );
   const unitSummaries = useMemo(() => summarizeUnits(filteredItems), [filteredItems]);
   const totalPatients = filteredItems.reduce(
     (sum, item) => sum + (Number(item.jumlah_pasien) || 0),
@@ -897,7 +909,7 @@ export default function PelayananPage() {
                   </td>
                 </tr>
               ) : (
-                historyItems.map((audit) => (
+                pagedHistoryItems.map((audit) => (
                   <tr key={audit.id_audit}>
                     <td>{formatAuditTime(audit.dilakukan_pada) || '—'}</td>
                     <td>
@@ -935,6 +947,13 @@ export default function PelayananPage() {
             </tbody>
           </table>
         </div>
+        <PaginationControls
+          page={Math.min(historyPage, historyPageCount)}
+          pageCount={historyPageCount}
+          pageSize={historyPageSize}
+          total={historyItems.length}
+          onPageChange={setHistoryPage}
+        />
         <p className="feature-hint pelayanan-history-note">
           Riwayat mulai tercatat setelah fitur audit diaktifkan. Data sebelum itu tidak dapat dipulihkan.
         </p>

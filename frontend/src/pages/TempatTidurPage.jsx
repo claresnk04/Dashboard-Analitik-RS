@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { AlertCircle, BedDouble, Download, Minus, Pencil, Plus, RefreshCw, Search, X } from 'lucide-react';
 import AppShell from '../components/AppShell';
+import PaginationControls from '../components/PaginationControls';
 import apiClient from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useNotifications } from '../context/NotificationContext';
@@ -95,6 +96,7 @@ export default function TempatTidurPage() {
   const [historyItems, setHistoryItems] = useState([]);
   const [historyLoading, setHistoryLoading] = useState(true);
   const [historyError, setHistoryError] = useState('');
+  const [historyPage, setHistoryPage] = useState(1);
   const [savingId, setSavingId] = useState(null);
   const [editingItem, setEditingItem] = useState(null);
   const [draftTerisi, setDraftTerisi] = useState('');
@@ -149,6 +151,10 @@ export default function TempatTidurPage() {
     loadTempatTidur();
     loadBedHistory();
   }, []);
+
+  useEffect(() => {
+    setHistoryPage(1);
+  }, [historyItems]);
 
   const saveOccupancy = async (item, terisi) => {
     if (!canEditItem(item)) {
@@ -627,40 +633,49 @@ export default function TempatTidurPage() {
                   </td>
                 </tr>
               ) : (
-                historyItems.map((audit) => (
-                  <tr key={audit.id_audit}>
-                    <td>{formatAuditTime(audit.dilakukan_pada) || '—'}</td>
-                    <td className="table-primary-cell">
-                      {audit.data_baru?.kelas_ruang || '—'}
-                    </td>
-                    <td>{audit.nama_poli || '—'}</td>
-                    <td>{audit.dilakukan_oleh || '—'}</td>
-                    <td className="audit-data-cell">
-                      {formatBedAuditSnapshot(audit.data_lama)}
-                    </td>
-                    <td className="audit-data-cell">
-                      {formatBedAuditSnapshot(audit.data_baru)}
-                    </td>
-                    {canEdit && (
-                      <td>
-                        <button
-                          type="button"
-                          className="stock-edit-btn"
-                          onClick={() => startEdit(getBedAuditEditItem(audit))}
-                          disabled={!getBedAuditEditItem(audit)}
-                          aria-label={`Edit riwayat tempat tidur ${audit.id_audit}`}
-                          title="Edit catatan ini"
-                        >
-                          <Pencil size={14} />
-                        </button>
+                historyItems
+                  .slice((historyPage - 1) * 20, historyPage * 20)
+                  .map((audit) => (
+                    <tr key={audit.id_audit}>
+                      <td>{formatAuditTime(audit.dilakukan_pada) || '—'}</td>
+                      <td className="table-primary-cell">
+                        {audit.data_baru?.kelas_ruang || '—'}
                       </td>
-                    )}
-                  </tr>
-                ))
+                      <td>{audit.nama_poli || '—'}</td>
+                      <td>{audit.dilakukan_oleh || '—'}</td>
+                      <td className="audit-data-cell">
+                        {formatBedAuditSnapshot(audit.data_lama)}
+                      </td>
+                      <td className="audit-data-cell">
+                        {formatBedAuditSnapshot(audit.data_baru)}
+                      </td>
+                      {canEdit && (
+                        <td>
+                          <button
+                            type="button"
+                            className="stock-edit-btn"
+                            onClick={() => startEdit(getBedAuditEditItem(audit))}
+                            disabled={!getBedAuditEditItem(audit)}
+                            aria-label={`Edit riwayat tempat tidur ${audit.id_audit}`}
+                            title="Edit catatan ini"
+                          >
+                            <Pencil size={14} />
+                          </button>
+                        </td>
+                      )}
+                    </tr>
+                  ))
               )}
             </tbody>
           </table>
         </div>
+        <PaginationControls
+          page={historyPage}
+          pageCount={Math.max(1, Math.ceil(historyItems.length / 20))}
+          pageSize={20}
+          total={historyItems.length}
+          onPageChange={setHistoryPage}
+        />
         <p className="feature-hint beds-history-note">
           Riwayat mulai tercatat setelah fitur audit diaktifkan.
         </p>
