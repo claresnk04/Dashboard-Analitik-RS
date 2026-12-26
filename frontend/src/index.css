@@ -3170,6 +3170,14 @@ body {
   min-width: 0;
 }
 
+.inventory-action-hint {
+  flex: 1 0 100%;
+  color: var(--text-secondary);
+  font-size: 10.5px;
+  line-height: 1.35;
+  text-align: right;
+}
+
 .visually-hidden {
   position: absolute;
   width: 1px;
@@ -3905,6 +3913,11 @@ body {
     width: 100%;
     min-width: 0;
     justify-content: center;
+  }
+
+  .inventory-action-hint {
+    grid-column: 1 / -1;
+    text-align: center;
   }
 
   .pharmacy-table-heading .inventory-toolbar-actions {

@@ -518,10 +518,12 @@ export default function FarmasiPage() {
                 <span>+ Tambah Obat</span>
               </button>
               <button
-                 type="button"
-                 className="btn-outline"
-                 onClick={openBuyModal}
-                 disabled={items.length === 0 || importing}
+                type="button"
+                className="btn-outline"
+                onClick={openBuyModal}
+                disabled={items.length === 0 || importing}
+                title={items.length === 0 ? 'Tambahkan obat terlebih dahulu untuk melakukan restok.' : 'Tambah stok obat'}
+                aria-label={items.length === 0 ? 'Restok belum tersedia karena belum ada obat' : 'Restok'}
               >
                 <ShoppingCart size={14} />
                 <span>Restok</span>
@@ -542,8 +544,13 @@ export default function FarmasiPage() {
                 className="visually-hidden"
                 onChange={importCsv}
                  aria-label="Pilih file stok"
-              />
-            </div>
+               />
+               {!loading && items.length === 0 && (
+                 <span className="inventory-action-hint" role="status">
+                   Tambahkan obat terlebih dahulu sebelum melakukan restok.
+                 </span>
+               )}
+             </div>
           )}
         </div>
 
