@@ -14,14 +14,22 @@ import {
 const AuthContext = createContext(null);
 
 const EXPIRED_SESSION_MESSAGE = 'Sesi Anda telah berakhir, silakan masuk kembali.';
+const IDLE_SESSION_MESSAGE = 'Anda telah logout karena tidak ada aktivitas selama 15 menit.';
+const IDLE_TIMEOUT_MS = 15 * 60 * 1000;
+const IDLE_WARNING_MS = 60 * 1000;
+const IDLE_ACTIVITY_EVENTS = ['pointerdown', 'pointermove', 'keydown', 'touchstart', 'scroll', 'wheel'];
 
 export function AuthProvider({ children }) {
   const [token, setToken] = useState(null);
   const [user, setUser] = useState(null);
+  const [idleWarningVisible, setIdleWarningVisible] = useState(false);
   const [petugasAktif, setPetugasAktifState] = useState(() => getStoredPetugas());
   const [isInitializing, setIsInitializing] = useState(true);
   const [sessionNotice, setSessionNotice] = useState('');
   const expiryTimerRef = useRef(null);
+  const idleWarningTimerRef = useRef(null);
+  const idleLogoutTimerRef = useRef(null);
+  const lastActivityRef = useRef(0);
 
   const clearExpiryTimer = useCallback(() => {
     if (expiryTimerRef.current) {
@@ -30,16 +38,29 @@ export function AuthProvider({ children }) {
     }
   }, []);
 
+  const clearIdleTimers = useCallback(() => {
+    if (idleWarningTimerRef.current) {
+      clearTimeout(idleWarningTimerRef.current);
+      idleWarningTimerRef.current = null;
+    }
+    if (idleLogoutTimerRef.current) {
+      clearTimeout(idleLogoutTimerRef.current);
+      idleLogoutTimerRef.current = null;
+    }
+  }, []);
+
   const logout = useCallback(
     (reason = '') => {
       clearExpiryTimer();
+      clearIdleTimers();
       clearSession();
       setToken(null);
       setUser(null);
+      setIdleWarningVisible(false);
       setPetugasAktifState('');
       setSessionNotice(reason);
     },
-    [clearExpiryTimer]
+    [clearExpiryTimer, clearIdleTimers]
   );
 
   const setPetugasAktif = useCallback((nama, shift) => {
@@ -64,6 +85,49 @@ export function AuthProvider({ children }) {
     },
     [clearExpiryTimer, logout]
   );
+
+  const scheduleIdleLogout = useCallback(() => {
+    clearIdleTimers();
+    if (!token || !user) return;
+
+    idleWarningTimerRef.current = setTimeout(() => {
+      setIdleWarningVisible(true);
+    }, IDLE_TIMEOUT_MS - IDLE_WARNING_MS);
+
+    idleLogoutTimerRef.current = setTimeout(() => {
+      logout(IDLE_SESSION_MESSAGE);
+    }, IDLE_TIMEOUT_MS);
+  }, [clearIdleTimers, logout, token, user]);
+
+  const registerActivity = useCallback(() => {
+    if (!token || !user) return;
+
+    const now = Date.now();
+    if (now - lastActivityRef.current < 1000) return;
+    lastActivityRef.current = now;
+    setIdleWarningVisible(false);
+    scheduleIdleLogout();
+  }, [scheduleIdleLogout, token, user]);
+
+  useEffect(() => {
+    if (!token || !user || isInitializing) {
+      clearIdleTimers();
+      setIdleWarningVisible(false);
+      return undefined;
+    }
+
+    registerActivity();
+    IDLE_ACTIVITY_EVENTS.forEach((eventName) => {
+      window.addEventListener(eventName, registerActivity, { passive: true });
+    });
+
+    return () => {
+      IDLE_ACTIVITY_EVENTS.forEach((eventName) => {
+        window.removeEventListener(eventName, registerActivity);
+      });
+      clearIdleTimers();
+    };
+  }, [clearIdleTimers, isInitializing, registerActivity, token, user]);
 
   // Daftarkan handler global untuk respons 401 (token habis / tidak valid)
   useEffect(() => {
@@ -165,7 +229,30 @@ export function AuthProvider({ children }) {
     clearSessionNotice,
   };
 
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider value={value}>
+      {children}
+      {idleWarningVisible && (
+        <div className="modal-backdrop session-timeout-backdrop" role="presentation">
+          <section
+            className="edit-stock-card session-timeout-card"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="session-timeout-title"
+          >
+            <span className="section-eyebrow">SESI AKAN BERAKHIR</span>
+            <h2 id="session-timeout-title">Tidak ada aktivitas</h2>
+            <p>
+              Sesi akan logout dalam 1 menit karena tidak ada aktivitas.
+            </p>
+            <button type="button" className="btn-primary" onClick={registerActivity}>
+              Tetap Di Sini
+            </button>
+          </section>
+        </div>
+      )}
+    </AuthContext.Provider>
+  );
 }
 
 export function useAuth() {
