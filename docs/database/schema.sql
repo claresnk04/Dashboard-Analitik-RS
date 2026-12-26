@@ -12,6 +12,16 @@ CREATE TABLE users (
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE user_sessions (
+    session_id UUID PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id_user) ON DELETE CASCADE,
+    token_hash VARCHAR(64) NOT NULL,
+    last_activity TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    expires_at TIMESTAMP NOT NULL,
+    revoked_at TIMESTAMP NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
 CREATE TABLE push_subscriptions (
     id_subscription BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     id_user INTEGER NOT NULL REFERENCES users(id_user) ON DELETE CASCADE,
@@ -127,6 +137,9 @@ CREATE TABLE hasil_prediksi (
 );
 
 CREATE INDEX idx_kunjungan_tanggal ON kunjungan_harian (tanggal);
+CREATE INDEX idx_user_sessions_user ON user_sessions (user_id);
+CREATE INDEX idx_user_sessions_active ON user_sessions (user_id, revoked_at, expires_at);
+CREATE INDEX idx_user_sessions_last_activity ON user_sessions (last_activity);
 CREATE INDEX idx_kunjungan_audit_waktu ON kunjungan_harian_audit (dilakukan_pada DESC);
 CREATE INDEX idx_kunjungan_audit_unit_waktu ON kunjungan_harian_audit (id_poli, dilakukan_pada DESC);
 CREATE INDEX idx_kunjungan_audit_kunjungan ON kunjungan_harian_audit (id_kunjungan, dilakukan_pada DESC);

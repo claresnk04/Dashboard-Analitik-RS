@@ -1,13 +1,16 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
+const crypto = require('crypto');
 const db = require('../config/db');
 const {
   authenticateToken,
   clearAuthCookies,
   getCsrfTokenFromRequest,
   getJwtSecret,
+  hashToken,
   requireCsrfToken,
+  revokeSession,
   setAuthCookies,
   VALID_ROLES,
 } = require('../middleware/auth');
@@ -61,12 +64,25 @@ router.post('/login', async (req, res) => {
       role: user.role,
     };
 
+    const sessionId = crypto.randomUUID();
     const token = jwt.sign({
       ...minimalUser,
-      idle_at: Math.floor(Date.now() / 1000),
+      session_id: sessionId,
     }, getJwtSecret(), {
       expiresIn: process.env.JWT_EXPIRES_IN || '8h',
     });
+    const decodedToken = jwt.decode(token);
+    await db.execute(
+      `INSERT INTO user_sessions
+         (session_id, user_id, token_hash, last_activity, expires_at)
+       VALUES (?, ?, ?, CURRENT_TIMESTAMP, TO_TIMESTAMP(?))`,
+      [
+        sessionId,
+        user.id_user,
+        hashToken(token),
+        decodedToken.exp,
+      ]
+    );
     const csrfToken = setAuthCookies(res, token);
 
     return res.status(200).json({
@@ -81,7 +97,17 @@ router.post('/login', async (req, res) => {
   }
 });
 
-router.post('/logout', requireCsrfToken, (_req, res) => {
+router.post('/logout', requireCsrfToken, async (req, res) => {
+  try {
+    await revokeSession(req);
+  } catch (err) {
+    console.error('Logout session error:', err.message);
+    clearAuthCookies(res);
+    return res.status(500).json({
+      code: 'SESSION_UNAVAILABLE',
+      message: 'Sesi tidak dapat dicabut saat ini.',
+    });
+  }
   clearAuthCookies(res);
   return res.status(200).json({ message: 'Anda berhasil keluar.' });
 });

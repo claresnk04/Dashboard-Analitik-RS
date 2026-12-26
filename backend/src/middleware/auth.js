@@ -1,5 +1,6 @@
 const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
+const db = require('../config/db');
 
 const VALID_ROLES = ['manajemen', 'farmasi', 'pelayanan_igd', 'admin_it'];
 const AUTH_COOKIE_NAME = 'rs_auth_token';
@@ -71,13 +72,22 @@ function clearAuthCookies(res) {
   ]);
 }
 
-function setAuthTokenCookie(res, token) {
-  res.setHeader('Set-Cookie', serializeCookie(AUTH_COOKIE_NAME, token, { httpOnly: true }));
-}
-
 function getTokenFromRequest(req) {
   const cookies = parseCookies(req.headers.cookie || '');
   return cookies[AUTH_COOKIE_NAME] || null;
+}
+
+function hashToken(token) {
+  return crypto.createHash('sha256').update(token).digest('hex');
+}
+
+function getSessionIdFromToken(token) {
+  try {
+    const payload = jwt.verify(token, getJwtSecret());
+    return typeof payload?.session_id === 'string' ? payload.session_id : null;
+  } catch {
+    return null;
+  }
 }
 
 function getCsrfTokenFromRequest(req) {
@@ -85,7 +95,7 @@ function getCsrfTokenFromRequest(req) {
   return cookies[CSRF_COOKIE_NAME] || null;
 }
 
-function authenticateToken(req, res, next) {
+async function authenticateToken(req, res, next) {
   const token = getTokenFromRequest(req);
 
   if (!token) {
@@ -97,32 +107,90 @@ function authenticateToken(req, res, next) {
 
   try {
     const payload = jwt.verify(token, getJwtSecret());
+    const sessionId = typeof payload.session_id === 'string' ? payload.session_id : '';
+    if (!sessionId) {
+      return res.status(401).json({
+        code: 'SESSION_INVALID',
+        message: 'Sesi tidak valid. Silakan masuk kembali.',
+      });
+    }
+
+    const [sessionRows] = await db.query(
+      `SELECT session_id, user_id AS id_user, token_hash, revoked_at, expires_at,
+              EXTRACT(EPOCH FROM (CURRENT_TIMESTAMP - last_activity)) AS idle_seconds
+       FROM user_sessions
+       WHERE session_id = ?`,
+      [sessionId]
+    );
+    const session = sessionRows[0];
+    if (!session) {
+      return res.status(401).json({
+        code: 'SESSION_NOT_FOUND',
+        message: 'Sesi tidak ditemukan. Silakan masuk kembali.',
+      });
+    }
+    if (session.revoked_at) {
+      return res.status(401).json({
+        code: 'SESSION_REVOKED',
+        message: 'Sesi ini sudah dicabut. Silakan masuk kembali.',
+      });
+    }
+    if (new Date(session.expires_at).getTime() <= Date.now()) {
+      return res.status(401).json({
+        code: 'SESSION_EXPIRED',
+        message: 'Sesi Anda telah berakhir, silakan masuk kembali.',
+      });
+    }
+
+    const expectedHash = Buffer.from(String(session.token_hash || '').trim(), 'hex');
+    const actualHash = Buffer.from(hashToken(token), 'hex');
+    if (
+      expectedHash.length !== actualHash.length
+      || expectedHash.length === 0
+      || !crypto.timingSafeEqual(expectedHash, actualHash)
+    ) {
+      return res.status(401).json({
+        code: 'SESSION_INVALID',
+        message: 'Sesi tidak valid. Silakan masuk kembali.',
+      });
+    }
+
     const idleTimeoutSeconds = Number(process.env.IDLE_TIMEOUT_MINUTES || 15) * 60;
-    const lastActivity = Number(payload.idle_at || payload.iat || 0);
     const effectiveTimeout = Number.isFinite(idleTimeoutSeconds) && idleTimeoutSeconds > 0
       ? idleTimeoutSeconds
       : DEFAULT_IDLE_TIMEOUT_SECONDS;
-    const now = Math.floor(Date.now() / 1000);
-    if (!lastActivity || now - lastActivity > effectiveTimeout) {
+    if (Number(session.idle_seconds) > effectiveTimeout) {
+      await db.execute(
+        'UPDATE user_sessions SET revoked_at = CURRENT_TIMESTAMP WHERE session_id = ? AND revoked_at IS NULL',
+        [sessionId]
+      );
       return res.status(401).json({
         code: 'IDLE_TIMEOUT',
         message: 'Sesi Anda berakhir karena tidak ada aktivitas selama 15 menit.',
       });
     }
 
-    const refreshedPayload = { ...payload, idle_at: now };
-    delete refreshedPayload.iat;
-    setAuthTokenCookie(
-      res,
-      jwt.sign(refreshedPayload, getJwtSecret(), { noTimestamp: true })
+    await db.execute(
+      `UPDATE user_sessions
+       SET last_activity = CURRENT_TIMESTAMP
+       WHERE session_id = ? AND revoked_at IS NULL`,
+      [sessionId]
     );
     req.user = {
-      id_user: payload.id_user,
+      id_user: session.id_user,
       nama: payload.nama,
       role: payload.role,
+      session_id: sessionId,
     };
     return next();
   } catch (err) {
+    const isJwtError = ['TokenExpiredError', 'JsonWebTokenError', 'NotBeforeError'].includes(err.name);
+    if (!isJwtError) {
+      return res.status(500).json({
+        code: 'SESSION_UNAVAILABLE',
+        message: 'Sesi tidak dapat diverifikasi saat ini.',
+      });
+    }
     const isExpired = err.name === 'TokenExpiredError';
     return res.status(401).json({
       code: isExpired ? 'TOKEN_EXPIRED' : 'TOKEN_INVALID',
@@ -131,6 +199,22 @@ function authenticateToken(req, res, next) {
         : 'Token tidak valid, silakan masuk kembali.',
     });
   }
+}
+
+async function revokeSession(req) {
+  const token = getTokenFromRequest(req);
+  if (!token) return false;
+
+  const sessionId = getSessionIdFromToken(token);
+  if (!sessionId) return false;
+
+  const result = await db.execute(
+    `UPDATE user_sessions
+     SET revoked_at = CURRENT_TIMESTAMP
+     WHERE session_id = ? AND revoked_at IS NULL`,
+    [sessionId]
+  );
+  return result[1]?.affectedRows > 0;
 }
 
 function authorizeRoles(...allowedRoles) {
@@ -172,11 +256,13 @@ module.exports = {
   CSRF_COOKIE_NAME,
   clearAuthCookies,
   getCsrfTokenFromRequest,
+  getSessionIdFromToken,
   getJwtSecret,
+  hashToken,
   getTokenFromRequest,
   authenticateToken,
   authorizeRoles,
   requireCsrfToken,
-  setAuthTokenCookie,
+  revokeSession,
   setAuthCookies,
 };

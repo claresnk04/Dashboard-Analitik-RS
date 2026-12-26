@@ -7,6 +7,8 @@ const {
   CSRF_COOKIE_NAME,
   VALID_ROLES,
   authorizeRoles,
+  getSessionIdFromToken,
+  hashToken,
   requireCsrfToken,
 } = require('../src/middleware/auth');
 
@@ -309,4 +311,29 @@ test('Endpoint Pelayanan dan Tempat Tidur memakai pagination server-side', () =>
   assert.match(modulesRoutes, /parsePagination\(req\.query\)/);
   assert.match(modulesRoutes, /LIMIT \? OFFSET \?/);
   assert.match(modulesRoutes, /total_pages/);
+});
+
+test('Session backend menyimpan hash token dan mendukung pencabutan sesi', () => {
+  const authMiddleware = fs.readFileSync(path.join(ROOT, 'src', 'middleware', 'auth.js'), 'utf8');
+  const authRoutes = fs.readFileSync(path.join(ROOT, 'src', 'routes', 'auth.js'), 'utf8');
+  const migration = fs.readFileSync(
+    path.join(ROOT, '..', 'docs', 'database', 'migrations', '005_add_revocable_user_sessions.sql'),
+    'utf8'
+  );
+  const sessionId = '00000000-0000-4000-8000-000000000001';
+  const token = `token-${sessionId}`;
+
+  assert.equal(getSessionIdFromToken('token-tanpa-jwt'), null);
+  assert.equal(hashToken(token).length, 64);
+  assert.match(authMiddleware, /FROM user_sessions/);
+  assert.match(authMiddleware, /revoked_at IS NULL/);
+  assert.match(authMiddleware, /UPDATE user_sessions[\s\S]*revoked_at = CURRENT_TIMESTAMP/);
+  assert.match(authRoutes, /INSERT INTO user_sessions/);
+  assert.match(authRoutes, /revokeSession\(req\)/);
+  assert.match(migration, /session_id UUID PRIMARY KEY/);
+  assert.match(migration, /user_id INTEGER NOT NULL REFERENCES users/);
+  assert.match(migration, /token_hash VARCHAR\(64\) NOT NULL/);
+  assert.match(migration, /last_activity TIMESTAMP NOT NULL/);
+  assert.match(migration, /expires_at TIMESTAMP NOT NULL/);
+  assert.match(migration, /revoked_at TIMESTAMP NULL/);
 });
