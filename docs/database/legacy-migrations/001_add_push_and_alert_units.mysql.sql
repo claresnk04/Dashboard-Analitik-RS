@@ -1,3 +1,4 @@
+-- LEGACY: migration MySQL lama. Tidak dijalankan oleh runner PostgreSQL.
 ALTER TABLE notifikasi_kritis
     ADD COLUMN id_poli INT NULL,
     ADD CONSTRAINT fk_notifikasi_kritis_unit

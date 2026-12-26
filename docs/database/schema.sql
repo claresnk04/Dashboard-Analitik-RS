@@ -3,6 +3,14 @@
 -- PostgreSQL
 -- ==========================================
 
+CREATE TABLE schema_migrations (
+    version VARCHAR(20) PRIMARY KEY,
+    name VARCHAR(255) NOT NULL,
+    checksum CHAR(64) NOT NULL,
+    applied_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    execution_time_ms INTEGER NOT NULL DEFAULT 0
+);
+
 CREATE TABLE users (
     id_user INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     nama VARCHAR(100) NOT NULL,
@@ -149,3 +157,71 @@ CREATE INDEX idx_tempat_tidur_audit_ruang_waktu ON tempat_tidur_audit (id_tt, di
 CREATE INDEX idx_tempat_tidur_audit_unit_waktu ON tempat_tidur_audit (id_poli, dilakukan_pada DESC);
 CREATE INDEX idx_transaksi_item_tanggal ON transaksi_logistik (id_item, tanggal);
 CREATE INDEX idx_notifikasi_status_level ON notifikasi_kritis (status_baca, level, created_at DESC);
+
+-- Trigger audit juga mencatat perubahan yang dilakukan langsung melalui SQL.
+CREATE OR REPLACE FUNCTION audit_actor()
+RETURNS VARCHAR(100)
+LANGUAGE plpgsql
+STABLE
+AS $$
+DECLARE
+    configured_actor TEXT;
+BEGIN
+    configured_actor := current_setting('app.audit_user', TRUE);
+    RETURN LEFT(COALESCE(NULLIF(configured_actor, ''), CURRENT_USER), 100);
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION audit_kunjungan_harian_changes()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    IF TG_OP = 'INSERT' THEN
+        INSERT INTO kunjungan_harian_audit
+            (id_kunjungan, id_poli, aksi, data_lama, data_baru, dilakukan_oleh)
+        VALUES
+            (NEW.id_kunjungan, NEW.id_poli, 'tambah', NULL, TO_JSONB(NEW), audit_actor());
+        RETURN NEW;
+    END IF;
+
+    IF TG_OP = 'UPDATE' THEN
+        INSERT INTO kunjungan_harian_audit
+            (id_kunjungan, id_poli, aksi, data_lama, data_baru, dilakukan_oleh)
+        VALUES
+            (NEW.id_kunjungan, NEW.id_poli, 'ubah', TO_JSONB(OLD), TO_JSONB(NEW), audit_actor());
+        RETURN NEW;
+    END IF;
+
+    RETURN NEW;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION audit_tempat_tidur_changes()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    IF TG_OP = 'UPDATE' THEN
+        INSERT INTO tempat_tidur_audit
+            (id_tt, id_poli, aksi, data_lama, data_baru, dilakukan_oleh)
+        VALUES
+            (NEW.id_tt, NEW.id_poli, 'ubah', TO_JSONB(OLD), TO_JSONB(NEW), audit_actor());
+        RETURN NEW;
+    END IF;
+
+    RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_kunjungan_harian_audit ON kunjungan_harian;
+CREATE TRIGGER trg_kunjungan_harian_audit
+AFTER INSERT OR UPDATE ON kunjungan_harian
+FOR EACH ROW
+EXECUTE FUNCTION audit_kunjungan_harian_changes();
+
+DROP TRIGGER IF EXISTS trg_tempat_tidur_audit ON tempat_tidur;
+CREATE TRIGGER trg_tempat_tidur_audit
+AFTER UPDATE ON tempat_tidur
+FOR EACH ROW
+EXECUTE FUNCTION audit_tempat_tidur_changes();

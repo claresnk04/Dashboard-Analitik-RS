@@ -101,39 +101,10 @@ async function insertCriticalNotification(connection, { id_poli, kategori, pesan
   return rows[0]?.id_notif || null;
 }
 
-function getBedSnapshot(room = {}) {
-  return {
-    id_tt: Number(room.id_tt),
-    id_poli: Number(room.id_poli),
-    nama_poli: room.nama_poli || null,
-    jenis_unit: room.jenis_unit || null,
-    kelas_ruang: room.kelas_ruang || null,
-    total_kapasitas: Number(room.total_kapasitas) || 0,
-    terisi: Number(room.terisi) || 0,
-    tanggal_update: room.tanggal_update
-      ? String(room.tanggal_update).slice(0, 10)
-      : null,
-  };
-}
-
-async function insertBedAudit(connection, {
-  idTempatTidur,
-  idPoli,
-  dataLama,
-  dataBaru,
-  dilakukanOleh,
-}) {
+async function setAuditActor(connection, actor) {
   await connection.execute(
-    `INSERT INTO tempat_tidur_audit
-       (id_tt, id_poli, aksi, data_lama, data_baru, dilakukan_oleh, dilakukan_pada)
-     VALUES (?, ?, 'ubah', ?::jsonb, ?::jsonb, ?, CURRENT_TIMESTAMP)`,
-    [
-      idTempatTidur,
-      idPoli,
-      JSON.stringify(dataLama),
-      JSON.stringify(dataBaru),
-      dilakukanOleh,
-    ]
+    `SELECT set_config('app.audit_user', ?, TRUE)`,
+    [actor || 'database']
   );
 }
 
@@ -718,9 +689,11 @@ router.put('/tempat-tidur/:id', authorizeRoles('pelayanan_igd', 'admin_it'), asy
   let connection;
   let room;
   let notification = null;
+  const petugas = resolvePetugas(req);
   try {
     connection = await db.getConnection();
     await connection.beginTransaction();
+    await setAuditActor(connection, petugas);
     const [rows] = await connection.execute(
       `SELECT t.id_tt, t.id_poli, u.nama_poli, u.jenis_unit, t.kelas_ruang,
               t.total_kapasitas, t.terisi
@@ -741,7 +714,6 @@ router.put('/tempat-tidur/:id', authorizeRoles('pelayanan_igd', 'admin_it'), asy
       });
     }
 
-    const petugas = resolvePetugas(req);
     const [updatedRows] = await connection.execute(
       `UPDATE tempat_tidur
        SET terisi = ?, tanggal_update = CURRENT_DATE, updated_by = ?, updated_at = CURRENT_TIMESTAMP
@@ -750,18 +722,6 @@ router.put('/tempat-tidur/:id', authorizeRoles('pelayanan_igd', 'admin_it'), asy
                  updated_at, updated_by`,
       [terisi, petugas, idTempatTidur]
     );
-    const updatedRoom = {
-      ...updatedRows[0],
-      nama_poli: room.nama_poli,
-      jenis_unit: room.jenis_unit,
-    };
-    await insertBedAudit(connection, {
-      idTempatTidur,
-      idPoli: room.id_poli,
-      dataLama: getBedSnapshot(room),
-      dataBaru: getBedSnapshot(updatedRoom),
-      dilakukanOleh: petugas,
-    });
     const previousBor = Number(room.total_kapasitas) > 0
       ? (Number(room.terisi) / Number(room.total_kapasitas)) * 100
       : 0;
@@ -809,45 +769,6 @@ function isValidDateString(value) {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const date = new Date(`${value}T00:00:00.000Z`);
   return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
-}
-
-function getVisitSnapshot(record = {}) {
-  return {
-    id_kunjungan: Number(record.id_kunjungan),
-    id_poli: Number(record.id_poli),
-    nama_poli: record.nama_poli || null,
-    jenis_unit: record.jenis_unit || null,
-    tanggal: record.tanggal ? String(record.tanggal).slice(0, 10) : null,
-    jumlah_pasien: Number(record.jumlah_pasien) || 0,
-    rata_rata_tunggu_menit: record.rata_rata_tunggu_menit === null
-      || record.rata_rata_tunggu_menit === undefined
-      ? null
-      : Number(record.rata_rata_tunggu_menit),
-    jumlah_staf_jaga: Number(record.jumlah_staf_jaga) || 0,
-  };
-}
-
-async function insertVisitAudit(connection, {
-  idKunjungan,
-  idPoli,
-  aksi,
-  dataLama,
-  dataBaru,
-  dilakukanOleh,
-}) {
-  await connection.execute(
-    `INSERT INTO kunjungan_harian_audit
-       (id_kunjungan, id_poli, aksi, data_lama, data_baru, dilakukan_oleh, dilakukan_pada)
-     VALUES (?, ?, ?, ?::jsonb, ?::jsonb, ?, CURRENT_TIMESTAMP)`,
-    [
-      idKunjungan,
-      idPoli,
-      aksi,
-      dataLama ? JSON.stringify(dataLama) : null,
-      dataBaru ? JSON.stringify(dataBaru) : null,
-      dilakukanOleh,
-    ]
-  );
 }
 
 function parseVisitInput(body) {
@@ -901,9 +822,11 @@ async function saveVisit(req, res, isUpdate) {
   let notification = null;
   let savedVisit;
   let oldVisit = null;
+  const petugas = resolvePetugas(req);
   try {
     connection = await db.getConnection();
     await connection.beginTransaction();
+    await setAuditActor(connection, petugas);
 
     let previousWait = null;
     if (isUpdate) {
@@ -947,7 +870,6 @@ async function saveVisit(req, res, isUpdate) {
       parsed.value.jumlah_staf_jaga,
     ];
 
-    const petugas = resolvePetugas(req);
     if (isUpdate) {
       const [updatedRows] = await connection.execute(
         `UPDATE kunjungan_harian
@@ -973,20 +895,6 @@ async function saveVisit(req, res, isUpdate) {
       );
       savedVisit = rows[0];
     }
-
-    const auditSnapshot = getVisitSnapshot({
-      ...savedVisit,
-      nama_poli: unit.nama_poli,
-      jenis_unit: unit.jenis_unit,
-    });
-    await insertVisitAudit(connection, {
-      idKunjungan: savedVisit.id_kunjungan,
-      idPoli: auditSnapshot.id_poli,
-      aksi: isUpdate ? 'ubah' : 'tambah',
-      dataLama: isUpdate ? getVisitSnapshot(oldVisit) : null,
-      dataBaru: auditSnapshot,
-      dilakukanOleh: petugas,
-    });
 
     const crossedWaitThreshold =
       waitMinutes !== null
