@@ -54,7 +54,7 @@ export default function App() {
                 <Route
                   path="/beranda"
                   element={
-                    <ProtectedRoute allowedRoles={['manajemen', 'pelayanan_igd', 'admin_it']}>
+                    <ProtectedRoute allowedRoles={['manajemen', 'farmasi', 'pelayanan_igd', 'admin_it']}>
                       <BerandaPage />
                     </ProtectedRoute>
                   }

@@ -255,7 +255,7 @@ router.patch('/notifikasi/:id/read', authorizeRoles('manajemen', 'farmasi', 'pel
   }
 });
 
-router.get('/pelayanan/units', authorizeRoles('manajemen', 'pelayanan_igd', 'admin_it'), async (_req, res) => {
+router.get('/pelayanan/units', authorizeRoles('manajemen', 'farmasi', 'pelayanan_igd', 'admin_it'), async (_req, res) => {
   try {
     const [items] = await db.query(
       'SELECT id_poli, nama_poli, jenis_unit FROM unit_poli ORDER BY nama_poli ASC'

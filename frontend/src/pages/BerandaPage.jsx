@@ -28,7 +28,7 @@ export default function BerandaPage() {
     unitsError,
   } = useDashboard();
   const selectedPeriod = DASHBOARD_PERIODS.find((option) => option.value === period)?.label;
-  const canEdit = user?.role === 'admin_it';
+  const canEdit = false;
   const [periodMenuOpen, setPeriodMenuOpen] = useState(false);
   const periodControlRef = useRef(null);
 

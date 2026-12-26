@@ -20,7 +20,7 @@ export function DashboardProvider({ children }) {
   const [unitsError, setUnitsError] = useState('');
 
   useEffect(() => {
-    if (!isAuthenticated || !['manajemen', 'pelayanan_igd', 'admin_it'].includes(user?.role)) {
+    if (!isAuthenticated || !['manajemen', 'farmasi', 'pelayanan_igd', 'admin_it'].includes(user?.role)) {
       setUnits([]);
       setUnitsError('');
       setUnitsLoading(false);
