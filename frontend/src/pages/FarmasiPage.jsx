@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import AppShell from '../components/AppShell';
 import ModalStokObat from '../components/ModalStokObat';
+import PaginationControls from '../components/PaginationControls';
 import apiClient from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useNotifications } from '../context/NotificationContext';
@@ -28,6 +29,8 @@ const INVENTORY_FILTERS = [
   { value: 'obat', label: 'Obat' },
   { value: 'alkes', label: 'Alkes' },
 ];
+
+const TRANSACTION_PAGE_SIZE = 20;
 
 function getStockStatus(item) {
   const quantity = Number(item.jumlah);
@@ -70,8 +73,11 @@ export default function FarmasiPage() {
 
   const [items, setItems] = useState([]);
   const [transactions, setTransactions] = useState([]);
+  const [transactionTotal, setTransactionTotal] = useState(0);
+  const [transactionPage, setTransactionPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [trxLoading, setTrxLoading] = useState(false);
+  const [transactionExporting, setTransactionExporting] = useState(false);
   const [error, setError] = useState('');
   const [modalError, setModalError] = useState('');
   const [search, setSearch] = useState('');
@@ -131,11 +137,18 @@ export default function FarmasiPage() {
     }
   }, []);
 
-  const loadTransactions = useCallback(async () => {
+  const loadTransactions = useCallback(async (page = 1) => {
     setTrxLoading(true);
     try {
-      const { data } = await apiClient.get('/farmasi/transaksi');
+      const { data } = await apiClient.get('/farmasi/transaksi', {
+        params: {
+          page,
+          page_size: TRANSACTION_PAGE_SIZE,
+        },
+      });
       setTransactions(Array.isArray(data?.items) ? data.items : []);
+      setTransactionTotal(Number.isInteger(data?.total) ? data.total : 0);
+      setTransactionPage(Number.isInteger(data?.page) ? data.page : page);
     } catch (err) {
       if (err.response?.status === 401) return;
       // Jangan timpa error utama bila tabel riwayat belum siap
@@ -519,43 +532,63 @@ export default function FarmasiPage() {
     setNotice(`${items.length} data stok berhasil diunduh.`);
   };
 
-  const exportRestockCsv = () => {
-    if (transactions.length === 0) {
+  const exportRestockCsv = async () => {
+    if (transactionTotal === 0) {
       setError('Belum ada riwayat restok yang dapat diunduh.');
       return;
     }
 
-    const headers = [
-      'id_transaksi',
-      'tanggal',
-      'id_item',
-      'nama_item',
-      'satuan',
-      'jumlah',
-      'keterangan',
-      'created_by',
-      'created_at',
-      'updated_by',
-      'updated_at',
-    ];
-    const csvRows = transactions.map((transaction) => headers.map((header) => transaction[header]));
-    const csvContent = [
-      headers.join(','),
-      ...csvRows.map((row) => row.map(escapeCsvValue).join(',')),
-    ].join('\r\n');
-    const blob = new Blob([`\uFEFF${csvContent}`], {
-      type: 'text/csv;charset=utf-8;',
-    });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    const dateLabel = new Date().toISOString().slice(0, 10);
-    link.href = url;
-    link.download = `riwayat-restok-farmasi-${dateLabel}.csv`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
-    setNotice(`${transactions.length} riwayat restok berhasil diunduh.`);
+    setTransactionExporting(true);
+    setError('');
+    try {
+      const { data } = await apiClient.get('/farmasi/transaksi/export');
+      const exportTransactions = Array.isArray(data?.items) ? data.items : [];
+      if (exportTransactions.length === 0) {
+        setError('Belum ada riwayat restok yang dapat diunduh.');
+        return;
+      }
+
+      const headers = [
+        'id_transaksi',
+        'tanggal',
+        'id_item',
+        'nama_item',
+        'satuan',
+        'jumlah',
+        'keterangan',
+        'created_by',
+        'created_at',
+        'updated_by',
+        'updated_at',
+      ];
+      const csvRows = exportTransactions.map((transaction) => headers.map((header) => transaction[header]));
+      const csvContent = [
+        headers.join(','),
+        ...csvRows.map((row) => row.map(escapeCsvValue).join(',')),
+      ].join('\r\n');
+      const blob = new Blob([`\uFEFF${csvContent}`], {
+        type: 'text/csv;charset=utf-8;',
+      });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      const dateLabel = new Date().toISOString().slice(0, 10);
+      link.href = url;
+      link.download = `riwayat-restok-farmasi-${dateLabel}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      setNotice(`${exportTransactions.length} riwayat restok berhasil diunduh.`);
+    } catch (err) {
+      if (err.response?.status === 401) return;
+      setError(
+        !err.response
+          ? 'Gagal terhubung ke server saat menyiapkan export.'
+          : err.response.data?.message || 'Gagal mengunduh riwayat restok.'
+      );
+    } finally {
+      setTransactionExporting(false);
+    }
   };
 
   const startEdit = (item) => {
@@ -845,16 +878,16 @@ export default function FarmasiPage() {
             </h2>
           </div>
           <div className="pharmacy-history-actions">
-            <span className="table-count">{transactions.length} transaksi</span>
+            <span className="table-count">{transactionTotal} transaksi</span>
             <button
               type="button"
               className="btn-outline"
               onClick={exportRestockCsv}
-              disabled={trxLoading || transactions.length === 0}
-              title={transactions.length === 0 ? 'Belum ada riwayat restok untuk diunduh.' : 'Unduh riwayat restok'}
+              disabled={trxLoading || transactionExporting || transactionTotal === 0}
+              title={transactionTotal === 0 ? 'Belum ada riwayat restok untuk diunduh.' : 'Unduh seluruh riwayat restok'}
             >
               <Download size={14} />
-              <span>Unduh Riwayat Restok</span>
+              <span>{transactionExporting ? 'Menyiapkan...' : 'Unduh Riwayat Restok'}</span>
             </button>
           </div>
         </div>
@@ -928,6 +961,13 @@ export default function FarmasiPage() {
             </tbody>
           </table>
         </div>
+        <PaginationControls
+          page={transactionPage}
+          pageCount={Math.max(1, Math.ceil(transactionTotal / TRANSACTION_PAGE_SIZE))}
+          pageSize={TRANSACTION_PAGE_SIZE}
+          total={transactionTotal}
+          onPageChange={loadTransactions}
+        />
       </section>
 
       {canEdit && (showNewItemModal || editingItem || showBuyModal || editingTrx) && (

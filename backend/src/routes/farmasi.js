@@ -26,31 +26,74 @@ router.use(authenticateToken);
 // Riwayat transaksi pembelian / masuk untuk fitur update buy
 router.get('/transaksi', authorizeRoles('manajemen', 'farmasi', 'pelayanan_igd', 'admin_it'), async (req, res) => {
   try {
-    const idItem = req.query.id_item ? Number(req.query.id_item) : null;
-    if (req.query.id_item && (!Number.isInteger(idItem) || idItem <= 0)) {
-      return res.status(400).json({ message: 'Filter id_item tidak valid.' });
+    const pagination = parseTransactionPagination(req.query);
+    if (!pagination) {
+      return res.status(400).json({
+        message: `Parameter pagination tidak valid. page_size maksimal ${TRANSACTION_PAGE_SIZE_MAX}.`,
+      });
     }
 
-    const params = [];
-    const filterSql = idItem ? 'AND t.id_item = $1' : '';
-    if (idItem) params.push(idItem);
+    const filter = getTransactionFilter(req.query);
+    if (filter.error) {
+      return res.status(400).json({ message: filter.error });
+    }
+
+    const [countRows] = await db.query(
+      `SELECT COUNT(*)::int AS total
+       FROM transaksi_logistik t
+       ${filter.whereSql}`,
+      filter.params
+    );
+    const total = Number(countRows[0]?.total || 0);
+    const dataParams = [
+      ...filter.params,
+      pagination.pageSize,
+      pagination.offset,
+    ];
 
     const [rows] = await db.query(
-      `SELECT t.id_transaksi, t.id_item, l.nama_item, l.satuan,
-              t.tanggal, t.jenis, t.jumlah, t.keterangan,
-              t.created_at, t.created_by, t.updated_at, t.updated_by
-       FROM transaksi_logistik t
-       INNER JOIN logistik_obat l ON l.id_item = t.id_item
-       WHERE t.jenis = 'masuk' ${filterSql}
+      `${TRANSACTION_SELECT}
+       ${filter.whereSql}
        ORDER BY t.created_at DESC, t.id_transaksi DESC
-       LIMIT 100`,
-      params
+       LIMIT $${dataParams.length - 1} OFFSET $${dataParams.length}`,
+      dataParams
     );
 
-    return res.json({ items: rows });
+    return res.json({
+      items: rows,
+      page: pagination.page,
+      page_size: pagination.pageSize,
+      total,
+      total_pages: Math.ceil(total / pagination.pageSize),
+    });
   } catch (err) {
     console.error('Error memuat transaksi logistik:', err.message);
     return res.status(500).json({ message: 'Gagal memuat riwayat transaksi pembelian.' });
+  }
+});
+
+// Export selalu mengambil seluruh riwayat sesuai filter, tanpa LIMIT halaman.
+router.get('/transaksi/export', authorizeRoles('manajemen', 'farmasi', 'pelayanan_igd', 'admin_it'), async (req, res) => {
+  try {
+    const filter = getTransactionFilter(req.query);
+    if (filter.error) {
+      return res.status(400).json({ message: filter.error });
+    }
+
+    const [rows] = await db.query(
+      `${TRANSACTION_SELECT}
+       ${filter.whereSql}
+       ORDER BY t.created_at DESC, t.id_transaksi DESC`,
+      filter.params
+    );
+
+    return res.json({
+      items: rows,
+      total: rows.length,
+    });
+  } catch (err) {
+    console.error('Error export transaksi logistik:', err.message);
+    return res.status(500).json({ message: 'Gagal menyiapkan export riwayat transaksi.' });
   }
 });
 
