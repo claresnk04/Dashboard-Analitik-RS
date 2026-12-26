@@ -24,7 +24,7 @@ async function sendPushSafely(payload) {
 router.use(authenticateToken);
 
 // Riwayat transaksi pembelian / masuk untuk fitur update buy
-router.get('/transaksi', authorizeRoles('manajemen', 'farmasi', 'admin_it'), async (req, res) => {
+router.get('/transaksi', authorizeRoles('manajemen', 'farmasi', 'pelayanan_igd', 'admin_it'), async (req, res) => {
   try {
     const idItem = req.query.id_item ? Number(req.query.id_item) : null;
     if (req.query.id_item && (!Number.isInteger(idItem) || idItem <= 0)) {

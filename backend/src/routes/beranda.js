@@ -36,7 +36,7 @@ function buildDateFilter(periode, alias = '') {
 router.use(authenticateToken);
 
 // GET /api/beranda?periode=harian|bulanan|tahunan (atau hari_ini|bulan_ini|1_tahun)&id_poli=...
-router.get('/', authorizeRoles('manajemen', 'admin_it'), async (req, res) => {
+router.get('/', authorizeRoles('manajemen', 'pelayanan_igd', 'admin_it'), async (req, res) => {
   try {
     const periode = normalizePeriode(req.query.periode);
     const parsedIdPoli = parseIdPoli(req.query.id_poli);

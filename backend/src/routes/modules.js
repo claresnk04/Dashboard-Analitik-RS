@@ -604,8 +604,8 @@ async function saveVisit(req, res, isUpdate) {
 router.post('/pelayanan', authorizeRoles('pelayanan_igd', 'admin_it'), (req, res) => saveVisit(req, res, false));
 router.put('/pelayanan/:id', authorizeRoles('pelayanan_igd', 'admin_it'), (req, res) => saveVisit(req, res, true));
 
-// Farmasi: dapat dilihat oleh manajemen (read-only), farmasi (edit), admin_it (edit)
-router.get('/farmasi', authorizeRoles('manajemen', 'farmasi', 'admin_it'), async (req, res) => {
+// Farmasi: dapat dilihat oleh manajemen dan pelayanan_igd (read-only), farmasi/admin_it (edit)
+router.get('/farmasi', authorizeRoles('manajemen', 'farmasi', 'pelayanan_igd', 'admin_it'), async (req, res) => {
   try {
     const [items] = await db.query(
       `SELECT id_item, nama_item, kategori, satuan, jumlah, stock_threshold,
