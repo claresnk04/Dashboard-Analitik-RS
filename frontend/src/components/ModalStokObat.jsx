@@ -1,5 +1,6 @@
 import React from 'react';
 import { AlertCircle, X } from 'lucide-react';
+import useModalAccessibility from '../hooks/useModalAccessibility';
 
 export default function ModalStokObat({
   mode,
@@ -44,10 +45,16 @@ export default function ModalStokObat({
   const handleBackdropMouseDown = (event) => {
     if (event.target === event.currentTarget && !isSaving) onClose();
   };
+  const modalRef = useModalAccessibility({
+    open: true,
+    onClose,
+    closeDisabled: isSaving,
+  });
 
   return (
     <div className="modal-backdrop" role="presentation" onMouseDown={handleBackdropMouseDown}>
       <section
+        ref={modalRef}
         className="edit-stock-card farmasi-stock-modal"
         role="dialog"
         aria-modal="true"

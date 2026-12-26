@@ -4,6 +4,7 @@ import AppShell from '../components/AppShell';
 import apiClient from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useNotifications } from '../context/NotificationContext';
+import useModalAccessibility from '../hooks/useModalAccessibility';
 
 const BED_SCOPE_OPTIONS = [
   { value: 'semua', label: 'Semua' },
@@ -63,6 +64,13 @@ export default function TempatTidurPage() {
   const [roomSearch, setRoomSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('semua');
   const [scopeFilter, setScopeFilter] = useState('semua');
+  const bedModalRef = useModalAccessibility({
+    open: Boolean(editingItem && canEditItem(editingItem)),
+    onClose: () => {
+      if (savingId === null) setEditingItem(null);
+    },
+    closeDisabled: savingId !== null,
+  });
 
   const loadTempatTidur = async () => {
     setLoading(true);
@@ -482,7 +490,13 @@ export default function TempatTidurPage() {
             }
           }}
         >
-          <section className="edit-stock-card" role="dialog" aria-modal="true" aria-labelledby="bed-edit-title">
+          <section
+            ref={bedModalRef}
+            className="edit-stock-card"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="bed-edit-title"
+          >
             <div className="edit-stock-heading">
               <div>
                 <span className="section-eyebrow">KOREKSI KAPASITAS</span>

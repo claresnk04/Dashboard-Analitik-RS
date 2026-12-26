@@ -10,6 +10,7 @@ import {
   savePetugas,
   saveSession,
 } from '../utils/auth';
+import useModalAccessibility from '../hooks/useModalAccessibility';
 
 const AuthContext = createContext(null);
 
@@ -108,6 +109,10 @@ export function AuthProvider({ children }) {
     setIdleWarningVisible(false);
     scheduleIdleLogout();
   }, [scheduleIdleLogout, token, user]);
+  const idleModalRef = useModalAccessibility({
+    open: idleWarningVisible,
+    onClose: registerActivity,
+  });
 
   useEffect(() => {
     if (!token || !user || isInitializing) {
@@ -235,6 +240,7 @@ export function AuthProvider({ children }) {
       {idleWarningVisible && (
         <div className="modal-backdrop session-timeout-backdrop" role="presentation">
           <section
+            ref={idleModalRef}
             className="edit-stock-card session-timeout-card"
             role="dialog"
             aria-modal="true"

@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { X } from 'lucide-react';
+import useModalAccessibility from '../hooks/useModalAccessibility';
 import {
   formatRelativeTime,
   getAlertMeta,
@@ -20,15 +21,10 @@ export default function NotificationModal({
 }) {
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState('semua');
-
-  useEffect(() => {
-    if (!isOpen) return undefined;
-    const handleKeyDown = (e) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
+  const modalRef = useModalAccessibility({
+    open: isOpen,
+    onClose,
+  });
 
   if (!isOpen) return null;
 
@@ -45,6 +41,7 @@ export default function NotificationModal({
 
   return (
     <div
+      ref={modalRef}
       className="modal-backdrop notification-drawer-backdrop"
       role="dialog"
       aria-modal="true"

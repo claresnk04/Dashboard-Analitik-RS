@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertCircle, FilePlus2, Pencil, RefreshCw, Search, X } from 'lucide-react';
 import AppShell from '../components/AppShell';
 import UnitFilterControl, { getUnitPoliIds } from '../components/UnitFilterControl';
+import useModalAccessibility from '../hooks/useModalAccessibility';
 import apiClient from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { DASHBOARD_PERIODS, useDashboard } from '../context/DashboardContext';
@@ -211,6 +212,13 @@ export default function PelayananPage() {
     jumlah_pasien: '',
     rata_rata_tunggu_menit: '',
     jumlah_staf_jaga: '',
+  });
+  const visitModalRef = useModalAccessibility({
+    open: canEdit && showVisitModal,
+    onClose: () => {
+      if (!savingVisit) setShowVisitModal(false);
+    },
+    closeDisabled: savingVisit,
   });
 
   const loadPelayanan = useCallback(async () => {
@@ -622,6 +630,7 @@ export default function PelayananPage() {
           }}
         >
           <section
+            ref={visitModalRef}
             className="edit-stock-card visit-entry-card"
             role="dialog"
             aria-modal="true"
