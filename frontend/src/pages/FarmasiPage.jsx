@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
+  Download,
   History,
   Minus,
   PackagePlus,
@@ -45,6 +46,13 @@ function formatAuditTime(value) {
     hour: '2-digit',
     minute: '2-digit',
   });
+}
+
+function escapeCsvValue(value) {
+  const text = value === null || value === undefined ? '' : String(value);
+  return /[",\r\n]/.test(text)
+    ? `"${text.replace(/"/g, '""')}"`
+    : text;
 }
 
 export default function FarmasiPage() {
@@ -427,6 +435,44 @@ export default function FarmasiPage() {
     }
   };
 
+  const exportStockCsv = () => {
+    if (items.length === 0) {
+      setError('Belum ada data stok yang dapat diunduh.');
+      return;
+    }
+
+    const headers = [
+      'id_item',
+      'nama_item',
+      'kategori',
+      'satuan',
+      'jumlah',
+      'stock_threshold',
+      'created_by',
+      'created_at',
+      'updated_by',
+      'updated_at',
+    ];
+    const csvRows = items.map((item) => headers.map((header) => item[header]));
+    const csvContent = [
+      headers.join(','),
+      ...csvRows.map((row) => row.map(escapeCsvValue).join(',')),
+    ].join('\r\n');
+    const blob = new Blob([`\uFEFF${csvContent}`], {
+      type: 'text/csv;charset=utf-8;',
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    const dateLabel = new Date().toISOString().slice(0, 10);
+    link.href = url;
+    link.download = `data-stok-farmasi-${dateLabel}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    setNotice(`${items.length} data stok berhasil diunduh.`);
+  };
+
   const startEdit = (item) => {
     setModalTab('add');
     setShowNewItemModal(false);
@@ -506,52 +552,66 @@ export default function FarmasiPage() {
             <span className="section-eyebrow">PERSEDIAAN</span>
             <h2 className="pwa-section-title">Stok Obat &amp; Alat Kesehatan</h2>
           </div>
-          {canEdit && (
-            <div className="inventory-toolbar-actions">
-              <button
-                 type="button"
-                 className="btn-outline"
-                 onClick={openNewItemModal}
-                 disabled={importing}
-              >
-                <PackagePlus size={14} />
-                <span>+ Tambah Obat</span>
-              </button>
-              <button
-                type="button"
-                className="btn-outline"
-                onClick={openBuyModal}
-                disabled={items.length === 0 || importing}
-                title={items.length === 0 ? 'Tambahkan obat terlebih dahulu untuk melakukan restok.' : 'Tambah stok obat'}
-                aria-label={items.length === 0 ? 'Restok belum tersedia karena belum ada obat' : 'Restok'}
-              >
-                <ShoppingCart size={14} />
-                <span>Restok</span>
-              </button>
-              <button
-                type="button"
-                className="btn-outline"
-                onClick={() => csvInputRef.current?.click()}
-                disabled={importing}
-              >
-                <Upload size={14} />
-                <span>{importing ? 'Memproses File...' : 'Unggah File Stok'}</span>
-              </button>
+          <div className="inventory-toolbar-actions">
+            {canEdit && (
+              <>
+                <button
+                  type="button"
+                  className="btn-outline"
+                  onClick={openNewItemModal}
+                  disabled={importing}
+                >
+                  <PackagePlus size={14} />
+                  <span>+ Tambah Obat</span>
+                </button>
+                <button
+                  type="button"
+                  className="btn-outline"
+                  onClick={openBuyModal}
+                  disabled={items.length === 0 || importing}
+                  title={items.length === 0 ? 'Tambahkan obat terlebih dahulu untuk melakukan restok.' : 'Tambah stok obat'}
+                  aria-label={items.length === 0 ? 'Restok belum tersedia karena belum ada obat' : 'Restok'}
+                >
+                  <ShoppingCart size={14} />
+                  <span>Restok</span>
+                </button>
+                <button
+                  type="button"
+                  className="btn-outline"
+                  onClick={() => csvInputRef.current?.click()}
+                  disabled={importing}
+                >
+                  <Upload size={14} />
+                  <span>{importing ? 'Memproses File...' : 'Unggah File Stok'}</span>
+                </button>
+              </>
+            )}
+            <button
+              type="button"
+              className="btn-outline"
+              onClick={exportStockCsv}
+              disabled={loading || items.length === 0}
+              title={items.length === 0 ? 'Belum ada data stok untuk diunduh.' : 'Unduh data stok'}
+            >
+              <Download size={14} />
+              <span>Unduh Data Stok</span>
+            </button>
+            {canEdit && (
               <input
                 ref={csvInputRef}
                 type="file"
                 accept=".csv,text/csv"
                 className="visually-hidden"
                 onChange={importCsv}
-                 aria-label="Pilih file stok"
-               />
-               {!loading && items.length === 0 && (
-                 <span className="inventory-action-hint" role="status">
-                   Tambahkan obat terlebih dahulu sebelum melakukan restok.
-                 </span>
-               )}
-             </div>
-          )}
+                aria-label="Pilih file stok"
+              />
+            )}
+            {canEdit && !loading && items.length === 0 && (
+              <span className="inventory-action-hint" role="status">
+                Tambahkan obat terlebih dahulu sebelum melakukan restok.
+              </span>
+            )}
+          </div>
         </div>
 
         <div className="inventory-toolbar">
