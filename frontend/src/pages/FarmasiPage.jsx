@@ -228,11 +228,11 @@ export default function FarmasiPage() {
     const bufferStock = Number(newItemForm.buffer_stock);
 
     if (!namaItem || !satuan) {
-      setModalError('Nama item dan satuan wajib diisi.');
+      setModalError('Nama obat/alat dan satuan wajib diisi.');
       return;
     }
     if (!Number.isInteger(jumlah) || jumlah < 0 || !Number.isInteger(bufferStock) || bufferStock < 0) {
-      setModalError('Stok awal dan Buffer Stock harus bilangan bulat >= 0.');
+      setModalError('Stok awal dan batas stok minimum harus berupa bilangan bulat >= 0.');
       return;
     }
 
@@ -257,15 +257,15 @@ export default function FarmasiPage() {
         buffer_stock: '10',
       });
       setNotice(data.push?.warning
-        ? `Item ditambahkan, tetapi Web Push belum terkirim: ${data.push.warning}`
-        : `Item "${namaItem}" berhasil ditambahkan oleh ${activePetugas}.`);
+        ? `Obat/alat ditambahkan, tetapi notifikasi belum terkirim: ${data.push.warning}`
+        : `Obat/alat "${namaItem}" berhasil ditambahkan oleh ${activePetugas}.`);
       await Promise.all([reloadAll(), refreshNotifications()]);
     } catch (err) {
       if (err.response?.status === 401) return;
       setModalError(
         !err.response
           ? 'Gagal terhubung ke server, coba lagi.'
-          : err.response.data?.message || 'Gagal menambahkan item baru.'
+          : err.response.data?.message || 'Gagal menambahkan obat atau alat kesehatan baru.'
       );
     } finally {
       setSavingId(null);
@@ -284,7 +284,7 @@ export default function FarmasiPage() {
     if (nextBufferStock !== undefined && nextBufferStock !== '') {
       const parsedBuffer = Number(nextBufferStock);
       if (!Number.isInteger(parsedBuffer) || parsedBuffer < 0) {
-        setModalError('Buffer Stock harus berupa bilangan bulat >= 0.');
+        setModalError('Batas stok minimum harus berupa bilangan bulat >= 0.');
         return false;
       }
       payload.buffer_stock = parsedBuffer;
@@ -335,7 +335,7 @@ export default function FarmasiPage() {
     const item = items.find((entry) => String(entry.id_item) === buyForm.id_item);
     const quantity = Number(buyForm.jumlah_beli);
     if (!item || !Number.isInteger(quantity) || quantity <= 0) {
-      setModalError('Pilih item dan masukkan jumlah pembelian berupa bilangan bulat > 0.');
+      setModalError('Pilih obat/alat dan masukkan jumlah restok berupa bilangan bulat > 0.');
       return;
     }
 
@@ -419,7 +419,7 @@ export default function FarmasiPage() {
       setError(
         !err.response
           ? 'Gagal terhubung ke server, coba lagi.'
-          : err.response.data?.message || 'Gagal membaca atau mengimpor CSV.'
+          : err.response.data?.message || 'Gagal membaca atau mengunggah file stok.'
       );
     } finally {
       setImporting(false);
@@ -533,7 +533,7 @@ export default function FarmasiPage() {
                 disabled={importing}
               >
                 <Upload size={14} />
-                <span>{importing ? 'Mengimpor...' : 'Import CSV'}</span>
+                <span>{importing ? 'Memproses File...' : 'Unggah File Stok'}</span>
               </button>
               <input
                 ref={csvInputRef}
@@ -541,7 +541,7 @@ export default function FarmasiPage() {
                 accept=".csv,text/csv"
                 className="visually-hidden"
                 onChange={importCsv}
-                aria-label="Pilih file CSV stok"
+                 aria-label="Pilih file stok"
               />
             </div>
           )}
@@ -554,8 +554,8 @@ export default function FarmasiPage() {
               type="search"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Cari nama item, kategori, atau satuan..."
-              aria-label="Cari item farmasi"
+               placeholder="Cari nama obat, alat kesehatan, atau satuan..."
+               aria-label="Cari obat atau alat kesehatan"
             />
           </label>
           <div className="inventory-filters" role="group" aria-label="Filter stok farmasi">
@@ -577,10 +577,10 @@ export default function FarmasiPage() {
           <table className="data-table inventory-table">
             <thead>
               <tr>
-                <th>Nama Item</th>
+                <th>Nama Obat / Alat Kesehatan</th>
                 <th>Kategori</th>
                 <th>Stok</th>
-                <th>Buffer Stock</th>
+                <th>Batas Stok Minimum</th>
                 <th>Status</th>
                 <th>Audit Terakhir</th>
                 {canEdit && <th>Aksi</th>}
@@ -594,7 +594,7 @@ export default function FarmasiPage() {
               ) : filteredItems.length === 0 ? (
                 <tr>
                   <td colSpan={canEdit ? 7 : 6} className="table-state">
-                    {items.length === 0 ? 'Belum ada data logistik obat.' : 'Tidak ada item yang cocok.'}
+                    {items.length === 0 ? 'Belum ada data logistik obat.' : 'Tidak ada data yang cocok.'}
                   </td>
                 </tr>
               ) : (
@@ -655,7 +655,7 @@ export default function FarmasiPage() {
                               onClick={() => startEdit(item)}
                               disabled={isSaving}
                               aria-label={`Edit stok ${item.nama_item}`}
-                              title="Edit stok & Buffer Stock"
+                              title="Edit stok dan batas minimum"
                             >
                               <Pencil size={14} />
                             </button>
@@ -671,8 +671,8 @@ export default function FarmasiPage() {
         </div>
         {canEdit && (
           <p className="feature-hint">
-            CSV menggunakan kolom <code>id_item</code> dan <code>jumlah</code>. Waspada berarti stok
-            di atas Buffer Stock hingga 1,5 kali Buffer Stock.
+                File stok harus berisi Kode Item dan Jumlah Stok. Status waspada berarti stok
+                berada di atas batas minimum hingga 1,5 kali batas minimum.
           </p>
         )}
       </section>
@@ -799,20 +799,20 @@ function splitCsvRow(line) {
       value += character;
     }
   }
-  if (quoted) throw new Error('CSV memiliki tanda kutip yang tidak berpasangan.');
+  if (quoted) throw new Error('File stok memiliki tanda kutip yang tidak berpasangan.');
   fields.push(value.trim());
   return fields;
 }
 
 function parseStockCsv(text) {
   const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/).filter((line) => line.trim() !== '');
-  if (lines.length < 2) throw new Error('CSV harus memiliki header dan minimal satu baris item.');
-  if (lines.length > 501) throw new Error('CSV maksimal memuat 500 baris item.');
+  if (lines.length < 2) throw new Error('File stok harus memiliki judul kolom dan minimal satu baris data.');
+  if (lines.length > 501) throw new Error('File stok maksimal memuat 500 baris data.');
   const headers = splitCsvRow(lines[0]).map((header) => header.toLocaleLowerCase('id-ID'));
   const idIndex = headers.indexOf('id_item');
   const quantityIndex = headers.indexOf('jumlah');
   if (idIndex < 0 || quantityIndex < 0) {
-    throw new Error('Header CSV wajib berisi id_item dan jumlah.');
+    throw new Error('File stok wajib memiliki kolom Kode Item dan Jumlah Stok.');
   }
 
   const importedIds = new Set();
@@ -821,10 +821,10 @@ function parseStockCsv(text) {
     const idItem = Number(fields[idIndex]);
     const quantity = Number(fields[quantityIndex]);
     if (!Number.isInteger(idItem) || idItem <= 0 || !Number.isInteger(quantity) || quantity < 0) {
-      throw new Error(`Baris ${index + 2} harus memiliki id_item valid dan jumlah bilangan bulat >= 0.`);
+      throw new Error(`Baris ${index + 2} harus memiliki Kode Item valid dan Jumlah Stok berupa bilangan bulat >= 0.`);
     }
     if (importedIds.has(idItem)) {
-      throw new Error(`Baris ${index + 2} mengulang id_item ${idItem}.`);
+      throw new Error(`Baris ${index + 2} mengulang Kode Item ${idItem}.`);
     }
     importedIds.add(idItem);
     return { id_item: idItem, jumlah: quantity };

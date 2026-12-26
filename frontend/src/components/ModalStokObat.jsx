@@ -39,7 +39,7 @@ export default function ModalStokObat({
     : isEditingTransaction
       ? `Edit Restok #${editingTrx.id_transaksi}`
       : isAddTab
-        ? 'Tambah Obat / Alkes Baru'
+         ? 'Tambah Obat / Alat Kesehatan Baru'
         : 'Restok';
 
   const handleBackdropMouseDown = (event) => {
@@ -109,10 +109,10 @@ export default function ModalStokObat({
         {isAddTab && !isEditingItem && (
           <form onSubmit={onSubmitNewItem} className="farmasi-modal-form">
             <p className="farmasi-modal-context">
-              Tambahkan item baru beserta stok awal dan batas Buffer Stock.
+               Tambahkan obat atau alat kesehatan beserta stok awal dan batas stok minimum.
             </p>
             <div>
-              <label className="form-label" htmlFor="new-item-name">Nama Item</label>
+               <label className="form-label" htmlFor="new-item-name">Nama Obat / Alat Kesehatan</label>
               <input
                 id="new-item-name"
                 type="text"
@@ -129,7 +129,7 @@ export default function ModalStokObat({
             </div>
             <div className="farmasi-form-row">
               <div>
-                <label className="form-label" htmlFor="new-item-category">Kategori</label>
+                 <label className="form-label" htmlFor="new-item-category">Jenis</label>
                 <select
                   id="new-item-category"
                   className="form-input stock-modal-input"
@@ -177,7 +177,7 @@ export default function ModalStokObat({
                 />
               </div>
               <div>
-                <label className="form-label" htmlFor="new-item-buffer">Buffer Stock</label>
+                 <label className="form-label" htmlFor="new-item-buffer">Batas Stok Minimum</label>
                 <input
                   id="new-item-buffer"
                   type="number"
@@ -194,7 +194,7 @@ export default function ModalStokObat({
               </div>
             </div>
             <p className="audit-preview-note">
-              Dicatat sebagai: <strong>{activePetugas}</strong>
+               Dicatat oleh: <strong>{activePetugas}</strong>
             </p>
             <div className="edit-stock-actions">
               <button type="button" className="btn-outline" onClick={onClose} disabled={isSaving}>
@@ -234,7 +234,7 @@ export default function ModalStokObat({
             </div>
             <div>
               <label className="form-label" htmlFor="edit-buffer-stock">
-                Buffer Stock ({editingItem.satuan})
+                 Batas Stok Minimum ({editingItem.satuan})
               </label>
               <input
                 id="edit-buffer-stock"
@@ -267,7 +267,7 @@ export default function ModalStokObat({
               Catat restok dan stok utama akan bertambah otomatis.
             </p>
             <div>
-              <label className="form-label" htmlFor="buy-stock-item">Item</label>
+               <label className="form-label" htmlFor="buy-stock-item">Obat / Alat Kesehatan</label>
               <select
                 id="buy-stock-item"
                 className="form-input stock-modal-input"
