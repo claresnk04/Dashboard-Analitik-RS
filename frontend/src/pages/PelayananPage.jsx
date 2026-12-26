@@ -96,6 +96,31 @@ function escapeCsvValue(value) {
     : text;
 }
 
+function formatAuditSnapshot(snapshot) {
+  if (!snapshot) return 'Belum ada data sebelumnya';
+  const wait = snapshot.rata_rata_tunggu_menit === null
+    || snapshot.rata_rata_tunggu_menit === undefined
+    ? '—'
+    : `${snapshot.rata_rata_tunggu_menit} mnt`;
+  return [
+    `Tanggal: ${snapshot.tanggal || '—'}`,
+    `Pasien: ${snapshot.jumlah_pasien ?? '—'}`,
+    `Staf: ${snapshot.jumlah_staf_jaga ?? '—'}`,
+    `Tunggu: ${wait}`,
+  ].join(' · ');
+}
+
+function getAuditEditRecord(audit) {
+  const snapshot = audit?.data_baru;
+  if (!snapshot) return null;
+  return {
+    ...snapshot,
+    id_kunjungan: audit.id_kunjungan,
+    id_poli: Number(snapshot.id_poli || audit.id_poli),
+    tanggal: String(snapshot.tanggal || '').slice(0, 10),
+  };
+}
+
 function getRatioStatus(ratio) {
   if (!Number.isFinite(ratio)) {
     return {
@@ -243,6 +268,9 @@ export default function PelayananPage() {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [historyItems, setHistoryItems] = useState([]);
+  const [historyLoading, setHistoryLoading] = useState(true);
+  const [historyError, setHistoryError] = useState('');
   const [editingRecord, setEditingRecord] = useState(null);
   const [showVisitModal, setShowVisitModal] = useState(false);
   const [savingVisit, setSavingVisit] = useState(false);
@@ -298,6 +326,42 @@ export default function PelayananPage() {
   useEffect(() => {
     loadPelayanan();
   }, [loadPelayanan]);
+
+  const loadHistory = useCallback(async () => {
+    if (unitsLoading) return;
+    const idPoli = getUnitPoliIds(units, unitFilter);
+    if (!idPoli) {
+      setHistoryItems([]);
+      setHistoryError(unitsError || 'Unit yang dipilih belum tersedia di database.');
+      setHistoryLoading(false);
+      return;
+    }
+
+    setHistoryLoading(true);
+    setHistoryError('');
+    try {
+      const { data } = await apiClient.get('/pelayanan/riwayat', {
+        params: {
+          periode: period,
+          id_poli: idPoli,
+        },
+      });
+      setHistoryItems(Array.isArray(data?.items) ? data.items : []);
+    } catch (err) {
+      if (err.response?.status === 401) return;
+      setHistoryError(
+        !err.response
+          ? 'Gagal terhubung ke server.'
+          : err.response.data?.message || 'Gagal memuat riwayat perubahan pelayanan.'
+      );
+    } finally {
+      setHistoryLoading(false);
+    }
+  }, [period, unitFilter, units, unitsError, unitsLoading]);
+
+  useEffect(() => {
+    loadHistory();
+  }, [loadHistory]);
 
   const filteredItems = items;
   const unitSummaries = useMemo(() => summarizeUnits(filteredItems), [filteredItems]);
@@ -411,7 +475,7 @@ export default function PelayananPage() {
         await apiClient.post('/pelayanan', payload);
       }
       setShowVisitModal(false);
-      await Promise.all([loadPelayanan(), refreshNotifications()]);
+      await Promise.all([loadPelayanan(), loadHistory(), refreshNotifications()]);
     } catch (err) {
       if (err.response?.status === 401) return;
       setError(
@@ -461,6 +525,48 @@ export default function PelayananPage() {
     link.remove();
     URL.revokeObjectURL(url);
     setError('');
+  };
+
+  const exportHistoryCsv = () => {
+    if (historyItems.length === 0) {
+      setHistoryError('Belum ada riwayat perubahan yang dapat diunduh.');
+      return;
+    }
+
+    const headers = [
+      'id_audit',
+      'id_kunjungan',
+      'aksi',
+      'id_poli',
+      'nama_poli',
+      'jenis_unit',
+      'dilakukan_oleh',
+      'dilakukan_pada',
+      'data_lama',
+      'data_baru',
+    ];
+    const csvContent = [
+      headers.join(','),
+      ...historyItems.map((item) => headers.map((header) => {
+        const value = header === 'data_lama' || header === 'data_baru'
+          ? (item[header] ? JSON.stringify(item[header]) : '')
+          : item[header];
+        return escapeCsvValue(value);
+      }).join(',')),
+    ].join('\r\n');
+    const blob = new Blob([`\uFEFF${csvContent}`], {
+      type: 'text/csv;charset=utf-8;',
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    const dateLabel = new Date().toISOString().slice(0, 10);
+    link.href = url;
+    link.download = `riwayat-pelayanan-${dateLabel}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    setHistoryError('');
   };
 
   const selectedUnit = units.find((unit) => String(unit.id_poli) === visitForm.id_poli);
@@ -728,6 +834,100 @@ export default function PelayananPage() {
             </tbody>
           </table>
         </div>
+      </section>
+
+      <section className="pwa-section-card pelayanan-history-section">
+        <div className="pwa-section-header">
+          <div>
+            <span className="section-eyebrow">AUDIT DATA</span>
+            <h2 className="pwa-section-title">Riwayat Perubahan Pelayanan</h2>
+          </div>
+          <div className="pelayanan-history-actions">
+            <span className="table-count">{historyItems.length} perubahan</span>
+            <button
+              type="button"
+              className="btn-outline"
+              onClick={exportHistoryCsv}
+              disabled={historyLoading || historyItems.length === 0}
+              title={historyItems.length === 0 ? 'Belum ada riwayat perubahan untuk diunduh.' : 'Unduh riwayat perubahan'}
+            >
+              <Download size={14} />
+              <span>Unduh Riwayat</span>
+            </button>
+          </div>
+        </div>
+        {historyError && (
+          <div className="alert-box alert-box--danger" role="alert">
+            <AlertCircle size={16} />
+            <span>{historyError}</span>
+          </div>
+        )}
+        <div className="table-wrap">
+          <table className="data-table pelayanan-history-table">
+            <thead>
+              <tr>
+                <th>Waktu Perubahan</th>
+                <th>Aksi</th>
+                <th>Poli / Unit</th>
+                <th>Dilakukan oleh</th>
+                <th>Data Sebelum</th>
+                <th>Data Sesudah</th>
+                {canEdit && <th>Aksi</th>}
+              </tr>
+            </thead>
+            <tbody>
+              {historyLoading ? (
+                <tr>
+                  <td colSpan={canEdit ? 7 : 6} className="table-state">Memuat riwayat perubahan...</td>
+                </tr>
+              ) : historyItems.length === 0 ? (
+                <tr>
+                  <td colSpan={canEdit ? 7 : 6} className="table-state">
+                    Belum ada riwayat perubahan pada periode ini.
+                  </td>
+                </tr>
+              ) : (
+                historyItems.map((audit) => (
+                  <tr key={audit.id_audit}>
+                    <td>{formatAuditTime(audit.dilakukan_pada) || '—'}</td>
+                    <td>
+                      <span className={`status-chip ${
+                        audit.aksi === 'tambah' ? 'status-chip--ok' : 'status-chip--neutral'
+                      }`}>
+                        {audit.aksi === 'tambah' ? 'Tambah' : 'Edit'}
+                      </span>
+                    </td>
+                    <td className="table-primary-cell">{audit.nama_poli || '—'}</td>
+                    <td>{audit.dilakukan_oleh || '—'}</td>
+                    <td className="audit-data-cell">
+                      {formatAuditSnapshot(audit.data_lama)}
+                    </td>
+                    <td className="audit-data-cell">
+                      {formatAuditSnapshot(audit.data_baru)}
+                    </td>
+                    {canEdit && (
+                      <td>
+                        <button
+                          type="button"
+                          className="stock-edit-btn"
+                          onClick={() => openEditVisit(getAuditEditRecord(audit))}
+                          disabled={!getAuditEditRecord(audit)}
+                          aria-label={`Edit catatan riwayat ${audit.id_audit}`}
+                          title="Edit catatan ini"
+                        >
+                          <Pencil size={14} />
+                        </button>
+                      </td>
+                    )}
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+        <p className="feature-hint pelayanan-history-note">
+          Riwayat mulai tercatat setelah fitur audit diaktifkan. Data sebelum itu tidak dapat dipulihkan.
+        </p>
       </section>
 
       {canEdit && showVisitModal && (

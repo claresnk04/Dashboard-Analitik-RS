@@ -317,6 +317,52 @@ router.get('/pelayanan', authorizeRoles('manajemen', 'pelayanan_igd', 'admin_it'
   }
 });
 
+router.get('/pelayanan/riwayat', authorizeRoles('manajemen', 'pelayanan_igd', 'admin_it'), async (req, res) => {
+  try {
+    const periode = ['harian', 'bulanan', 'tahunan'].includes(req.query.periode)
+      ? req.query.periode
+      : 'harian';
+    const parsedIdPoli = parseIdPoli(req.query.id_poli);
+    if (parsedIdPoli.error) {
+      return res.status(400).json({ message: parsedIdPoli.error });
+    }
+
+    const auditDateFilter = periode === 'harian'
+      ? 'a.dilakukan_pada::date = CURRENT_DATE'
+      : periode === 'bulanan'
+        ? `a.dilakukan_pada >= DATE_TRUNC('month', CURRENT_TIMESTAMP)
+           AND a.dilakukan_pada < (DATE_TRUNC('month', CURRENT_TIMESTAMP) + INTERVAL '1 month')`
+        : `a.dilakukan_pada >= DATE_TRUNC('year', CURRENT_TIMESTAMP)
+           AND a.dilakukan_pada < (DATE_TRUNC('year', CURRENT_TIMESTAMP) + INTERVAL '1 year')`;
+    const whereClauses = [auditDateFilter];
+    const params = [];
+    if (parsedIdPoli.ids) {
+      whereClauses.push(`a.id_poli IN (${parsedIdPoli.ids.map(() => '?').join(', ')})`);
+      params.push(...parsedIdPoli.ids);
+    }
+
+    const [rows] = await db.query(
+      `SELECT a.id_audit, a.id_kunjungan, a.id_poli, a.aksi,
+              a.data_lama, a.data_baru, a.dilakukan_oleh, a.dilakukan_pada,
+              COALESCE(a.data_baru->>'nama_poli', u.nama_poli) AS nama_poli,
+              COALESCE(a.data_baru->>'jenis_unit', u.jenis_unit) AS jenis_unit
+       FROM kunjungan_harian_audit a
+       LEFT JOIN unit_poli u ON u.id_poli = a.id_poli
+       WHERE ${whereClauses.join(' AND ')}
+       ORDER BY a.dilakukan_pada DESC, a.id_audit DESC
+       LIMIT 1000`,
+      params
+    );
+
+    return res.json({ items: rows });
+  } catch (err) {
+    console.error('Error memuat riwayat pelayanan:', err.message);
+    return res.status(500).json({
+      message: 'Gagal memuat riwayat perubahan pelayanan.',
+    });
+  }
+});
+
 // Tempat Tidur (selaras SIRS)
 router.get('/tempat-tidur', authorizeRoles('manajemen', 'pelayanan_igd', 'admin_it'), async (req, res) => {
   try {
@@ -449,6 +495,45 @@ function isValidDateString(value) {
   return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
 
+function getVisitSnapshot(record = {}) {
+  return {
+    id_kunjungan: Number(record.id_kunjungan),
+    id_poli: Number(record.id_poli),
+    nama_poli: record.nama_poli || null,
+    jenis_unit: record.jenis_unit || null,
+    tanggal: record.tanggal ? String(record.tanggal).slice(0, 10) : null,
+    jumlah_pasien: Number(record.jumlah_pasien) || 0,
+    rata_rata_tunggu_menit: record.rata_rata_tunggu_menit === null
+      || record.rata_rata_tunggu_menit === undefined
+      ? null
+      : Number(record.rata_rata_tunggu_menit),
+    jumlah_staf_jaga: Number(record.jumlah_staf_jaga) || 0,
+  };
+}
+
+async function insertVisitAudit(connection, {
+  idKunjungan,
+  idPoli,
+  aksi,
+  dataLama,
+  dataBaru,
+  dilakukanOleh,
+}) {
+  await connection.execute(
+    `INSERT INTO kunjungan_harian_audit
+       (id_kunjungan, id_poli, aksi, data_lama, data_baru, dilakukan_oleh, dilakukan_pada)
+     VALUES (?, ?, ?, ?::jsonb, ?::jsonb, ?, CURRENT_TIMESTAMP)`,
+    [
+      idKunjungan,
+      idPoli,
+      aksi,
+      dataLama ? JSON.stringify(dataLama) : null,
+      dataBaru ? JSON.stringify(dataBaru) : null,
+      dilakukanOleh,
+    ]
+  );
+}
+
 function parseVisitInput(body) {
   const idPoli = Number(body?.id_poli);
   const jumlahPasien = Number(body?.jumlah_pasien);
@@ -499,6 +584,7 @@ async function saveVisit(req, res, isUpdate) {
   let connection;
   let notification = null;
   let savedVisit;
+  let oldVisit = null;
   try {
     connection = await db.getConnection();
     await connection.beginTransaction();
@@ -506,14 +592,19 @@ async function saveVisit(req, res, isUpdate) {
     let previousWait = null;
     if (isUpdate) {
       const [oldRows] = await connection.execute(
-        `SELECT id_kunjungan, rata_rata_tunggu_menit
-         FROM kunjungan_harian WHERE id_kunjungan = ? FOR UPDATE`,
+        `SELECT k.id_kunjungan, k.id_poli, k.tanggal, k.jumlah_pasien,
+                k.rata_rata_tunggu_menit, k.jumlah_staf_jaga,
+                u.nama_poli, u.jenis_unit
+         FROM kunjungan_harian k
+         INNER JOIN unit_poli u ON u.id_poli = k.id_poli
+         WHERE k.id_kunjungan = ? FOR UPDATE`,
         [visitId]
       );
       if (oldRows.length === 0) {
         await connection.rollback();
         return res.status(404).json({ message: 'Data kunjungan tidak ditemukan.' });
       }
+      oldVisit = oldRows[0];
       previousWait = oldRows[0].rata_rata_tunggu_menit === null
         ? null
         : Number(oldRows[0].rata_rata_tunggu_menit);
@@ -566,6 +657,20 @@ async function saveVisit(req, res, isUpdate) {
       );
       savedVisit = rows[0];
     }
+
+    const auditSnapshot = getVisitSnapshot({
+      ...savedVisit,
+      nama_poli: unit.nama_poli,
+      jenis_unit: unit.jenis_unit,
+    });
+    await insertVisitAudit(connection, {
+      idKunjungan: savedVisit.id_kunjungan,
+      idPoli: auditSnapshot.id_poli,
+      aksi: isUpdate ? 'ubah' : 'tambah',
+      dataLama: isUpdate ? getVisitSnapshot(oldVisit) : null,
+      dataBaru: auditSnapshot,
+      dilakukanOleh: petugas,
+    });
 
     const crossedWaitThreshold =
       waitMinutes !== null

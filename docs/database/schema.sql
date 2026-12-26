@@ -45,6 +45,17 @@ CREATE TABLE kunjungan_harian (
     updated_by VARCHAR(100)
 );
 
+CREATE TABLE kunjungan_harian_audit (
+    id_audit BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    id_kunjungan INTEGER NOT NULL REFERENCES kunjungan_harian(id_kunjungan) ON DELETE CASCADE,
+    id_poli INTEGER NOT NULL REFERENCES unit_poli(id_poli),
+    aksi VARCHAR(20) NOT NULL CHECK (aksi IN ('tambah', 'ubah')),
+    data_lama JSONB,
+    data_baru JSONB NOT NULL,
+    dilakukan_oleh VARCHAR(100),
+    dilakukan_pada TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
 CREATE TABLE tempat_tidur (
     id_tt INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     id_poli INTEGER NOT NULL REFERENCES unit_poli(id_poli),
@@ -105,6 +116,9 @@ CREATE TABLE hasil_prediksi (
 );
 
 CREATE INDEX idx_kunjungan_tanggal ON kunjungan_harian (tanggal);
+CREATE INDEX idx_kunjungan_audit_waktu ON kunjungan_harian_audit (dilakukan_pada DESC);
+CREATE INDEX idx_kunjungan_audit_unit_waktu ON kunjungan_harian_audit (id_poli, dilakukan_pada DESC);
+CREATE INDEX idx_kunjungan_audit_kunjungan ON kunjungan_harian_audit (id_kunjungan, dilakukan_pada DESC);
 CREATE INDEX idx_tempat_tidur_poli ON tempat_tidur (id_poli);
 CREATE INDEX idx_transaksi_item_tanggal ON transaksi_logistik (id_item, tanggal);
 CREATE INDEX idx_notifikasi_status_level ON notifikasi_kritis (status_baca, level, created_at DESC);

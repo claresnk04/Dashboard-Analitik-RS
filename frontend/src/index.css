@@ -2962,6 +2962,33 @@ body {
   min-width: 1040px;
 }
 
+.pelayanan-history-section {
+  min-width: 0;
+}
+
+.pelayanan-history-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.pelayanan-history-table {
+  min-width: 1180px;
+}
+
+.audit-data-cell {
+  max-width: 250px;
+  color: var(--text-secondary);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.pelayanan-history-note {
+  margin: 12px 0 0;
+}
+
 .beds-table-section .data-table {
   min-width: 780px;
 }
@@ -3929,6 +3956,11 @@ body {
   }
 
   .pharmacy-history-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .pelayanan-history-actions {
     width: 100%;
     justify-content: space-between;
   }
