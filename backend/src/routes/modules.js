@@ -423,14 +423,6 @@ router.put('/tempat-tidur/:id', authorizeRoles('pelayanan_igd', 'admin_it'), asy
       await connection.rollback();
       return res.status(404).json({ message: 'Data tempat tidur tidak ditemukan.' });
     }
-    const category = getBedCategory(room);
-    if (req.user.role === 'pelayanan_igd' && category !== 'igd') {
-      await connection.rollback();
-      return res.status(403).json({
-        code: 'BED_CATEGORY_FORBIDDEN',
-        message: 'Petugas IGD hanya dapat memperbarui tempat tidur kategori IGD.',
-      });
-    }
     if (terisi > Number(room.total_kapasitas)) {
       await connection.rollback();
       return res.status(400).json({
