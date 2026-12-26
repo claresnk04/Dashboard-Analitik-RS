@@ -69,6 +69,17 @@ CREATE TABLE tempat_tidur (
     updated_by VARCHAR(100)
 );
 
+CREATE TABLE tempat_tidur_audit (
+    id_audit BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    id_tt INTEGER NOT NULL REFERENCES tempat_tidur(id_tt) ON DELETE CASCADE,
+    id_poli INTEGER NOT NULL REFERENCES unit_poli(id_poli),
+    aksi VARCHAR(20) NOT NULL CHECK (aksi IN ('ubah')),
+    data_lama JSONB NOT NULL,
+    data_baru JSONB NOT NULL,
+    dilakukan_oleh VARCHAR(100),
+    dilakukan_pada TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
 CREATE TABLE logistik_obat (
     id_item INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     nama_item VARCHAR(150) NOT NULL,
@@ -120,5 +131,8 @@ CREATE INDEX idx_kunjungan_audit_waktu ON kunjungan_harian_audit (dilakukan_pada
 CREATE INDEX idx_kunjungan_audit_unit_waktu ON kunjungan_harian_audit (id_poli, dilakukan_pada DESC);
 CREATE INDEX idx_kunjungan_audit_kunjungan ON kunjungan_harian_audit (id_kunjungan, dilakukan_pada DESC);
 CREATE INDEX idx_tempat_tidur_poli ON tempat_tidur (id_poli);
+CREATE INDEX idx_tempat_tidur_audit_waktu ON tempat_tidur_audit (dilakukan_pada DESC);
+CREATE INDEX idx_tempat_tidur_audit_ruang_waktu ON tempat_tidur_audit (id_tt, dilakukan_pada DESC);
+CREATE INDEX idx_tempat_tidur_audit_unit_waktu ON tempat_tidur_audit (id_poli, dilakukan_pada DESC);
 CREATE INDEX idx_transaksi_item_tanggal ON transaksi_logistik (id_item, tanggal);
 CREATE INDEX idx_notifikasi_status_level ON notifikasi_kritis (status_baca, level, created_at DESC);

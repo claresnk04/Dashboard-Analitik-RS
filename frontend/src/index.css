@@ -2993,6 +2993,26 @@ body {
   min-width: 780px;
 }
 
+.beds-history-section {
+  min-width: 0;
+}
+
+.beds-history-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.beds-history-table {
+  min-width: 1160px;
+}
+
+.beds-history-note {
+  margin: 12px 0 0;
+}
+
 .beds-section {
   display: flex;
   flex-direction: column;
@@ -3956,6 +3976,11 @@ body {
   }
 
   .pharmacy-history-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .beds-history-actions {
     width: 100%;
     justify-content: space-between;
   }

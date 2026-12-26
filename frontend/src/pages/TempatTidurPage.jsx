@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { AlertCircle, BedDouble, Minus, Pencil, Plus, RefreshCw, Search, X } from 'lucide-react';
+import { AlertCircle, BedDouble, Download, Minus, Pencil, Plus, RefreshCw, Search, X } from 'lucide-react';
 import AppShell from '../components/AppShell';
 import apiClient from '../api/client';
 import { useAuth } from '../context/AuthContext';
@@ -35,6 +35,40 @@ function formatAuditTime(value) {
   });
 }
 
+function escapeCsvValue(value) {
+  const text = value === null || value === undefined ? '' : String(value);
+  return /[",\r\n]/.test(text)
+    ? `"${text.replace(/"/g, '""')}"`
+    : text;
+}
+
+function formatBedAuditSnapshot(snapshot) {
+  if (!snapshot) return 'Belum ada data sebelumnya';
+  const kapasitas = Number(snapshot.total_kapasitas) || 0;
+  const terisi = Number(snapshot.terisi) || 0;
+  const bor = kapasitas > 0 ? `${((terisi / kapasitas) * 100).toFixed(1)}%` : '—';
+  return [
+    `Ruang: ${snapshot.kelas_ruang || '—'}`,
+    `Kapasitas: ${kapasitas}`,
+    `Terisi: ${terisi}`,
+    `BOR: ${bor}`,
+  ].join(' · ');
+}
+
+function getBedAuditEditItem(audit) {
+  const snapshot = audit?.data_baru;
+  if (!snapshot) return null;
+  return {
+    ...snapshot,
+    id_tt: audit.id_tt,
+    id_poli: Number(snapshot.id_poli || audit.id_poli),
+    total_kapasitas: Number(snapshot.total_kapasitas) || 0,
+    terisi: Number(snapshot.terisi) || 0,
+    nama_poli: snapshot.nama_poli || audit.nama_poli,
+    jenis_unit: snapshot.jenis_unit || audit.jenis_unit,
+  };
+}
+
 function getBorStatus(bor, capacity) {
   if (Number(capacity) <= 0) {
     return { key: 'neutral', label: 'Belum ada data', className: 'status-chip--neutral' };
@@ -58,6 +92,9 @@ export default function TempatTidurPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [historyItems, setHistoryItems] = useState([]);
+  const [historyLoading, setHistoryLoading] = useState(true);
+  const [historyError, setHistoryError] = useState('');
   const [savingId, setSavingId] = useState(null);
   const [editingItem, setEditingItem] = useState(null);
   const [draftTerisi, setDraftTerisi] = useState('');
@@ -90,8 +127,27 @@ export default function TempatTidurPage() {
     }
   };
 
+  const loadBedHistory = async () => {
+    setHistoryLoading(true);
+    setHistoryError('');
+    try {
+      const { data } = await apiClient.get('/tempat-tidur/riwayat');
+      setHistoryItems(Array.isArray(data?.items) ? data.items : []);
+    } catch (err) {
+      if (err.response?.status === 401) return;
+      setHistoryError(
+        !err.response
+          ? 'Gagal terhubung ke server.'
+          : err.response.data?.message || 'Gagal memuat riwayat perubahan tempat tidur.'
+      );
+    } finally {
+      setHistoryLoading(false);
+    }
+  };
+
   useEffect(() => {
     loadTempatTidur();
+    loadBedHistory();
   }, []);
 
   const saveOccupancy = async (item, terisi) => {
@@ -114,7 +170,7 @@ export default function TempatTidurPage() {
       setNotice(data.push?.warning
         ? `Data tersimpan, tetapi Web Push belum terkirim: ${data.push.warning}`
         : 'Keterisian tempat tidur berhasil diperbarui.');
-      await Promise.all([loadTempatTidur(), refreshNotifications()]);
+      await Promise.all([loadTempatTidur(), loadBedHistory(), refreshNotifications()]);
       return true;
     } catch (err) {
       if (err.response?.status === 401) return false;
@@ -173,6 +229,48 @@ export default function TempatTidurPage() {
   const selectedScopeLabel =
     BED_SCOPE_OPTIONS.find((option) => option.value === scopeFilter)?.label || 'Semua';
   const showActionColumn = canEdit;
+
+  const exportBedHistoryCsv = () => {
+    if (historyItems.length === 0) {
+      setHistoryError('Belum ada riwayat perubahan yang dapat diunduh.');
+      return;
+    }
+
+    const headers = [
+      'id_audit',
+      'id_tt',
+      'id_poli',
+      'aksi',
+      'nama_poli',
+      'jenis_unit',
+      'dilakukan_oleh',
+      'dilakukan_pada',
+      'data_lama',
+      'data_baru',
+    ];
+    const csvContent = [
+      headers.join(','),
+      ...historyItems.map((item) => headers.map((header) => {
+        const value = header === 'data_lama' || header === 'data_baru'
+          ? (item[header] ? JSON.stringify(item[header]) : '')
+          : item[header];
+        return escapeCsvValue(value);
+      }).join(',')),
+    ].join('\r\n');
+    const blob = new Blob([`\uFEFF${csvContent}`], {
+      type: 'text/csv;charset=utf-8;',
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    const dateLabel = new Date().toISOString().slice(0, 10);
+    link.href = url;
+    link.download = `riwayat-tempat-tidur-${dateLabel}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    setHistoryError('');
+  };
 
   return (
     <AppShell canEdit={canEdit} showGlobalFilter={false}>
@@ -476,6 +574,96 @@ export default function TempatTidurPage() {
             </tbody>
           </table>
         </div>
+      </section>
+
+      <section className="pwa-section-card beds-history-section">
+        <div className="pwa-section-header">
+          <div>
+            <span className="section-eyebrow">AUDIT DATA</span>
+            <h2 className="pwa-section-title">Riwayat Perubahan Tempat Tidur</h2>
+          </div>
+          <div className="beds-history-actions">
+            <span className="table-count">{historyItems.length} perubahan</span>
+            <button
+              type="button"
+              className="btn-outline"
+              onClick={exportBedHistoryCsv}
+              disabled={historyLoading || historyItems.length === 0}
+              title={historyItems.length === 0 ? 'Belum ada riwayat perubahan untuk diunduh.' : 'Unduh riwayat perubahan'}
+            >
+              <Download size={14} />
+              <span>Unduh Riwayat</span>
+            </button>
+          </div>
+        </div>
+        {historyError && (
+          <div className="alert-box alert-box--danger" role="alert">
+            <AlertCircle size={16} />
+            <span>{historyError}</span>
+          </div>
+        )}
+        <div className="table-wrap">
+          <table className="data-table beds-history-table">
+            <thead>
+              <tr>
+                <th>Waktu Perubahan</th>
+                <th>Ruang</th>
+                <th>Unit</th>
+                <th>Dilakukan oleh</th>
+                <th>Data Sebelum</th>
+                <th>Data Sesudah</th>
+                {canEdit && <th>Aksi</th>}
+              </tr>
+            </thead>
+            <tbody>
+              {historyLoading ? (
+                <tr>
+                  <td colSpan={canEdit ? 7 : 6} className="table-state">Memuat riwayat perubahan...</td>
+                </tr>
+              ) : historyItems.length === 0 ? (
+                <tr>
+                  <td colSpan={canEdit ? 7 : 6} className="table-state">
+                    Belum ada riwayat perubahan tempat tidur.
+                  </td>
+                </tr>
+              ) : (
+                historyItems.map((audit) => (
+                  <tr key={audit.id_audit}>
+                    <td>{formatAuditTime(audit.dilakukan_pada) || '—'}</td>
+                    <td className="table-primary-cell">
+                      {audit.data_baru?.kelas_ruang || '—'}
+                    </td>
+                    <td>{audit.nama_poli || '—'}</td>
+                    <td>{audit.dilakukan_oleh || '—'}</td>
+                    <td className="audit-data-cell">
+                      {formatBedAuditSnapshot(audit.data_lama)}
+                    </td>
+                    <td className="audit-data-cell">
+                      {formatBedAuditSnapshot(audit.data_baru)}
+                    </td>
+                    {canEdit && (
+                      <td>
+                        <button
+                          type="button"
+                          className="stock-edit-btn"
+                          onClick={() => startEdit(getBedAuditEditItem(audit))}
+                          disabled={!getBedAuditEditItem(audit)}
+                          aria-label={`Edit riwayat tempat tidur ${audit.id_audit}`}
+                          title="Edit catatan ini"
+                        >
+                          <Pencil size={14} />
+                        </button>
+                      </td>
+                    )}
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+        <p className="feature-hint beds-history-note">
+          Riwayat mulai tercatat setelah fitur audit diaktifkan.
+        </p>
       </section>
 
       {notice && <div className="alert-box alert-box--success" role="status">{notice}</div>}

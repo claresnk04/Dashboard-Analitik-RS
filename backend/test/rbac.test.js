@@ -102,6 +102,13 @@ const routePolicies = [
     allowed: ['manajemen', 'pelayanan_igd', 'admin_it'],
   },
   {
+    name: 'Riwayat Tempat Tidur dapat dibaca role non-farmasi',
+    file: 'modules.js',
+    method: 'get',
+    path: '/tempat-tidur/riwayat',
+    allowed: ['manajemen', 'pelayanan_igd', 'admin_it'],
+  },
+  {
     name: 'Semua kategori Tempat Tidur dapat diedit petugas berwenang',
     file: 'modules.js',
     method: 'put',

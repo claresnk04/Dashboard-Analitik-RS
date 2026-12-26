@@ -62,6 +62,42 @@ async function insertCriticalNotification(connection, { id_poli, kategori, pesan
   return rows[0]?.id_notif || null;
 }
 
+function getBedSnapshot(room = {}) {
+  return {
+    id_tt: Number(room.id_tt),
+    id_poli: Number(room.id_poli),
+    nama_poli: room.nama_poli || null,
+    jenis_unit: room.jenis_unit || null,
+    kelas_ruang: room.kelas_ruang || null,
+    total_kapasitas: Number(room.total_kapasitas) || 0,
+    terisi: Number(room.terisi) || 0,
+    tanggal_update: room.tanggal_update
+      ? String(room.tanggal_update).slice(0, 10)
+      : null,
+  };
+}
+
+async function insertBedAudit(connection, {
+  idTempatTidur,
+  idPoli,
+  dataLama,
+  dataBaru,
+  dilakukanOleh,
+}) {
+  await connection.execute(
+    `INSERT INTO tempat_tidur_audit
+       (id_tt, id_poli, aksi, data_lama, data_baru, dilakukan_oleh, dilakukan_pada)
+     VALUES (?, ?, 'ubah', ?::jsonb, ?::jsonb, ?, CURRENT_TIMESTAMP)`,
+    [
+      idTempatTidur,
+      idPoli,
+      JSON.stringify(dataLama),
+      JSON.stringify(dataBaru),
+      dilakukanOleh,
+    ]
+  );
+}
+
 async function sendPushSafely(payload) {
   try {
     return await sendCriticalPushNotification(payload);
@@ -394,6 +430,49 @@ router.get('/tempat-tidur', authorizeRoles('manajemen', 'pelayanan_igd', 'admin_
   }
 });
 
+router.get('/tempat-tidur/riwayat', authorizeRoles('manajemen', 'pelayanan_igd', 'admin_it'), async (req, res) => {
+  try {
+    const idTempatTidur = req.query.id_tt ? Number(req.query.id_tt) : null;
+    const idPoli = req.query.id_poli ? Number(req.query.id_poli) : null;
+    if (
+      (idTempatTidur !== null && (!Number.isInteger(idTempatTidur) || idTempatTidur <= 0))
+      || (idPoli !== null && (!Number.isInteger(idPoli) || idPoli <= 0))
+    ) {
+      return res.status(400).json({ message: 'Filter riwayat tempat tidur tidak valid.' });
+    }
+
+    const whereClauses = [];
+    const params = [];
+    if (idTempatTidur !== null) {
+      whereClauses.push('a.id_tt = ?');
+      params.push(idTempatTidur);
+    }
+    if (idPoli !== null) {
+      whereClauses.push('a.id_poli = ?');
+      params.push(idPoli);
+    }
+
+    const [rows] = await db.query(
+      `SELECT a.id_audit, a.id_tt, a.id_poli, a.aksi,
+              a.data_lama, a.data_baru, a.dilakukan_oleh, a.dilakukan_pada,
+              COALESCE(a.data_baru->>'nama_poli', u.nama_poli) AS nama_poli,
+              COALESCE(a.data_baru->>'jenis_unit', u.jenis_unit) AS jenis_unit
+       FROM tempat_tidur_audit a
+       LEFT JOIN unit_poli u ON u.id_poli = a.id_poli
+       ${whereClauses.length ? `WHERE ${whereClauses.join(' AND ')}` : ''}
+       ORDER BY a.dilakukan_pada DESC, a.id_audit DESC`,
+      params
+    );
+
+    return res.json({ total: rows.length, items: rows });
+  } catch (err) {
+    console.error('Error memuat riwayat tempat tidur:', err.message);
+    return res.status(500).json({
+      message: 'Gagal memuat riwayat perubahan tempat tidur.',
+    });
+  }
+});
+
 router.put('/tempat-tidur/:id', authorizeRoles('pelayanan_igd', 'admin_it'), async (req, res) => {
   const idTempatTidur = Number(req.params.id);
   const terisi = Number(req.body?.terisi);
@@ -431,12 +510,26 @@ router.put('/tempat-tidur/:id', authorizeRoles('pelayanan_igd', 'admin_it'), asy
     }
 
     const petugas = resolvePetugas(req);
-    await connection.execute(
+    const [updatedRows] = await connection.execute(
       `UPDATE tempat_tidur
        SET terisi = ?, tanggal_update = CURRENT_DATE, updated_by = ?, updated_at = CURRENT_TIMESTAMP
-       WHERE id_tt = ?`,
+       WHERE id_tt = ?
+       RETURNING id_tt, id_poli, kelas_ruang, total_kapasitas, terisi, tanggal_update,
+                 updated_at, updated_by`,
       [terisi, petugas, idTempatTidur]
     );
+    const updatedRoom = {
+      ...updatedRows[0],
+      nama_poli: room.nama_poli,
+      jenis_unit: room.jenis_unit,
+    };
+    await insertBedAudit(connection, {
+      idTempatTidur,
+      idPoli: room.id_poli,
+      dataLama: getBedSnapshot(room),
+      dataBaru: getBedSnapshot(updatedRoom),
+      dilakukanOleh: petugas,
+    });
     const previousBor = Number(room.total_kapasitas) > 0
       ? (Number(room.terisi) / Number(room.total_kapasitas)) * 100
       : 0;
