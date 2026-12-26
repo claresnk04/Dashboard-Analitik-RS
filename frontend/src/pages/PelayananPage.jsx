@@ -266,9 +266,11 @@ export default function PelayananPage() {
   const canEdit = user?.role === 'admin_it' || user?.role === 'pelayanan_igd';
 
   const [items, setItems] = useState([]);
+  const [itemsTotal, setItemsTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [historyItems, setHistoryItems] = useState([]);
+  const [historyTotal, setHistoryTotal] = useState(0);
   const [historyLoading, setHistoryLoading] = useState(true);
   const [historyError, setHistoryError] = useState('');
   const [editingRecord, setEditingRecord] = useState(null);
@@ -296,6 +298,7 @@ export default function PelayananPage() {
     const idPoli = getUnitPoliIds(units, unitFilter);
     if (!idPoli) {
       setItems([]);
+      setItemsTotal(0);
       setError(unitsError || 'Unit yang dipilih belum tersedia di database.');
       setLoading(false);
       return;
@@ -310,7 +313,9 @@ export default function PelayananPage() {
           id_poli: idPoli,
         },
       });
-      setItems(Array.isArray(data?.items) ? data.items : []);
+      const nextItems = Array.isArray(data?.items) ? data.items : [];
+      setItems(nextItems);
+      setItemsTotal(Number.isInteger(data?.total) ? data.total : nextItems.length);
     } catch (err) {
       if (err.response?.status === 401) return;
       setError(
@@ -332,6 +337,7 @@ export default function PelayananPage() {
     const idPoli = getUnitPoliIds(units, unitFilter);
     if (!idPoli) {
       setHistoryItems([]);
+      setHistoryTotal(0);
       setHistoryError(unitsError || 'Unit yang dipilih belum tersedia di database.');
       setHistoryLoading(false);
       return;
@@ -346,7 +352,9 @@ export default function PelayananPage() {
           id_poli: idPoli,
         },
       });
-      setHistoryItems(Array.isArray(data?.items) ? data.items : []);
+      const nextHistoryItems = Array.isArray(data?.items) ? data.items : [];
+      setHistoryItems(nextHistoryItems);
+      setHistoryTotal(Number.isInteger(data?.total) ? data.total : nextHistoryItems.length);
     } catch (err) {
       if (err.response?.status === 401) return;
       setHistoryError(
@@ -736,7 +744,9 @@ export default function PelayananPage() {
             <span className="section-eyebrow">EVALUASI OPERASIONAL</span>
             <h2 className="pwa-section-title">Evaluasi Performa Tim &amp; Unit Poli</h2>
           </div>
-          <span className="table-count">{visibleUnitSummaries.length} unit</span>
+          <span className="table-count">
+            {visibleUnitSummaries.length} unit · {itemsTotal} catatan
+          </span>
         </div>
         <div className="performance-toolbar">
           <label className="performance-search">
@@ -843,7 +853,7 @@ export default function PelayananPage() {
             <h2 className="pwa-section-title">Riwayat Perubahan Pelayanan</h2>
           </div>
           <div className="pelayanan-history-actions">
-            <span className="table-count">{historyItems.length} perubahan</span>
+            <span className="table-count">{historyTotal} perubahan</span>
             <button
               type="button"
               className="btn-outline"

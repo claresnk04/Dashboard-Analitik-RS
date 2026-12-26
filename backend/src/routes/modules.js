@@ -300,13 +300,13 @@ router.get('/pelayanan', authorizeRoles('manajemen', 'pelayanan_igd', 'admin_it'
        FROM kunjungan_harian k
        INNER JOIN unit_poli u ON u.id_poli = k.id_poli
        WHERE ${whereClauses.join(' AND ')}
-       ORDER BY k.tanggal DESC, k.id_kunjungan DESC, u.nama_poli ASC
-       LIMIT 500`,
+       ORDER BY k.tanggal DESC, k.id_kunjungan DESC, u.nama_poli ASC`,
       params
     );
 
     return res.json({
       canEdit: req.user.role === 'admin_it' || req.user.role === 'pelayanan_igd',
+      total: rows.length,
       items: rows,
     });
   } catch (err) {
@@ -349,12 +349,11 @@ router.get('/pelayanan/riwayat', authorizeRoles('manajemen', 'pelayanan_igd', 'a
        FROM kunjungan_harian_audit a
        LEFT JOIN unit_poli u ON u.id_poli = a.id_poli
        WHERE ${whereClauses.join(' AND ')}
-       ORDER BY a.dilakukan_pada DESC, a.id_audit DESC
-       LIMIT 1000`,
+       ORDER BY a.dilakukan_pada DESC, a.id_audit DESC`,
       params
     );
 
-    return res.json({ items: rows });
+    return res.json({ total: rows.length, items: rows });
   } catch (err) {
     console.error('Error memuat riwayat pelayanan:', err.message);
     return res.status(500).json({
