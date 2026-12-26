@@ -111,6 +111,20 @@ const routePolicies = [
     allowed: ['manajemen', 'pelayanan_igd', 'admin_it'],
   },
   {
+    name: 'Export data Pelayanan dapat dibaca role non-farmasi',
+    file: 'modules.js',
+    method: 'get',
+    path: '/pelayanan/export',
+    allowed: ['manajemen', 'pelayanan_igd', 'admin_it'],
+  },
+  {
+    name: 'Export riwayat Pelayanan dapat dibaca role non-farmasi',
+    file: 'modules.js',
+    method: 'get',
+    path: '/pelayanan/riwayat/export',
+    allowed: ['manajemen', 'pelayanan_igd', 'admin_it'],
+  },
+  {
     name: 'Pelayanan dapat diubah petugas berwenang',
     file: 'modules.js',
     method: 'post',
@@ -136,6 +150,13 @@ const routePolicies = [
     file: 'modules.js',
     method: 'get',
     path: '/tempat-tidur/riwayat',
+    allowed: ['manajemen', 'pelayanan_igd', 'admin_it'],
+  },
+  {
+    name: 'Export riwayat Tempat Tidur dapat dibaca role non-farmasi',
+    file: 'modules.js',
+    method: 'get',
+    path: '/tempat-tidur/riwayat/export',
     allowed: ['manajemen', 'pelayanan_igd', 'admin_it'],
   },
   {
@@ -273,4 +294,19 @@ test('Endpoint riwayat Farmasi memakai pagination dan export tidak dibatasi LIMI
   assert.match(farmasiRoutes, /total_pages/);
   assert.match(farmasiRoutes, /router\.get\(['"]\/transaksi\/export['"]/);
   assert.doesNotMatch(farmasiRoutes, /LIMIT\s+100\b/);
+});
+
+test('Endpoint Pelayanan dan Tempat Tidur memakai pagination server-side', () => {
+  const modulesRoutes = fs.readFileSync(path.join(ROOT, 'src', 'routes', 'modules.js'), 'utf8');
+  for (const routePath of [
+    '/pelayanan',
+    '/pelayanan/riwayat',
+    '/tempat-tidur',
+    '/tempat-tidur/riwayat',
+  ]) {
+    assert.match(modulesRoutes, new RegExp(`router\\.get\\(['"]${escapeRegExp(routePath)}['"]`));
+  }
+  assert.match(modulesRoutes, /parsePagination\(req\.query\)/);
+  assert.match(modulesRoutes, /LIMIT \? OFFSET \?/);
+  assert.match(modulesRoutes, /total_pages/);
 });

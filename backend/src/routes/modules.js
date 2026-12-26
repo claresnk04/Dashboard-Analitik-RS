@@ -9,6 +9,45 @@ const {
 
 const router = express.Router();
 
+const MODULE_PAGE_SIZE_DEFAULT = 20;
+const MODULE_PAGE_SIZE_MAX = 100;
+
+function parsePagination(query = {}) {
+  const rawPage = query.page === undefined ? 1 : Number(query.page);
+  const rawPageSize = query.page_size === undefined
+    ? MODULE_PAGE_SIZE_DEFAULT
+    : Number(query.page_size);
+
+  if (
+    !Number.isInteger(rawPage)
+    || rawPage < 1
+    || !Number.isInteger(rawPageSize)
+    || rawPageSize < 1
+    || rawPageSize > MODULE_PAGE_SIZE_MAX
+  ) {
+    return null;
+  }
+
+  return {
+    page: rawPage,
+    pageSize: rawPageSize,
+    offset: (rawPage - 1) * rawPageSize,
+  };
+}
+
+function paginationError() {
+  return `Parameter pagination tidak valid. page_size maksimal ${MODULE_PAGE_SIZE_MAX}.`;
+}
+
+function getPaginationMeta(pagination, total) {
+  return {
+    page: pagination.page,
+    page_size: pagination.pageSize,
+    total,
+    total_pages: Math.ceil(total / pagination.pageSize),
+  };
+}
+
 function resolvePetugas(req) {
   const raw = typeof req.body?.petugas === 'string' ? req.body.petugas.trim() : '';
   if (raw) return raw.slice(0, 100);
@@ -308,6 +347,69 @@ router.get('/pelayanan/units', authorizeRoles('manajemen', 'farmasi', 'pelayanan
 // Pelayanan & IGD
 router.get('/pelayanan', authorizeRoles('manajemen', 'pelayanan_igd', 'admin_it'), async (req, res) => {
   try {
+    const pagination = parsePagination(req.query);
+    if (!pagination) {
+      return res.status(400).json({ message: paginationError() });
+    }
+    const periode = ['harian', 'bulanan', 'tahunan'].includes(req.query.periode)
+      ? req.query.periode
+      : 'harian';
+    const dateFilter = periode === 'harian'
+      ? 'k.tanggal = CURRENT_DATE'
+      : periode === 'bulanan'
+        ? `k.tanggal >= DATE_TRUNC('month', CURRENT_DATE)::date
+           AND k.tanggal < (DATE_TRUNC('month', CURRENT_DATE) + INTERVAL '1 month')::date`
+        : `k.tanggal >= DATE_TRUNC('year', CURRENT_DATE)::date
+           AND k.tanggal < (DATE_TRUNC('year', CURRENT_DATE) + INTERVAL '1 year')::date`;
+    const parsedIdPoli = parseIdPoli(req.query.id_poli);
+    if (parsedIdPoli.error) {
+      return res.status(400).json({ message: parsedIdPoli.error });
+    }
+    const whereClauses = [dateFilter];
+    const params = [];
+    if (parsedIdPoli.ids) {
+      whereClauses.push(`k.id_poli IN (${parsedIdPoli.ids.map(() => '?').join(', ')})`);
+      params.push(...parsedIdPoli.ids);
+    }
+
+    const countParams = [...params];
+    const [countRows] = await db.query(
+      `SELECT COUNT(*)::int AS total
+       FROM kunjungan_harian k
+       INNER JOIN unit_poli u ON u.id_poli = k.id_poli
+       WHERE ${whereClauses.join(' AND ')}`,
+      countParams
+    );
+    const total = Number(countRows[0]?.total || 0);
+    const dataParams = [...params, pagination.pageSize, pagination.offset];
+
+    const [rows] = await db.query(
+      `SELECT k.id_kunjungan, u.nama_poli, u.jenis_unit, k.tanggal, k.jumlah_pasien,
+               k.id_poli, u.target_pasien_harian, k.rata_rata_tunggu_menit, k.jumlah_staf_jaga,
+               k.created_by, k.created_at, k.updated_by, k.updated_at
+       FROM kunjungan_harian k
+        INNER JOIN unit_poli u ON u.id_poli = k.id_poli
+        WHERE ${whereClauses.join(' AND ')}
+        ORDER BY k.tanggal DESC, k.id_kunjungan DESC, u.nama_poli ASC
+        LIMIT ? OFFSET ?`,
+      dataParams
+    );
+
+    return res.json({
+      canEdit: req.user.role === 'admin_it' || req.user.role === 'pelayanan_igd',
+      items: rows,
+      ...getPaginationMeta(pagination, total),
+    });
+  } catch (err) {
+    console.error('Error memuat data pelayanan:', err.message);
+    return res.status(500).json({
+      message: 'Gagal memuat data pelayanan & IGD.',
+    });
+  }
+});
+
+router.get('/pelayanan/export', authorizeRoles('manajemen', 'pelayanan_igd', 'admin_it'), async (req, res) => {
+  try {
     const periode = ['harian', 'bulanan', 'tahunan'].includes(req.query.periode)
       ? req.query.periode
       : 'harian';
@@ -331,8 +433,8 @@ router.get('/pelayanan', authorizeRoles('manajemen', 'pelayanan_igd', 'admin_it'
 
     const [rows] = await db.query(
       `SELECT k.id_kunjungan, u.nama_poli, u.jenis_unit, k.tanggal, k.jumlah_pasien,
-               k.id_poli, u.target_pasien_harian, k.rata_rata_tunggu_menit, k.jumlah_staf_jaga,
-               k.created_by, k.created_at, k.updated_by, k.updated_at
+              k.id_poli, u.target_pasien_harian, k.rata_rata_tunggu_menit, k.jumlah_staf_jaga,
+              k.created_by, k.created_at, k.updated_by, k.updated_at
        FROM kunjungan_harian k
        INNER JOIN unit_poli u ON u.id_poli = k.id_poli
        WHERE ${whereClauses.join(' AND ')}
@@ -340,20 +442,78 @@ router.get('/pelayanan', authorizeRoles('manajemen', 'pelayanan_igd', 'admin_it'
       params
     );
 
-    return res.json({
-      canEdit: req.user.role === 'admin_it' || req.user.role === 'pelayanan_igd',
-      total: rows.length,
-      items: rows,
-    });
+    return res.json({ total: rows.length, items: rows });
   } catch (err) {
-    console.error('Error memuat data pelayanan:', err.message);
+    console.error('Error export data pelayanan:', err.message);
     return res.status(500).json({
-      message: 'Gagal memuat data pelayanan & IGD.',
+      message: 'Gagal menyiapkan export data pelayanan.',
     });
   }
 });
 
 router.get('/pelayanan/riwayat', authorizeRoles('manajemen', 'pelayanan_igd', 'admin_it'), async (req, res) => {
+  try {
+    const pagination = parsePagination(req.query);
+    if (!pagination) {
+      return res.status(400).json({ message: paginationError() });
+    }
+    const periode = ['harian', 'bulanan', 'tahunan'].includes(req.query.periode)
+      ? req.query.periode
+      : 'harian';
+    const parsedIdPoli = parseIdPoli(req.query.id_poli);
+    if (parsedIdPoli.error) {
+      return res.status(400).json({ message: parsedIdPoli.error });
+    }
+
+    const auditDateFilter = periode === 'harian'
+      ? 'a.dilakukan_pada::date = CURRENT_DATE'
+      : periode === 'bulanan'
+        ? `a.dilakukan_pada >= DATE_TRUNC('month', CURRENT_TIMESTAMP)
+           AND a.dilakukan_pada < (DATE_TRUNC('month', CURRENT_TIMESTAMP) + INTERVAL '1 month')`
+        : `a.dilakukan_pada >= DATE_TRUNC('year', CURRENT_TIMESTAMP)
+           AND a.dilakukan_pada < (DATE_TRUNC('year', CURRENT_TIMESTAMP) + INTERVAL '1 year')`;
+    const whereClauses = [auditDateFilter];
+    const params = [];
+    if (parsedIdPoli.ids) {
+      whereClauses.push(`a.id_poli IN (${parsedIdPoli.ids.map(() => '?').join(', ')})`);
+      params.push(...parsedIdPoli.ids);
+    }
+
+    const [countRows] = await db.query(
+      `SELECT COUNT(*)::int AS total
+       FROM kunjungan_harian_audit a
+       WHERE ${whereClauses.join(' AND ')}`,
+      params
+    );
+    const total = Number(countRows[0]?.total || 0);
+    const dataParams = [...params, pagination.pageSize, pagination.offset];
+
+    const [rows] = await db.query(
+      `SELECT a.id_audit, a.id_kunjungan, a.id_poli, a.aksi,
+              a.data_lama, a.data_baru, a.dilakukan_oleh, a.dilakukan_pada,
+              COALESCE(a.data_baru->>'nama_poli', u.nama_poli) AS nama_poli,
+              COALESCE(a.data_baru->>'jenis_unit', u.jenis_unit) AS jenis_unit
+       FROM kunjungan_harian_audit a
+       LEFT JOIN unit_poli u ON u.id_poli = a.id_poli
+       WHERE ${whereClauses.join(' AND ')}
+       ORDER BY a.dilakukan_pada DESC, a.id_audit DESC
+       LIMIT ? OFFSET ?`,
+      dataParams
+    );
+
+    return res.json({
+      items: rows,
+      ...getPaginationMeta(pagination, total),
+    });
+  } catch (err) {
+    console.error('Error memuat riwayat pelayanan:', err.message);
+    return res.status(500).json({
+      message: 'Gagal memuat riwayat perubahan pelayanan.',
+    });
+  }
+});
+
+router.get('/pelayanan/riwayat/export', authorizeRoles('manajemen', 'pelayanan_igd', 'admin_it'), async (req, res) => {
   try {
     const periode = ['harian', 'bulanan', 'tahunan'].includes(req.query.periode)
       ? req.query.periode
@@ -391,9 +551,9 @@ router.get('/pelayanan/riwayat', authorizeRoles('manajemen', 'pelayanan_igd', 'a
 
     return res.json({ total: rows.length, items: rows });
   } catch (err) {
-    console.error('Error memuat riwayat pelayanan:', err.message);
+    console.error('Error export riwayat pelayanan:', err.message);
     return res.status(500).json({
-      message: 'Gagal memuat riwayat perubahan pelayanan.',
+      message: 'Gagal menyiapkan export riwayat pelayanan.',
     });
   }
 });
@@ -401,13 +561,24 @@ router.get('/pelayanan/riwayat', authorizeRoles('manajemen', 'pelayanan_igd', 'a
 // Tempat Tidur (selaras SIRS)
 router.get('/tempat-tidur', authorizeRoles('manajemen', 'pelayanan_igd', 'admin_it'), async (req, res) => {
   try {
+    const pagination = parsePagination(req.query);
+    if (!pagination) {
+      return res.status(400).json({ message: paginationError() });
+    }
+    const [countRows] = await db.query(
+      'SELECT COUNT(*)::int AS total FROM tempat_tidur t'
+    );
+    const total = Number(countRows[0]?.total || 0);
+    const dataParams = [pagination.pageSize, pagination.offset];
     const [rows] = await db.query(
       `SELECT t.id_tt, t.id_poli, u.nama_poli, u.jenis_unit, t.kelas_ruang,
                t.total_kapasitas, t.terisi,
                t.tanggal_update, t.updated_at, t.updated_by
        FROM tempat_tidur t
        INNER JOIN unit_poli u ON u.id_poli = t.id_poli
-       ORDER BY t.kelas_ruang ASC`
+       ORDER BY t.kelas_ruang ASC
+       LIMIT ? OFFSET ?`,
+      dataParams
     );
 
     const items = rows.map((row) => ({
@@ -421,6 +592,7 @@ router.get('/tempat-tidur', authorizeRoles('manajemen', 'pelayanan_igd', 'admin_
     return res.json({
       canEdit: req.user.role === 'admin_it' || req.user.role === 'pelayanan_igd',
       items,
+      ...getPaginationMeta(pagination, total),
     });
   } catch (err) {
     console.error('Error memuat data tempat tidur:', err.message);
@@ -431,6 +603,66 @@ router.get('/tempat-tidur', authorizeRoles('manajemen', 'pelayanan_igd', 'admin_
 });
 
 router.get('/tempat-tidur/riwayat', authorizeRoles('manajemen', 'pelayanan_igd', 'admin_it'), async (req, res) => {
+  try {
+    const pagination = parsePagination(req.query);
+    if (!pagination) {
+      return res.status(400).json({ message: paginationError() });
+    }
+    const idTempatTidur = req.query.id_tt ? Number(req.query.id_tt) : null;
+    const idPoli = req.query.id_poli ? Number(req.query.id_poli) : null;
+    if (
+      (idTempatTidur !== null && (!Number.isInteger(idTempatTidur) || idTempatTidur <= 0))
+      || (idPoli !== null && (!Number.isInteger(idPoli) || idPoli <= 0))
+    ) {
+      return res.status(400).json({ message: 'Filter riwayat tempat tidur tidak valid.' });
+    }
+
+    const whereClauses = [];
+    const params = [];
+    if (idTempatTidur !== null) {
+      whereClauses.push('a.id_tt = ?');
+      params.push(idTempatTidur);
+    }
+    if (idPoli !== null) {
+      whereClauses.push('a.id_poli = ?');
+      params.push(idPoli);
+    }
+
+    const [countRows] = await db.query(
+      `SELECT COUNT(*)::int AS total
+       FROM tempat_tidur_audit a
+       ${whereClauses.length ? `WHERE ${whereClauses.join(' AND ')}` : ''}`,
+      params
+    );
+    const total = Number(countRows[0]?.total || 0);
+    const dataParams = [...params, pagination.pageSize, pagination.offset];
+
+    const [rows] = await db.query(
+      `SELECT a.id_audit, a.id_tt, a.id_poli, a.aksi,
+              a.data_lama, a.data_baru, a.dilakukan_oleh, a.dilakukan_pada,
+              COALESCE(a.data_baru->>'nama_poli', u.nama_poli) AS nama_poli,
+              COALESCE(a.data_baru->>'jenis_unit', u.jenis_unit) AS jenis_unit
+       FROM tempat_tidur_audit a
+       LEFT JOIN unit_poli u ON u.id_poli = a.id_poli
+       ${whereClauses.length ? `WHERE ${whereClauses.join(' AND ')}` : ''}
+       ORDER BY a.dilakukan_pada DESC, a.id_audit DESC
+       LIMIT ? OFFSET ?`,
+      dataParams
+    );
+
+    return res.json({
+      items: rows,
+      ...getPaginationMeta(pagination, total),
+    });
+  } catch (err) {
+    console.error('Error memuat riwayat tempat tidur:', err.message);
+    return res.status(500).json({
+      message: 'Gagal memuat riwayat perubahan tempat tidur.',
+    });
+  }
+});
+
+router.get('/tempat-tidur/riwayat/export', authorizeRoles('manajemen', 'pelayanan_igd', 'admin_it'), async (req, res) => {
   try {
     const idTempatTidur = req.query.id_tt ? Number(req.query.id_tt) : null;
     const idPoli = req.query.id_poli ? Number(req.query.id_poli) : null;
@@ -466,9 +698,9 @@ router.get('/tempat-tidur/riwayat', authorizeRoles('manajemen', 'pelayanan_igd',
 
     return res.json({ total: rows.length, items: rows });
   } catch (err) {
-    console.error('Error memuat riwayat tempat tidur:', err.message);
+    console.error('Error export riwayat tempat tidur:', err.message);
     return res.status(500).json({
-      message: 'Gagal memuat riwayat perubahan tempat tidur.',
+      message: 'Gagal menyiapkan export riwayat tempat tidur.',
     });
   }
 });

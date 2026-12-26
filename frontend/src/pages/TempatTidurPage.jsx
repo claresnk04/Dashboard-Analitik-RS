@@ -7,6 +7,8 @@ import { useAuth } from '../context/AuthContext';
 import { useNotifications } from '../context/NotificationContext';
 import useModalAccessibility from '../hooks/useModalAccessibility';
 
+const PAGE_SIZE = 20;
+
 const BED_SCOPE_OPTIONS = [
   { value: 'semua', label: 'Semua' },
   { value: 'igd', label: 'IGD' },
@@ -90,13 +92,17 @@ export default function TempatTidurPage() {
   const canEditItem = () => canEdit;
 
   const [items, setItems] = useState([]);
+  const [itemsTotal, setItemsTotal] = useState(0);
+  const [itemsPage, setItemsPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [historyItems, setHistoryItems] = useState([]);
+  const [historyTotal, setHistoryTotal] = useState(0);
   const [historyLoading, setHistoryLoading] = useState(true);
   const [historyError, setHistoryError] = useState('');
   const [historyPage, setHistoryPage] = useState(1);
+  const [historyExporting, setHistoryExporting] = useState(false);
   const [savingId, setSavingId] = useState(null);
   const [editingItem, setEditingItem] = useState(null);
   const [draftTerisi, setDraftTerisi] = useState('');
@@ -111,12 +117,19 @@ export default function TempatTidurPage() {
     closeDisabled: savingId !== null,
   });
 
-  const loadTempatTidur = async () => {
+  const loadTempatTidur = async (page = 1) => {
     setLoading(true);
     setError('');
     try {
-      const { data } = await apiClient.get('/tempat-tidur');
+      const { data } = await apiClient.get('/tempat-tidur', {
+        params: {
+          page,
+          page_size: PAGE_SIZE,
+        },
+      });
       setItems(Array.isArray(data?.items) ? data.items : []);
+      setItemsTotal(Number.isInteger(data?.total) ? data.total : 0);
+      setItemsPage(Number.isInteger(data?.page) ? data.page : page);
     } catch (err) {
       if (err.response?.status === 401) return;
       setError(
@@ -129,12 +142,19 @@ export default function TempatTidurPage() {
     }
   };
 
-  const loadBedHistory = async () => {
+  const loadBedHistory = async (page = 1) => {
     setHistoryLoading(true);
     setHistoryError('');
     try {
-      const { data } = await apiClient.get('/tempat-tidur/riwayat');
+      const { data } = await apiClient.get('/tempat-tidur/riwayat', {
+        params: {
+          page,
+          page_size: PAGE_SIZE,
+        },
+      });
       setHistoryItems(Array.isArray(data?.items) ? data.items : []);
+      setHistoryTotal(Number.isInteger(data?.total) ? data.total : 0);
+      setHistoryPage(Number.isInteger(data?.page) ? data.page : page);
     } catch (err) {
       if (err.response?.status === 401) return;
       setHistoryError(
@@ -151,10 +171,6 @@ export default function TempatTidurPage() {
     loadTempatTidur();
     loadBedHistory();
   }, []);
-
-  useEffect(() => {
-    setHistoryPage(1);
-  }, [historyItems]);
 
   const saveOccupancy = async (item, terisi) => {
     if (!canEditItem(item)) {
@@ -236,46 +252,66 @@ export default function TempatTidurPage() {
     BED_SCOPE_OPTIONS.find((option) => option.value === scopeFilter)?.label || 'Semua';
   const showActionColumn = canEdit;
 
-  const exportBedHistoryCsv = () => {
-    if (historyItems.length === 0) {
+  const exportBedHistoryCsv = async () => {
+    if (historyTotal === 0) {
       setHistoryError('Belum ada riwayat perubahan yang dapat diunduh.');
       return;
     }
 
-    const headers = [
-      'id_audit',
-      'id_tt',
-      'id_poli',
-      'aksi',
-      'nama_poli',
-      'jenis_unit',
-      'dilakukan_oleh',
-      'dilakukan_pada',
-      'data_lama',
-      'data_baru',
-    ];
-    const csvContent = [
-      headers.join(','),
-      ...historyItems.map((item) => headers.map((header) => {
-        const value = header === 'data_lama' || header === 'data_baru'
-          ? (item[header] ? JSON.stringify(item[header]) : '')
-          : item[header];
-        return escapeCsvValue(value);
-      }).join(',')),
-    ].join('\r\n');
-    const blob = new Blob([`\uFEFF${csvContent}`], {
-      type: 'text/csv;charset=utf-8;',
-    });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    const dateLabel = new Date().toISOString().slice(0, 10);
-    link.href = url;
-    link.download = `riwayat-tempat-tidur-${dateLabel}.csv`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
+    setHistoryExporting(true);
     setHistoryError('');
+    try {
+      const { data } = await apiClient.get('/tempat-tidur/riwayat/export');
+      const exportItems = Array.isArray(data?.items) ? data.items : [];
+      if (exportItems.length === 0) {
+        setHistoryError('Belum ada riwayat perubahan yang dapat diunduh.');
+        return;
+      }
+
+      const headers = [
+        'id_audit',
+        'id_tt',
+        'id_poli',
+        'aksi',
+        'nama_poli',
+        'jenis_unit',
+        'dilakukan_oleh',
+        'dilakukan_pada',
+        'data_lama',
+        'data_baru',
+      ];
+      const csvContent = [
+        headers.join(','),
+        ...exportItems.map((item) => headers.map((header) => {
+          const value = header === 'data_lama' || header === 'data_baru'
+            ? (item[header] ? JSON.stringify(item[header]) : '')
+            : item[header];
+          return escapeCsvValue(value);
+        }).join(',')),
+      ].join('\r\n');
+      const blob = new Blob([`\uFEFF${csvContent}`], {
+        type: 'text/csv;charset=utf-8;',
+      });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      const dateLabel = new Date().toISOString().slice(0, 10);
+      link.href = url;
+      link.download = `riwayat-tempat-tidur-${dateLabel}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      setHistoryError('');
+    } catch (err) {
+      if (err.response?.status === 401) return;
+      setHistoryError(
+        !err.response
+          ? 'Gagal terhubung ke server saat menyiapkan export.'
+          : err.response.data?.message || 'Gagal mengunduh riwayat tempat tidur.'
+      );
+    } finally {
+      setHistoryExporting(false);
+    }
   };
 
   return (
@@ -580,6 +616,13 @@ export default function TempatTidurPage() {
             </tbody>
           </table>
         </div>
+        <PaginationControls
+          page={itemsPage}
+          pageCount={Math.max(1, Math.ceil(itemsTotal / PAGE_SIZE))}
+          pageSize={PAGE_SIZE}
+          total={itemsTotal}
+          onPageChange={loadTempatTidur}
+        />
       </section>
 
       <section className="pwa-section-card beds-history-section">
@@ -589,16 +632,16 @@ export default function TempatTidurPage() {
             <h2 className="pwa-section-title">Riwayat Perubahan Tempat Tidur</h2>
           </div>
           <div className="beds-history-actions">
-            <span className="table-count">{historyItems.length} perubahan</span>
+            <span className="table-count">{historyTotal} perubahan</span>
             <button
               type="button"
               className="btn-outline"
               onClick={exportBedHistoryCsv}
-              disabled={historyLoading || historyItems.length === 0}
-              title={historyItems.length === 0 ? 'Belum ada riwayat perubahan untuk diunduh.' : 'Unduh riwayat perubahan'}
+              disabled={historyLoading || historyExporting || historyTotal === 0}
+              title={historyTotal === 0 ? 'Belum ada riwayat perubahan untuk diunduh.' : 'Unduh seluruh riwayat perubahan'}
             >
               <Download size={14} />
-              <span>Unduh Riwayat</span>
+              <span>{historyExporting ? 'Menyiapkan...' : 'Unduh Riwayat'}</span>
             </button>
           </div>
         </div>
@@ -633,9 +676,7 @@ export default function TempatTidurPage() {
                   </td>
                 </tr>
               ) : (
-                historyItems
-                  .slice((historyPage - 1) * 20, historyPage * 20)
-                  .map((audit) => (
+                historyItems.map((audit) => (
                     <tr key={audit.id_audit}>
                       <td>{formatAuditTime(audit.dilakukan_pada) || '—'}</td>
                       <td className="table-primary-cell">
@@ -671,10 +712,10 @@ export default function TempatTidurPage() {
         </div>
         <PaginationControls
           page={historyPage}
-          pageCount={Math.max(1, Math.ceil(historyItems.length / 20))}
-          pageSize={20}
-          total={historyItems.length}
-          onPageChange={setHistoryPage}
+          pageCount={Math.max(1, Math.ceil(historyTotal / PAGE_SIZE))}
+          pageSize={PAGE_SIZE}
+          total={historyTotal}
+          onPageChange={loadBedHistory}
         />
         <p className="feature-hint beds-history-note">
           Riwayat mulai tercatat setelah fitur audit diaktifkan.

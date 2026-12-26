@@ -9,6 +9,8 @@ import { useAuth } from '../context/AuthContext';
 import { DASHBOARD_PERIODS, useDashboard } from '../context/DashboardContext';
 import { useNotifications } from '../context/NotificationContext';
 
+const PAGE_SIZE = 20;
+
 function getTodayDate() {
   const date = new Date();
   const month = String(date.getMonth() + 1).padStart(2, '0');
@@ -268,6 +270,7 @@ export default function PelayananPage() {
 
   const [items, setItems] = useState([]);
   const [itemsTotal, setItemsTotal] = useState(0);
+  const [itemsPage, setItemsPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [historyItems, setHistoryItems] = useState([]);
@@ -275,6 +278,7 @@ export default function PelayananPage() {
   const [historyPage, setHistoryPage] = useState(1);
   const [historyLoading, setHistoryLoading] = useState(true);
   const [historyError, setHistoryError] = useState('');
+  const [historyExporting, setHistoryExporting] = useState(false);
   const [editingRecord, setEditingRecord] = useState(null);
   const [showVisitModal, setShowVisitModal] = useState(false);
   const [savingVisit, setSavingVisit] = useState(false);
@@ -295,7 +299,7 @@ export default function PelayananPage() {
     closeDisabled: savingVisit,
   });
 
-  const loadPelayanan = useCallback(async () => {
+  const loadPelayanan = useCallback(async (page = 1) => {
     if (unitsLoading) return;
     const idPoli = getUnitPoliIds(units, unitFilter);
     if (!idPoli) {
@@ -313,11 +317,14 @@ export default function PelayananPage() {
         params: {
           periode: period,
           id_poli: idPoli,
+          page,
+          page_size: PAGE_SIZE,
         },
       });
       const nextItems = Array.isArray(data?.items) ? data.items : [];
       setItems(nextItems);
       setItemsTotal(Number.isInteger(data?.total) ? data.total : nextItems.length);
+      setItemsPage(Number.isInteger(data?.page) ? data.page : page);
     } catch (err) {
       if (err.response?.status === 401) return;
       setError(
@@ -334,7 +341,7 @@ export default function PelayananPage() {
     loadPelayanan();
   }, [loadPelayanan]);
 
-  const loadHistory = useCallback(async () => {
+  const loadHistory = useCallback(async (page = 1) => {
     if (unitsLoading) return;
     const idPoli = getUnitPoliIds(units, unitFilter);
     if (!idPoli) {
@@ -352,11 +359,14 @@ export default function PelayananPage() {
         params: {
           periode: period,
           id_poli: idPoli,
+          page,
+          page_size: PAGE_SIZE,
         },
       });
       const nextHistoryItems = Array.isArray(data?.items) ? data.items : [];
       setHistoryItems(nextHistoryItems);
       setHistoryTotal(Number.isInteger(data?.total) ? data.total : nextHistoryItems.length);
+      setHistoryPage(Number.isInteger(data?.page) ? data.page : page);
     } catch (err) {
       if (err.response?.status === 401) return;
       setHistoryError(
@@ -373,17 +383,10 @@ export default function PelayananPage() {
     loadHistory();
   }, [loadHistory]);
 
-  useEffect(() => {
-    setHistoryPage(1);
-  }, [historyItems]);
-
   const filteredItems = items;
-  const historyPageSize = 20;
-  const historyPageCount = Math.max(1, Math.ceil(historyItems.length / historyPageSize));
-  const pagedHistoryItems = historyItems.slice(
-    (historyPage - 1) * historyPageSize,
-    historyPage * historyPageSize
-  );
+  const itemsPageCount = Math.max(1, Math.ceil(itemsTotal / PAGE_SIZE));
+  const historyPageCount = Math.max(1, Math.ceil(historyTotal / PAGE_SIZE));
+  const pagedHistoryItems = historyItems;
   const unitSummaries = useMemo(() => summarizeUnits(filteredItems), [filteredItems]);
   const totalPatients = filteredItems.reduce(
     (sum, item) => sum + (Number(item.jumlah_pasien) || 0),
@@ -508,85 +511,133 @@ export default function PelayananPage() {
     }
   };
 
-  const exportPelayananCsv = () => {
-    if (filteredItems.length === 0) {
+  const exportPelayananCsv = async () => {
+    if (itemsTotal === 0) {
       setError('Belum ada data pelayanan yang dapat diunduh.');
       return;
     }
 
-    const headers = [
-      'id_kunjungan',
-      'tanggal',
-      'id_poli',
-      'nama_poli',
-      'jenis_unit',
-      'jumlah_pasien',
-      'jumlah_staf_jaga',
-      'rata_rata_tunggu_menit',
-      'created_by',
-      'created_at',
-      'updated_by',
-      'updated_at',
-    ];
-    const csvContent = [
-      headers.join(','),
-      ...filteredItems.map((item) => headers.map((header) => item[header]).map(escapeCsvValue).join(',')),
-    ].join('\r\n');
-    const blob = new Blob([`\uFEFF${csvContent}`], {
-      type: 'text/csv;charset=utf-8;',
-    });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    const dateLabel = new Date().toISOString().slice(0, 10);
-    link.href = url;
-    link.download = `data-pelayanan-${dateLabel}.csv`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
-    setError('');
+    try {
+      const idPoli = getUnitPoliIds(units, unitFilter);
+      const { data } = await apiClient.get('/pelayanan/export', {
+        params: {
+          periode: period,
+          id_poli: idPoli,
+        },
+      });
+      const exportItems = Array.isArray(data?.items) ? data.items : [];
+      if (exportItems.length === 0) {
+        setError('Belum ada data pelayanan yang dapat diunduh.');
+        return;
+      }
+
+      const headers = [
+        'id_kunjungan',
+        'tanggal',
+        'id_poli',
+        'nama_poli',
+        'jenis_unit',
+        'jumlah_pasien',
+        'jumlah_staf_jaga',
+        'rata_rata_tunggu_menit',
+        'created_by',
+        'created_at',
+        'updated_by',
+        'updated_at',
+      ];
+      const csvContent = [
+        headers.join(','),
+        ...exportItems.map((item) => headers.map((header) => item[header]).map(escapeCsvValue).join(',')),
+      ].join('\r\n');
+      const blob = new Blob([`\uFEFF${csvContent}`], {
+        type: 'text/csv;charset=utf-8;',
+      });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      const dateLabel = new Date().toISOString().slice(0, 10);
+      link.href = url;
+      link.download = `data-pelayanan-${dateLabel}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      setError('');
+    } catch (err) {
+      if (err.response?.status === 401) return;
+      setError(
+        !err.response
+          ? 'Gagal terhubung ke server saat menyiapkan export.'
+          : err.response.data?.message || 'Gagal mengunduh data pelayanan.'
+      );
+    }
   };
 
-  const exportHistoryCsv = () => {
-    if (historyItems.length === 0) {
+  const exportHistoryCsv = async () => {
+    if (historyTotal === 0) {
       setHistoryError('Belum ada riwayat perubahan yang dapat diunduh.');
       return;
     }
 
-    const headers = [
-      'id_audit',
-      'id_kunjungan',
-      'aksi',
-      'id_poli',
-      'nama_poli',
-      'jenis_unit',
-      'dilakukan_oleh',
-      'dilakukan_pada',
-      'data_lama',
-      'data_baru',
-    ];
-    const csvContent = [
-      headers.join(','),
-      ...historyItems.map((item) => headers.map((header) => {
-        const value = header === 'data_lama' || header === 'data_baru'
-          ? (item[header] ? JSON.stringify(item[header]) : '')
-          : item[header];
-        return escapeCsvValue(value);
-      }).join(',')),
-    ].join('\r\n');
-    const blob = new Blob([`\uFEFF${csvContent}`], {
-      type: 'text/csv;charset=utf-8;',
-    });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    const dateLabel = new Date().toISOString().slice(0, 10);
-    link.href = url;
-    link.download = `riwayat-pelayanan-${dateLabel}.csv`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
+    setHistoryExporting(true);
     setHistoryError('');
+    try {
+      const idPoli = getUnitPoliIds(units, unitFilter);
+      const { data } = await apiClient.get('/pelayanan/riwayat/export', {
+        params: {
+          periode: period,
+          id_poli: idPoli,
+        },
+      });
+      const exportItems = Array.isArray(data?.items) ? data.items : [];
+      if (exportItems.length === 0) {
+        setHistoryError('Belum ada riwayat perubahan yang dapat diunduh.');
+        return;
+      }
+
+      const headers = [
+        'id_audit',
+        'id_kunjungan',
+        'aksi',
+        'id_poli',
+        'nama_poli',
+        'jenis_unit',
+        'dilakukan_oleh',
+        'dilakukan_pada',
+        'data_lama',
+        'data_baru',
+      ];
+      const csvContent = [
+        headers.join(','),
+        ...exportItems.map((item) => headers.map((header) => {
+          const value = header === 'data_lama' || header === 'data_baru'
+            ? (item[header] ? JSON.stringify(item[header]) : '')
+            : item[header];
+          return escapeCsvValue(value);
+        }).join(',')),
+      ].join('\r\n');
+      const blob = new Blob([`\uFEFF${csvContent}`], {
+        type: 'text/csv;charset=utf-8;',
+      });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      const dateLabel = new Date().toISOString().slice(0, 10);
+      link.href = url;
+      link.download = `riwayat-pelayanan-${dateLabel}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      setHistoryError('');
+    } catch (err) {
+      if (err.response?.status === 401) return;
+      setHistoryError(
+        !err.response
+          ? 'Gagal terhubung ke server saat menyiapkan export.'
+          : err.response.data?.message || 'Gagal mengunduh riwayat pelayanan.'
+      );
+    } finally {
+      setHistoryExporting(false);
+    }
   };
 
   const selectedUnit = units.find((unit) => String(unit.id_poli) === visitForm.id_poli);
@@ -609,8 +660,8 @@ export default function PelayananPage() {
             type="button"
             className="btn-outline"
             onClick={exportPelayananCsv}
-            disabled={loading || filteredItems.length === 0}
-            title={filteredItems.length === 0 ? 'Belum ada data pelayanan untuk diunduh.' : 'Unduh data pelayanan'}
+            disabled={loading || itemsTotal === 0}
+            title={itemsTotal === 0 ? 'Belum ada data pelayanan untuk diunduh.' : 'Unduh seluruh data pelayanan'}
           >
             <Download size={14} />
             <span>Unduh Data Pelayanan</span>
@@ -856,6 +907,13 @@ export default function PelayananPage() {
             </tbody>
           </table>
         </div>
+        <PaginationControls
+          page={itemsPage}
+          pageCount={itemsPageCount}
+          pageSize={PAGE_SIZE}
+          total={itemsTotal}
+          onPageChange={loadPelayanan}
+        />
       </section>
 
       <section className="pwa-section-card pelayanan-history-section">
@@ -870,11 +928,11 @@ export default function PelayananPage() {
               type="button"
               className="btn-outline"
               onClick={exportHistoryCsv}
-              disabled={historyLoading || historyItems.length === 0}
-              title={historyItems.length === 0 ? 'Belum ada riwayat perubahan untuk diunduh.' : 'Unduh riwayat perubahan'}
+              disabled={historyLoading || historyExporting || historyTotal === 0}
+              title={historyTotal === 0 ? 'Belum ada riwayat perubahan untuk diunduh.' : 'Unduh seluruh riwayat perubahan'}
             >
               <Download size={14} />
-              <span>Unduh Riwayat</span>
+              <span>{historyExporting ? 'Menyiapkan...' : 'Unduh Riwayat'}</span>
             </button>
           </div>
         </div>
@@ -948,11 +1006,11 @@ export default function PelayananPage() {
           </table>
         </div>
         <PaginationControls
-          page={Math.min(historyPage, historyPageCount)}
+          page={historyPage}
           pageCount={historyPageCount}
-          pageSize={historyPageSize}
-          total={historyItems.length}
-          onPageChange={setHistoryPage}
+          pageSize={PAGE_SIZE}
+          total={historyTotal}
+          onPageChange={loadHistory}
         />
         <p className="feature-hint pelayanan-history-note">
           Riwayat mulai tercatat setelah fitur audit diaktifkan. Data sebelum itu tidak dapat dipulihkan.
