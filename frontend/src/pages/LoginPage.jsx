@@ -33,7 +33,7 @@ export default function LoginPage() {
     }
   }, [isAuthenticated, isInitializing, navigate, petugasAktif, user]);
 
-  // Tampilkan pesan jika diarahkan kembali karena sesi/token habis
+  // Tampilkan pesan jika diarahkan kembali karena sesi berakhir
   useEffect(() => {
     const redirectReason = location.state?.reason || sessionNotice;
     if (redirectReason) {

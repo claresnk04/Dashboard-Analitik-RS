@@ -50,31 +50,7 @@ function removeLegacyLocalStorageKeys(keys) {
   }
 }
 
-export function parseJwtPayload(token) {
-  if (!token || typeof token !== 'string') return null;
-  const parts = token.split('.');
-  if (parts.length !== 3) return null;
-
-  try {
-    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
-    const padded = base64.padEnd(Math.ceil(base64.length / 4) * 4, '=');
-    return JSON.parse(atob(padded));
-  } catch {
-    return null;
-  }
-}
-
-export function getTokenRemainingMs(token) {
-  const payload = parseJwtPayload(token);
-  if (!payload || typeof payload.exp !== 'number') return 0;
-  return payload.exp * 1000 - Date.now();
-}
-
-export function isTokenExpired(token) {
-  return getTokenRemainingMs(token) <= 0;
-}
-
-export function saveSession(token, user) {
+export function saveSession(user) {
   const storage = getSessionStorage();
   if (!storage) return;
 
@@ -83,7 +59,8 @@ export function saveSession(token, user) {
     clearPetugas();
   }
 
-  storage.setItem(TOKEN_STORAGE_KEY, token);
+  // JWT disimpan di HttpOnly Cookie oleh backend, bukan di storage browser.
+  storage.removeItem(TOKEN_STORAGE_KEY);
   storage.setItem(USER_STORAGE_KEY, JSON.stringify(user));
   if (user?.role) {
     storage.setItem(USER_ROLE_KEY, user.role);
@@ -103,10 +80,6 @@ export function saveSession(token, user) {
     PETUGAS_NAMA_KEY,
     PETUGAS_SHIFT_KEY,
   ]);
-}
-
-export function getStoredToken() {
-  return getSessionStorage()?.getItem(TOKEN_STORAGE_KEY) || null;
 }
 
 export function getStoredUser() {

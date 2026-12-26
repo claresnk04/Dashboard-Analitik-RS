@@ -2,7 +2,14 @@ const express = require('express');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const db = require('../config/db');
-const { authenticateToken, getJwtSecret, VALID_ROLES } = require('../middleware/auth');
+const {
+  authenticateToken,
+  clearAuthCookies,
+  getCsrfTokenFromRequest,
+  getJwtSecret,
+  setAuthCookies,
+  VALID_ROLES,
+} = require('../middleware/auth');
 
 const router = express.Router();
 
@@ -53,13 +60,17 @@ router.post('/login', async (req, res) => {
       role: user.role,
     };
 
-    const token = jwt.sign(minimalUser, getJwtSecret(), {
+    const token = jwt.sign({
+      ...minimalUser,
+      idle_at: Math.floor(Date.now() / 1000),
+    }, getJwtSecret(), {
       expiresIn: process.env.JWT_EXPIRES_IN || '8h',
     });
+    const csrfToken = setAuthCookies(res, token);
 
     return res.status(200).json({
-      token,
       user: minimalUser,
+      csrf_token: csrfToken,
     });
   } catch (err) {
     console.error('Login error:', err.message);
@@ -69,9 +80,15 @@ router.post('/login', async (req, res) => {
   }
 });
 
+router.post('/logout', (_req, res) => {
+  clearAuthCookies(res);
+  return res.status(200).json({ message: 'Anda berhasil keluar.' });
+});
+
 router.get('/me', authenticateToken, (req, res) => {
   return res.status(200).json({
     user: req.user,
+    csrf_token: getCsrfTokenFromRequest(req),
   });
 });
 

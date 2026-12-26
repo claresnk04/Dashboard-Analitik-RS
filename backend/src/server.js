@@ -6,6 +6,7 @@ const authRoutes = require('./routes/auth');
 const berandaRoutes = require('./routes/beranda');
 const farmasiRoutes = require('./routes/farmasi');
 const moduleRoutes = require('./routes/modules');
+const { requireCsrfToken } = require('./middleware/auth');
 
 const app = express();
 const PORT = Number(process.env.PORT) || 5000;
@@ -28,7 +29,7 @@ app.use(
     },
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-CSRF-Token'],
   })
 );
 
@@ -39,6 +40,7 @@ app.get('/api/health', (_req, res) => {
 });
 
 app.use('/api/auth', authRoutes);
+app.use('/api', requireCsrfToken);
 app.use('/api/beranda', berandaRoutes);
 app.use('/api/farmasi', farmasiRoutes);
 app.use('/api', moduleRoutes);

@@ -3,10 +3,7 @@ import apiClient, { setUnauthorizedHandler } from '../api/client';
 import {
   clearSession,
   getStoredPetugas,
-  getStoredToken,
   getStoredUser,
-  getTokenRemainingMs,
-  isTokenExpired,
   savePetugas,
   saveSession,
 } from '../utils/auth';
@@ -27,17 +24,9 @@ export function AuthProvider({ children }) {
   const [petugasAktif, setPetugasAktifState] = useState(() => getStoredPetugas());
   const [isInitializing, setIsInitializing] = useState(true);
   const [sessionNotice, setSessionNotice] = useState('');
-  const expiryTimerRef = useRef(null);
   const idleWarningTimerRef = useRef(null);
   const idleLogoutTimerRef = useRef(null);
   const lastActivityRef = useRef(0);
-
-  const clearExpiryTimer = useCallback(() => {
-    if (expiryTimerRef.current) {
-      clearTimeout(expiryTimerRef.current);
-      expiryTimerRef.current = null;
-    }
-  }, []);
 
   const clearIdleTimers = useCallback(() => {
     if (idleWarningTimerRef.current) {
@@ -52,8 +41,8 @@ export function AuthProvider({ children }) {
 
   const logout = useCallback(
     (reason = '') => {
-      clearExpiryTimer();
       clearIdleTimers();
+      apiClient.post('/auth/logout').catch(() => {});
       clearSession();
       setToken(null);
       setUser(null);
@@ -61,7 +50,7 @@ export function AuthProvider({ children }) {
       setPetugasAktifState('');
       setSessionNotice(reason);
     },
-    [clearExpiryTimer, clearIdleTimers]
+    [clearIdleTimers]
   );
 
   const setPetugasAktif = useCallback((nama, shift) => {
@@ -69,23 +58,6 @@ export function AuthProvider({ children }) {
     setPetugasAktifState(label);
     return label;
   }, []);
-
-  const scheduleExpiryLogout = useCallback(
-    (jwtToken) => {
-      clearExpiryTimer();
-      const remainingMs = getTokenRemainingMs(jwtToken);
-      if (remainingMs <= 0) {
-        logout(EXPIRED_SESSION_MESSAGE);
-        return;
-      }
-      // Batasi setTimeout agar tidak overflow 32-bit integer (~24.8 hari)
-      const safeDelay = Math.min(remainingMs, 2147483647);
-      expiryTimerRef.current = setTimeout(() => {
-        logout(EXPIRED_SESSION_MESSAGE);
-      }, safeDelay);
-    },
-    [clearExpiryTimer, logout]
-  );
 
   const scheduleIdleLogout = useCallback(() => {
     clearIdleTimers();
@@ -147,36 +119,24 @@ export function AuthProvider({ children }) {
     let isMounted = true;
 
     async function hydrateSession() {
-      const savedToken = getStoredToken();
       const savedUser = getStoredUser();
-
-      if (!savedToken || !savedUser) {
-        clearSession();
-        if (isMounted) setIsInitializing(false);
-        return;
-      }
-
-      if (isTokenExpired(savedToken)) {
-        clearSession();
-        if (isMounted) {
-          setSessionNotice(EXPIRED_SESSION_MESSAGE);
-          setIsInitializing(false);
-        }
-        return;
-      }
-
-      setToken(savedToken);
-      setUser(savedUser);
-      scheduleExpiryLogout(savedToken);
 
       try {
         const { data } = await apiClient.get('/auth/me');
         if (isMounted && data?.user) {
+          setToken('cookie');
           setUser(data.user);
-          saveSession(savedToken, data.user);
+          saveSession(data.user);
         }
       } catch (err) {
-        // Jika 401, interceptor sudah otomatis memanggil logout() + redirect ke /login.
+        if (isMounted && savedUser && err.response?.status === 401) {
+          clearSession();
+          setSessionNotice(EXPIRED_SESSION_MESSAGE);
+        }
+        if (isMounted && !err.response && savedUser) {
+          setToken('cookie');
+          setUser(savedUser);
+        }
         // Jika server sedang mati/offline, jangan bikin layar putih.
         if (isMounted && !err.response) {
           console.warn('Tidak dapat memverifikasi sesi ke server:', err.message);
@@ -190,9 +150,8 @@ export function AuthProvider({ children }) {
 
     return () => {
       isMounted = false;
-      clearExpiryTimer();
     };
-  }, [clearExpiryTimer, scheduleExpiryLogout]);
+  }, []);
 
   const login = useCallback(
     async (email, password) => {
@@ -202,19 +161,18 @@ export function AuthProvider({ children }) {
         password,
       });
 
-      if (!data?.token || !data?.user?.role) {
+      if (!data?.user?.role) {
         throw new Error('Respons server tidak lengkap.');
       }
 
-      saveSession(data.token, data.user);
-      setToken(data.token);
+      saveSession(data.user);
+      setToken('cookie');
       setUser(data.user);
       setSessionNotice('');
-      scheduleExpiryLogout(data.token);
 
       return data.user;
     },
-    [scheduleExpiryLogout]
+    []
   );
 
   const clearSessionNotice = useCallback(() => {
