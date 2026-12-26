@@ -39,7 +39,11 @@ app.get('/api/health', (_req, res) => {
   res.status(200).json({ status: 'ok', service: 'dashboard-analitik-rs-backend' });
 });
 
+// Login berada sebelum middleware CSRF agar dapat membuat cookie CSRF pertama.
+// Logout memiliki requireCsrfToken langsung di routes/auth.js.
 app.use('/api/auth', authRoutes);
+// Semua endpoint mutasi selain route auth di bawah ini wajib menyertakan
+// X-CSRF-Token yang cocok dengan cookie rs_csrf_token.
 app.use('/api', requireCsrfToken);
 app.use('/api/beranda', berandaRoutes);
 app.use('/api/farmasi', farmasiRoutes);

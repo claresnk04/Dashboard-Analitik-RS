@@ -150,8 +150,6 @@ function requireCsrfToken(req, res, next) {
   if (['GET', 'HEAD', 'OPTIONS'].includes(method)) return next();
 
   const cookies = parseCookies(req.headers.cookie || '');
-  if (!cookies[AUTH_COOKIE_NAME]) return next();
-
   const requestToken = req.headers['x-csrf-token'];
   const expectedToken = cookies[CSRF_COOKIE_NAME] || '';
   const requestBuffer = Buffer.from(typeof requestToken === 'string' ? requestToken : '');

@@ -7,6 +7,7 @@ const {
   clearAuthCookies,
   getCsrfTokenFromRequest,
   getJwtSecret,
+  requireCsrfToken,
   setAuthCookies,
   VALID_ROLES,
 } = require('../middleware/auth');
@@ -80,7 +81,7 @@ router.post('/login', async (req, res) => {
   }
 });
 
-router.post('/logout', (_req, res) => {
+router.post('/logout', requireCsrfToken, (_req, res) => {
   clearAuthCookies(res);
   return res.status(200).json({ message: 'Anda berhasil keluar.' });
 });

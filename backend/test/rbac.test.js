@@ -4,8 +4,10 @@ const path = require('node:path');
 const test = require('node:test');
 
 const {
+  CSRF_COOKIE_NAME,
   VALID_ROLES,
   authorizeRoles,
+  requireCsrfToken,
 } = require('../src/middleware/auth');
 
 const ROOT = path.resolve(__dirname, '..');
@@ -28,6 +30,34 @@ function runAuthorization(allowedRoles, role) {
 
   authorizeRoles(...allowedRoles)(
     { user: role ? { role } : null },
+    response,
+    () => {
+      nextCalled = true;
+    }
+  );
+
+  return { statusCode, responseBody, nextCalled };
+}
+
+function runCsrf(method, cookie = '', csrfHeader) {
+  let statusCode = null;
+  let responseBody = null;
+  let nextCalled = false;
+  const headers = {};
+  if (csrfHeader !== undefined) headers['x-csrf-token'] = csrfHeader;
+  const response = {
+    status(code) {
+      statusCode = code;
+      return this;
+    },
+    json(body) {
+      responseBody = body;
+      return this;
+    },
+  };
+
+  requireCsrfToken(
+    { method, headers: { cookie, ...headers } },
     response,
     () => {
       nextCalled = true;
@@ -178,4 +208,47 @@ test.describe('RBAC middleware', () => {
       assert.equal(missingTokenResult.statusCode, 403);
     });
   }
+});
+
+test.describe('CSRF middleware', () => {
+  const csrfToken = 'csrf-token-untuk-pengujian';
+  const csrfCookie = `${CSRF_COOKIE_NAME}=${csrfToken}`;
+
+  test('request GET tidak memerlukan CSRF token', () => {
+    const result = runCsrf('GET');
+    assert.equal(result.nextCalled, true);
+    assert.equal(result.statusCode, null);
+  });
+
+  test('request mutasi tanpa CSRF token ditolak', () => {
+    const result = runCsrf('POST', csrfCookie);
+    assert.equal(result.nextCalled, false);
+    assert.equal(result.statusCode, 403);
+    assert.equal(result.responseBody?.code, 'CSRF_INVALID');
+  });
+
+  test('request mutasi tanpa cookie CSRF juga ditolak', () => {
+    const result = runCsrf('DELETE');
+    assert.equal(result.nextCalled, false);
+    assert.equal(result.statusCode, 403);
+    assert.equal(result.responseBody?.code, 'CSRF_INVALID');
+  });
+
+  test('request mutasi dengan token yang cocok diizinkan', () => {
+    for (const method of ['POST', 'PUT', 'PATCH', 'DELETE']) {
+      const result = runCsrf(method, csrfCookie, csrfToken);
+      assert.equal(result.nextCalled, true, `${method} seharusnya lolos.`);
+      assert.equal(result.statusCode, null);
+    }
+  });
+
+  test('logout menggunakan middleware CSRF dan login tetap berada sebelum middleware global', () => {
+    const authRoutes = fs.readFileSync(path.join(ROOT, 'src', 'routes', 'auth.js'), 'utf8');
+    const server = fs.readFileSync(path.join(ROOT, 'src', 'server.js'), 'utf8');
+    assert.match(authRoutes, /router\.post\(['"]\/logout['"]\s*,\s*requireCsrfToken\s*,/);
+    assert.ok(
+      server.indexOf("app.use('/api/auth', authRoutes);")
+        < server.indexOf("app.use('/api', requireCsrfToken);")
+    );
+  });
 });
