@@ -38,10 +38,7 @@ export default function TempatTidurPage() {
   const { user } = useAuth();
   const { refreshNotifications } = useNotifications();
   const canEdit = user?.role === 'admin_it' || user?.role === 'pelayanan_igd';
-  const canEditItem = (item) => (
-    user?.role === 'admin_it'
-    || (user?.role === 'pelayanan_igd' && getRoomCategory(item) === 'igd')
-  );
+  const canEditItem = () => canEdit;
 
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -154,7 +151,7 @@ export default function TempatTidurPage() {
   );
   const selectedScopeLabel =
     BED_SCOPE_OPTIONS.find((option) => option.value === scopeFilter)?.label || 'Semua';
-  const showActionColumn = canEdit && visibleItems.some((item) => canEditItem(item));
+  const showActionColumn = canEdit;
 
   return (
     <AppShell canEdit={canEdit} showGlobalFilter={false}>

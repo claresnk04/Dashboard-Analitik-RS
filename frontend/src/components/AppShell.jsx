@@ -134,9 +134,14 @@ export default function AppShell({ canEdit, unitFilterContent, showGlobalFilter 
     navigate('/pilih-petugas');
   };
 
-  const canViewBeranda = user?.role === 'manajemen' || user?.role === 'admin_it';
+  const canViewBeranda = user?.role === 'manajemen'
+    || user?.role === 'pelayanan_igd'
+    || user?.role === 'admin_it';
   const canViewPelayanan = user?.role === 'manajemen' || user?.role === 'pelayanan_igd' || user?.role === 'admin_it';
-  const canViewFarmasi = user?.role === 'manajemen' || user?.role === 'farmasi' || user?.role === 'admin_it';
+  const canViewFarmasi = user?.role === 'manajemen'
+    || user?.role === 'farmasi'
+    || user?.role === 'pelayanan_igd'
+    || user?.role === 'admin_it';
 
   return (
     <div className="pwa-shell">

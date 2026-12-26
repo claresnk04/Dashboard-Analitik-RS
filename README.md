@@ -23,7 +23,7 @@ Membangun **Dashboard Analitik Rumah Sakit berbasis web responsif (PWA)** yang m
 - [x] Planning & Kebutuhan Data
 - [x] Stakeholder & User Mapping
 - [x] Perancangan ERD, System Flow, & DFD
-- [ ] Desain UI/UX (Figma)
-- [ ] Implementasi Frontend Dashboard (PWA)
+- [x] Desain UI/UX (Figma)
+- [x] Implementasi Frontend Dashboard (PWA)
 - [ ] Implementasi Database & Backend API
 - [ ] Testing (UAT) & Dokumentasi Akhir
