@@ -19,6 +19,7 @@ import apiClient from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useNotifications } from '../context/NotificationContext';
 import { getStoredPetugas } from '../utils/auth';
+import useModalAccessibility from '../hooks/useModalAccessibility';
 
 const INVENTORY_FILTERS = [
   { value: 'semua', label: 'Semua' },
@@ -102,6 +103,8 @@ export default function FarmasiPage() {
 
   const [importing, setImporting] = useState(false);
   const csvInputRef = useRef(null);
+  const [importPreview, setImportPreview] = useState(null);
+  const [importFileName, setImportFileName] = useState('');
 
   const loadFarmasi = useCallback(async () => {
     setLoading(true);
@@ -410,15 +413,40 @@ export default function FarmasiPage() {
   const importCsv = async (event) => {
     const file = event.target.files?.[0];
     if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      setError('Ukuran file maksimal 5 MB.');
+      event.target.value = '';
+      return;
+    }
     setImporting(true);
     setError('');
     setNotice('');
     try {
-      const rows = parseStockCsv(await file.text());
+      const rows = await parseStockFile(file);
+      setImportFileName(file.name);
+      setImportPreview(rows);
+    } catch (err) {
+      setImportPreview(null);
+      setImportFileName('');
+      setError(err.message || 'Gagal membaca file stok.');
+    } finally {
+      setImporting(false);
+      event.target.value = '';
+    }
+  };
+
+  const confirmImport = async () => {
+    if (!importPreview?.length) return;
+    setImporting(true);
+    setError('');
+    setNotice('');
+    try {
       const { data } = await apiClient.post('/farmasi/import', {
-        items: rows,
+        items: importPreview,
         petugas: activePetugas,
       });
+      setImportPreview(null);
+      setImportFileName('');
       setNotice(data.pushWarnings?.length
         ? `${data.message} Web Push belum terkirim: ${data.pushWarnings.join(' ')}`
         : data.message);
@@ -427,13 +455,24 @@ export default function FarmasiPage() {
       setError(
         !err.response
           ? 'Gagal terhubung ke server, coba lagi.'
-          : err.response.data?.message || 'Gagal membaca atau mengunggah file stok.'
+          : err.response.data?.message || 'Gagal menyimpan data stok.'
       );
     } finally {
       setImporting(false);
-      event.target.value = '';
     }
   };
+
+  const closeImportPreview = () => {
+    if (importing) return;
+    setImportPreview(null);
+    setImportFileName('');
+  };
+
+  const importPreviewRef = useModalAccessibility({
+    open: Boolean(importPreview),
+    onClose: closeImportPreview,
+    closeDisabled: importing,
+  });
 
   const exportStockCsv = () => {
     if (items.length === 0) {
@@ -600,7 +639,7 @@ export default function FarmasiPage() {
               <input
                 ref={csvInputRef}
                 type="file"
-                accept=".csv,text/csv"
+                accept=".csv,.xlsx,.xls,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
                 className="visually-hidden"
                 onChange={importCsv}
                 aria-label="Pilih file stok"
@@ -609,6 +648,11 @@ export default function FarmasiPage() {
             {canEdit && !loading && items.length === 0 && (
               <span className="inventory-action-hint" role="status">
                 Tambahkan obat terlebih dahulu sebelum melakukan restok.
+              </span>
+            )}
+            {canEdit && (
+              <span className="inventory-action-hint">
+                Format unggah: CSV atau Excel. Jumlah Stok akan menggantikan stok saat ini.
               </span>
             )}
           </div>
@@ -842,58 +886,152 @@ export default function FarmasiPage() {
         />
       )}
 
+      {importPreview && (
+        <div className="modal-backdrop" role="presentation">
+          <section
+            ref={importPreviewRef}
+            className="edit-stock-card farmasi-import-preview"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="farmasi-import-preview-title"
+          >
+            <div className="edit-stock-heading">
+              <div>
+                <span className="section-eyebrow">PERIKSA DATA</span>
+                <h2 id="farmasi-import-preview-title">Pratinjau Unggah Stok</h2>
+              </div>
+              <button
+                type="button"
+                className="icon-close-btn"
+                onClick={closeImportPreview}
+                disabled={importing}
+                aria-label="Tutup pratinjau file stok"
+              >
+                <X size={17} />
+              </button>
+            </div>
+            <p className="farmasi-modal-context">
+              {importFileName} · {importPreview.length} baris. Jumlah Stok akan menjadi stok akhir.
+            </p>
+            <div className="table-wrap farmasi-import-preview-table">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Kode</th>
+                    <th>Nama Obat / Alat</th>
+                    <th>Jenis</th>
+                    <th>Satuan</th>
+                    <th>Jumlah Stok</th>
+                    <th>Batas Minimum</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {importPreview.slice(0, 10).map((row) => (
+                    <tr key={row.id_item}>
+                      <td>{row.id_item}</td>
+                      <td>{row.nama_item}</td>
+                      <td>{row.kategori === 'alkes' ? 'Alat Kesehatan' : 'Obat'}</td>
+                      <td>{row.satuan}</td>
+                      <td>{row.jumlah}</td>
+                      <td>{row.stock_threshold}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {importPreview.length > 10 && (
+              <p className="feature-hint">Menampilkan 10 baris pertama dari {importPreview.length} baris.</p>
+            )}
+            <div className="edit-stock-actions">
+              <button type="button" className="btn-outline" onClick={closeImportPreview} disabled={importing}>
+                Batal
+              </button>
+              <button type="button" className="btn-primary" onClick={confirmImport} disabled={importing}>
+                {importing ? 'Menyimpan...' : 'Simpan Data Stok'}
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
+
     </AppShell>
   );
 }
 
-function splitCsvRow(line) {
-  const fields = [];
-  let value = '';
-  let quoted = false;
-  for (let index = 0; index < line.length; index += 1) {
-    const character = line[index];
-    if (character === '"') {
-      if (quoted && line[index + 1] === '"') {
-        value += '"';
-        index += 1;
-      } else {
-        quoted = !quoted;
-      }
-    } else if (character === ',' && !quoted) {
-      fields.push(value.trim());
-      value = '';
-    } else {
-      value += character;
-    }
-  }
-  if (quoted) throw new Error('File stok memiliki tanda kutip yang tidak berpasangan.');
-  fields.push(value.trim());
-  return fields;
-}
-
-function parseStockCsv(text) {
-  const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/).filter((line) => line.trim() !== '');
-  if (lines.length < 2) throw new Error('File stok harus memiliki judul kolom dan minimal satu baris data.');
-  if (lines.length > 501) throw new Error('File stok maksimal memuat 500 baris data.');
-  const headers = splitCsvRow(lines[0]).map((header) => header.toLocaleLowerCase('id-ID'));
-  const idIndex = headers.indexOf('id_item');
-  const quantityIndex = headers.indexOf('jumlah');
-  if (idIndex < 0 || quantityIndex < 0) {
-    throw new Error('File stok wajib memiliki kolom Kode Item dan Jumlah Stok.');
+async function parseStockFile(file) {
+  const extension = file.name.toLowerCase().split('.').pop();
+  if (!['csv', 'xlsx', 'xls'].includes(extension)) {
+    throw new Error('Pilih file CSV atau Excel (.xlsx).');
   }
 
+  const XLSX = await import('xlsx');
+  const workbook = XLSX.read(await file.arrayBuffer(), { type: 'array', raw: false });
+  const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+  const rows = XLSX.utils.sheet_to_json(firstSheet, { header: 1, defval: '', raw: false });
+  if (rows.length < 2) throw new Error('File stok harus memiliki judul kolom dan minimal satu baris data.');
+  if (rows.length > 501) throw new Error('File stok maksimal memuat 500 baris data.');
+
+  const headers = rows[0].map((header) => String(header).trim().toLocaleLowerCase('id-ID'));
+  const requiredHeaders = ['id_item', 'nama_item', 'kategori', 'satuan', 'jumlah', 'stock_threshold'];
+  const missingHeader = requiredHeaders.find((header) => !headers.includes(header));
+  if (missingHeader) {
+    throw new Error(`File stok belum memiliki kolom ${getImportHeaderLabel(missingHeader)}.`);
+  }
+
+  const indexes = Object.fromEntries(requiredHeaders.map((header) => [header, headers.indexOf(header)]));
   const importedIds = new Set();
-  return lines.slice(1).map((line, index) => {
-    const fields = splitCsvRow(line);
-    const idItem = Number(fields[idIndex]);
-    const quantity = Number(fields[quantityIndex]);
-    if (!Number.isInteger(idItem) || idItem <= 0 || !Number.isInteger(quantity) || quantity < 0) {
-      throw new Error(`Baris ${index + 2} harus memiliki Kode Item valid dan Jumlah Stok berupa bilangan bulat >= 0.`);
+  return rows.slice(1).map((row, index) => {
+    const lineNumber = index + 2;
+    const idItem = Number(row[indexes.id_item]);
+    const namaItem = String(row[indexes.nama_item] ?? '').trim();
+    const kategori = String(row[indexes.kategori] ?? '').trim().toLowerCase();
+    const satuan = String(row[indexes.satuan] ?? '').trim();
+    const quantity = Number(row[indexes.jumlah]);
+    const stockThreshold = Number(row[indexes.stock_threshold]);
+    if (!Number.isInteger(idItem) || idItem <= 0) {
+      throw new Error(`Baris ${lineNumber}: Kode Item harus berupa angka yang valid.`);
+    }
+    if (!namaItem || namaItem.length > 150) {
+      throw new Error(`Baris ${lineNumber}: Nama Obat / Alat wajib diisi (maksimal 150 karakter).`);
+    }
+    if (!['obat', 'alkes'].includes(kategori)) {
+      throw new Error(`Baris ${lineNumber}: Jenis harus diisi dengan obat atau alkes.`);
+    }
+    if (!satuan || satuan.length > 30) {
+      throw new Error(`Baris ${lineNumber}: Satuan wajib diisi (maksimal 30 karakter).`);
+    }
+    if (
+      !Number.isInteger(quantity)
+      || quantity < 0
+      || quantity > 2147483647
+      || !Number.isInteger(stockThreshold)
+      || stockThreshold < 0
+      || stockThreshold > 2147483647
+    ) {
+      throw new Error(`Baris ${lineNumber}: Jumlah Stok dan Batas Stok Minimum harus berupa bilangan bulat >= 0.`);
     }
     if (importedIds.has(idItem)) {
-      throw new Error(`Baris ${index + 2} mengulang Kode Item ${idItem}.`);
+      throw new Error(`Baris ${lineNumber} mengulang Kode Item ${idItem}.`);
     }
     importedIds.add(idItem);
-    return { id_item: idItem, jumlah: quantity };
+    return {
+      id_item: idItem,
+      nama_item: namaItem,
+      kategori,
+      satuan,
+      jumlah: quantity,
+      stock_threshold: stockThreshold,
+    };
   });
+}
+
+function getImportHeaderLabel(header) {
+  return {
+    id_item: 'Kode Item',
+    nama_item: 'Nama Obat / Alat Kesehatan',
+    kategori: 'Jenis',
+    satuan: 'Satuan',
+    jumlah: 'Jumlah Stok',
+    stock_threshold: 'Batas Stok Minimum',
+  }[header] || header;
 }

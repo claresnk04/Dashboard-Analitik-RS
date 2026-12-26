@@ -4084,6 +4084,21 @@ body {
   width: min(100%, 480px);
 }
 
+.farmasi-import-preview {
+  width: min(100%, 760px);
+}
+
+.farmasi-import-preview-table {
+  max-height: 300px;
+  margin: 12px 0;
+  border: 1px solid var(--border-soft);
+  border-radius: 8px;
+}
+
+.farmasi-import-preview-table .data-table {
+  min-width: 650px;
+}
+
 .farmasi-modal-tabs {
   margin: 2px 0 16px;
   padding: 4px;

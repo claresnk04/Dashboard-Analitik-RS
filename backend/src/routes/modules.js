@@ -754,22 +754,42 @@ router.post('/farmasi/:id/stock-in', authorizeRoles('farmasi', 'admin_it'), asyn
 router.post('/farmasi/import', authorizeRoles('farmasi', 'admin_it'), async (req, res) => {
   const rows = req.body?.items;
   if (!Array.isArray(rows) || rows.length === 0 || rows.length > 500) {
-    return res.status(400).json({ message: 'CSV harus memuat antara 1 dan 500 baris item.' });
+    return res.status(400).json({ message: 'File stok harus memuat antara 1 dan 500 baris data.' });
   }
 
   const items = rows.map((row) => ({
     id_item: Number(row?.id_item),
+    nama_item: String(row?.nama_item || '').trim(),
+    kategori: String(row?.kategori || '').trim().toLowerCase(),
+    satuan: String(row?.satuan || '').trim(),
     jumlah: Number(row?.jumlah),
+    stock_threshold: Number(row?.stock_threshold),
   }));
   if (items.some((item) => !Number.isInteger(item.id_item) || item.id_item <= 0)) {
-    return res.status(400).json({ message: 'Setiap baris CSV harus memiliki id_item yang valid.' });
+    return res.status(400).json({ message: 'Setiap baris file harus memiliki Kode Item yang valid.' });
   }
-  if (items.some((item) => !Number.isInteger(item.jumlah) || item.jumlah < 0)) {
-    return res.status(400).json({ message: 'Setiap jumlah stok CSV harus bilangan bulat >= 0.' });
+  if (items.some((item) => !item.nama_item || item.nama_item.length > 150)) {
+    return res.status(400).json({ message: 'Nama Obat / Alat wajib diisi dan maksimal 150 karakter.' });
+  }
+  if (items.some((item) => !['obat', 'alkes'].includes(item.kategori))) {
+    return res.status(400).json({ message: 'Jenis setiap baris harus berupa obat atau alkes.' });
+  }
+  if (items.some((item) => !item.satuan || item.satuan.length > 30)) {
+    return res.status(400).json({ message: 'Satuan wajib diisi dan maksimal 30 karakter.' });
+  }
+  if (items.some((item) => (
+    !Number.isInteger(item.jumlah)
+    || item.jumlah < 0
+    || item.jumlah > 2147483647
+    || !Number.isInteger(item.stock_threshold)
+    || item.stock_threshold < 0
+    || item.stock_threshold > 2147483647
+  ))) {
+    return res.status(400).json({ message: 'Jumlah Stok dan Batas Stok Minimum harus bilangan bulat >= 0.' });
   }
   const uniqueIds = new Set(items.map((item) => item.id_item));
   if (uniqueIds.size !== items.length) {
-    return res.status(400).json({ message: 'CSV tidak boleh memuat id_item duplikat.' });
+    return res.status(400).json({ message: 'File stok tidak boleh memuat Kode Item duplikat.' });
   }
 
   let connection;
@@ -788,30 +808,75 @@ router.post('/farmasi/import', authorizeRoles('farmasi', 'admin_it'), async (req
     );
     if (existingItems.length !== ids.length) {
       await connection.rollback();
-      return res.status(404).json({ message: 'Satu atau lebih item pada CSV tidak ditemukan.' });
+      return res.status(404).json({ message: 'Satu atau lebih Kode Item tidak ditemukan di data Farmasi.' });
     }
     const byId = new Map(existingItems.map((item) => [Number(item.id_item), item]));
     for (const importedItem of items) {
-      const notification = await applyStockQuantity(
-        connection,
-        byId.get(importedItem.id_item),
-        importedItem.jumlah,
-        resolvePetugas(req)
+      const existingItem = byId.get(importedItem.id_item);
+      const petugas = resolvePetugas(req);
+      const previousQuantity = Number(existingItem.jumlah);
+      await connection.execute(
+        `UPDATE logistik_obat
+         SET nama_item = ?, kategori = ?, satuan = ?, jumlah = ?,
+             stock_threshold = ?, updated_by = ?, updated_at = CURRENT_TIMESTAMP
+         WHERE id_item = ?`,
+        [
+          importedItem.nama_item,
+          importedItem.kategori,
+          importedItem.satuan,
+          importedItem.jumlah,
+          importedItem.stock_threshold,
+          petugas,
+          importedItem.id_item,
+        ]
       );
-      if (notification) notifications.push(notification);
+
+      const difference = importedItem.jumlah - previousQuantity;
+      if (difference !== 0) {
+        await connection.execute(
+          `INSERT INTO transaksi_logistik
+             (id_item, tanggal, jenis, jumlah, keterangan, created_by, updated_by, created_at, updated_at)
+           VALUES (?, CURRENT_DATE, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
+          [
+            importedItem.id_item,
+            difference > 0 ? 'masuk' : 'keluar',
+            Math.abs(difference),
+            'Penyesuaian dari file stok',
+            petugas,
+            petugas,
+          ]
+        );
+      }
+
+      const notification = previousQuantity > importedItem.stock_threshold
+        && importedItem.jumlah <= importedItem.stock_threshold
+        ? {
+          title: 'Stok kritis',
+          body: `Stok ${importedItem.nama_item} ${importedItem.jumlah}/${importedItem.stock_threshold} ${importedItem.satuan} di bawah batas minimum.`,
+          url: '/farmasi',
+        }
+        : null;
+      if (notification) {
+        await insertCriticalNotification(connection, {
+          id_poli: null,
+          kategori: 'stok',
+          pesan: `${notification.body}|`,
+        });
+        notifications.push(notification);
+      }
     }
     await connection.commit();
   } catch (err) {
     if (connection) await connection.rollback();
-    console.error('Error mengimpor CSV stok:', err.message);
-    return res.status(500).json({ message: 'Gagal mengimpor CSV stok.' });
+    console.error('Error mengimpor file stok:', err.message);
+    return res.status(500).json({ message: 'Gagal menyimpan data dari file stok.' });
   } finally {
     if (connection) connection.release();
   }
 
   const pushResults = await Promise.all(notifications.map((notification) => sendPushSafely(notification)));
   return res.json({
-    message: `${items.length} item berhasil diimpor.`,
+    message: `${items.length} data stok berhasil diperbarui.`,
     updated: items.length,
     criticalAlerts: notifications.length,
     pushSent: pushResults.reduce((sum, result) => sum + result.sent, 0),
