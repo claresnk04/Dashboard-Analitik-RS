@@ -5,7 +5,9 @@ import { registerServiceWorker } from './utils/notifications';
 import './index.css';
 
 // Daftarkan Service Worker jika browser mendukung (tidak memicu popup izin)
-registerServiceWorker();
+registerServiceWorker().catch((error) => {
+  console.error('Service Worker gagal didaftarkan:', error.message);
+});
 
 createRoot(document.getElementById('root')).render(
   <React.StrictMode>
