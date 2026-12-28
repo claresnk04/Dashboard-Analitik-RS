@@ -2,6 +2,7 @@ require('dotenv').config();
 
 const express = require('express');
 const cors = require('cors');
+const helmet = require('helmet');
 const authRoutes = require('./routes/auth');
 const berandaRoutes = require('./routes/beranda');
 const farmasiRoutes = require('./routes/farmasi');
@@ -34,6 +35,36 @@ app.use(
 );
 
 app.use(express.json({ limit: '1mb' }));
+
+const isProduction = process.env.NODE_ENV === 'production';
+app.use(helmet({
+  contentSecurityPolicy: {
+    directives: {
+      defaultSrc: ["'self'"],
+      baseUri: ["'self'"],
+      objectSrc: ["'none'"],
+      frameAncestors: ["'none'"],
+      formAction: ["'self'"],
+      connectSrc: ["'self'", ...allowedOrigins],
+    },
+  },
+  crossOriginResourcePolicy: { policy: 'cross-origin' },
+  hsts: isProduction
+    ? {
+      maxAge: 31536000,
+      includeSubDomains: true,
+      preload: true,
+    }
+    : false,
+}));
+
+app.use((_req, res, next) => {
+  res.setHeader(
+    'Permissions-Policy',
+    'camera=(), microphone=(), geolocation=(), payment=(), usb=()'
+  );
+  next();
+});
 
 app.get('/api/health', (_req, res) => {
   res.status(200).json({ status: 'ok', service: 'dashboard-analitik-rs-backend' });
