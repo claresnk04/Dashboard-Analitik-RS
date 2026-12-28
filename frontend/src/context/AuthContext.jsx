@@ -12,21 +12,36 @@ import useModalAccessibility from '../hooks/useModalAccessibility';
 const AuthContext = createContext(null);
 
 const EXPIRED_SESSION_MESSAGE = 'Sesi Anda telah berakhir, silakan masuk kembali.';
-const IDLE_SESSION_MESSAGE = 'Anda telah logout karena tidak ada aktivitas selama 15 menit.';
-const IDLE_TIMEOUT_MS = 15 * 60 * 1000;
+const DEFAULT_IDLE_TIMEOUT_SECONDS = 15 * 60;
 const IDLE_WARNING_MS = 60 * 1000;
+const SERVER_ACTIVITY_REFRESH_MS = 60 * 1000;
 const IDLE_ACTIVITY_EVENTS = ['pointerdown', 'pointermove', 'keydown', 'touchstart', 'scroll', 'wheel'];
+
+function getIdleSessionMessage(timeoutSeconds) {
+  return `Anda telah logout karena tidak ada aktivitas selama ${Math.ceil(timeoutSeconds / 60)} menit.`;
+}
 
 export function AuthProvider({ children }) {
   const [token, setToken] = useState(null);
   const [user, setUser] = useState(null);
   const [idleWarningVisible, setIdleWarningVisible] = useState(false);
+  const [idleTimeoutSeconds, setIdleTimeoutSeconds] = useState(DEFAULT_IDLE_TIMEOUT_SECONDS);
   const [petugasAktif, setPetugasAktifState] = useState(() => getStoredPetugas());
   const [isInitializing, setIsInitializing] = useState(true);
   const [sessionNotice, setSessionNotice] = useState('');
   const idleWarningTimerRef = useRef(null);
   const idleLogoutTimerRef = useRef(null);
   const lastActivityRef = useRef(0);
+  const lastServerActivityRef = useRef(0);
+  const serverActivityRequestRef = useRef(null);
+
+  const applySessionResponse = useCallback((data) => {
+    const nextTimeout = Number(data?.idle_timeout_seconds);
+    if (Number.isFinite(nextTimeout) && nextTimeout > 0) {
+      setIdleTimeoutSeconds(nextTimeout);
+    }
+    lastServerActivityRef.current = Date.now();
+  }, []);
 
   const clearIdleTimers = useCallback(() => {
     if (idleWarningTimerRef.current) {
@@ -59,18 +74,43 @@ export function AuthProvider({ children }) {
     return label;
   }, []);
 
+  const refreshServerActivity = useCallback(() => {
+    if (!token || !user) return;
+
+    const now = Date.now();
+    if (
+      serverActivityRequestRef.current
+      || now - lastServerActivityRef.current < SERVER_ACTIVITY_REFRESH_MS
+    ) {
+      return;
+    }
+
+    lastServerActivityRef.current = now;
+    serverActivityRequestRef.current = apiClient.get('/auth/me')
+      .then(({ data }) => {
+        applySessionResponse(data);
+      })
+      .catch(() => {
+        // Error 401 ditangani oleh interceptor global. Error jaringan tidak
+        // langsung mengeluarkan user; timer lokal tetap menjadi pengaman.
+      })
+      .finally(() => {
+        serverActivityRequestRef.current = null;
+      });
+  }, [applySessionResponse, token, user]);
+
   const scheduleIdleLogout = useCallback(() => {
     clearIdleTimers();
     if (!token || !user) return;
 
     idleWarningTimerRef.current = setTimeout(() => {
       setIdleWarningVisible(true);
-    }, IDLE_TIMEOUT_MS - IDLE_WARNING_MS);
+    }, Math.max(0, idleTimeoutSeconds * 1000 - IDLE_WARNING_MS));
 
     idleLogoutTimerRef.current = setTimeout(() => {
-      logout(IDLE_SESSION_MESSAGE);
-    }, IDLE_TIMEOUT_MS);
-  }, [clearIdleTimers, logout, token, user]);
+      logout(getIdleSessionMessage(idleTimeoutSeconds));
+    }, idleTimeoutSeconds * 1000);
+  }, [clearIdleTimers, idleTimeoutSeconds, logout, token, user]);
 
   const registerActivity = useCallback(() => {
     if (!token || !user) return;
@@ -80,7 +120,8 @@ export function AuthProvider({ children }) {
     lastActivityRef.current = now;
     setIdleWarningVisible(false);
     scheduleIdleLogout();
-  }, [scheduleIdleLogout, token, user]);
+    refreshServerActivity();
+  }, [refreshServerActivity, scheduleIdleLogout, token, user]);
   const idleModalRef = useModalAccessibility({
     open: idleWarningVisible,
     onClose: registerActivity,
@@ -127,6 +168,7 @@ export function AuthProvider({ children }) {
           setToken('cookie');
           setUser(data.user);
           saveSession(data.user);
+          applySessionResponse(data);
         }
       } catch (err) {
         if (isMounted && savedUser && err.response?.status === 401) {
@@ -151,7 +193,7 @@ export function AuthProvider({ children }) {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [applySessionResponse]);
 
   const login = useCallback(
     async (email, password) => {
@@ -166,13 +208,14 @@ export function AuthProvider({ children }) {
       }
 
       saveSession(data.user);
+      applySessionResponse(data);
       setToken('cookie');
       setUser(data.user);
       setSessionNotice('');
 
       return data.user;
     },
-    []
+    [applySessionResponse]
   );
 
   const clearSessionNotice = useCallback(() => {

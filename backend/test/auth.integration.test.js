@@ -119,6 +119,7 @@ test(
       assert.equal(loginBody.user.role, 'admin_it');
       assert.equal(loginBody.token, undefined);
       assert.equal(loginBody.access_token, undefined);
+      assert.ok(Number.isFinite(loginBody.idle_timeout_seconds));
 
       const loginCookies = getSetCookies(loginResponse.headers);
       const authSetCookie = loginCookies.find((cookie) => cookie.startsWith('rs_auth_token='));
@@ -143,6 +144,7 @@ test(
       assert.equal(meResponse.status, 200);
       const meBody = await meResponse.json();
       assert.equal(meBody.user.role, 'admin_it');
+      assert.equal(meBody.idle_timeout_seconds, loginBody.idle_timeout_seconds);
 
       const missingCookieResponse = await fetch(`${baseUrl}/api/auth/me`);
       assert.equal(missingCookieResponse.status, 401);

@@ -7,6 +7,7 @@ const {
   authenticateToken,
   clearAuthCookies,
   getCsrfTokenFromRequest,
+  getIdleTimeoutSeconds,
   getJwtSecret,
   hashToken,
   requireCsrfToken,
@@ -88,6 +89,7 @@ router.post('/login', async (req, res) => {
     return res.status(200).json({
       user: minimalUser,
       csrf_token: csrfToken,
+      idle_timeout_seconds: getIdleTimeoutSeconds(),
     });
   } catch (err) {
     console.error('Login error:', err.message);
@@ -116,6 +118,7 @@ router.get('/me', authenticateToken, (req, res) => {
   return res.status(200).json({
     user: req.user,
     csrf_token: getCsrfTokenFromRequest(req),
+    idle_timeout_seconds: getIdleTimeoutSeconds(),
   });
 });
 

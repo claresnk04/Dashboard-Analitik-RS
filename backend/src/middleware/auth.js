@@ -7,6 +7,14 @@ const AUTH_COOKIE_NAME = 'rs_auth_token';
 const CSRF_COOKIE_NAME = 'rs_csrf_token';
 const DEFAULT_IDLE_TIMEOUT_SECONDS = 15 * 60;
 
+function getIdleTimeoutSeconds() {
+  const configuredMinutes = Number(process.env.IDLE_TIMEOUT_MINUTES || 15);
+  const configuredSeconds = configuredMinutes * 60;
+  return Number.isFinite(configuredSeconds) && configuredSeconds > 0
+    ? configuredSeconds
+    : DEFAULT_IDLE_TIMEOUT_SECONDS;
+}
+
 function getJwtSecret() {
   const secret = process.env.JWT_SECRET;
   if (!secret || secret.trim().length < 16) {
@@ -155,10 +163,7 @@ async function authenticateToken(req, res, next) {
       });
     }
 
-    const idleTimeoutSeconds = Number(process.env.IDLE_TIMEOUT_MINUTES || 15) * 60;
-    const effectiveTimeout = Number.isFinite(idleTimeoutSeconds) && idleTimeoutSeconds > 0
-      ? idleTimeoutSeconds
-      : DEFAULT_IDLE_TIMEOUT_SECONDS;
+    const effectiveTimeout = getIdleTimeoutSeconds();
     if (Number(session.idle_seconds) > effectiveTimeout) {
       await db.execute(
         'UPDATE user_sessions SET revoked_at = CURRENT_TIMESTAMP WHERE session_id = ? AND revoked_at IS NULL',
@@ -166,7 +171,9 @@ async function authenticateToken(req, res, next) {
       );
       return res.status(401).json({
         code: 'IDLE_TIMEOUT',
-        message: 'Sesi Anda berakhir karena tidak ada aktivitas selama 15 menit.',
+        message: `Sesi Anda berakhir karena tidak ada aktivitas selama ${
+          Math.ceil(effectiveTimeout / 60)
+        } menit.`,
       });
     }
 
@@ -258,6 +265,7 @@ module.exports = {
   getCsrfTokenFromRequest,
   getSessionIdFromToken,
   getJwtSecret,
+  getIdleTimeoutSeconds,
   hashToken,
   getTokenFromRequest,
   authenticateToken,
