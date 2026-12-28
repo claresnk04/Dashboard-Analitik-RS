@@ -14,24 +14,24 @@ ALTER TABLE public.transaksi_logistik_audit OWNER TO dashboard_audit_owner;
 
 -- 3. Ubah function trigger audit menjadi SECURITY DEFINER + kunci search_path
 -- (Sesuaikan nama function persis dengan yang ada di database kamu)
-ALTER FUNCTION public.fn_audit_kunjungan_harian()
+ALTER FUNCTION public.audit_kunjungan_harian_changes()
   OWNER TO dashboard_audit_owner;
-ALTER FUNCTION public.fn_audit_kunjungan_harian()
+ALTER FUNCTION public.audit_kunjungan_harian_changes()
   SECURITY DEFINER SET search_path = public, pg_temp;
 
-ALTER FUNCTION public.fn_audit_tempat_tidur()
+ALTER FUNCTION public.audit_tempat_tidur_changes()
   OWNER TO dashboard_audit_owner;
-ALTER FUNCTION public.fn_audit_tempat_tidur()
+ALTER FUNCTION public.audit_tempat_tidur_changes()
   SECURITY DEFINER SET search_path = public, pg_temp;
 
-ALTER FUNCTION public.fn_audit_logistik_obat()
+ALTER FUNCTION public.audit_logistik_obat_changes()
   OWNER TO dashboard_audit_owner;
-ALTER FUNCTION public.fn_audit_logistik_obat()
+ALTER FUNCTION public.audit_logistik_obat_changes()
   SECURITY DEFINER SET search_path = public, pg_temp;
 
-ALTER FUNCTION public.fn_audit_transaksi_logistik()
+ALTER FUNCTION public.audit_transaksi_logistik_changes()
   OWNER TO dashboard_audit_owner;
-ALTER FUNCTION public.fn_audit_transaksi_logistik()
+ALTER FUNCTION public.audit_transaksi_logistik_changes()
   SECURITY DEFINER SET search_path = public, pg_temp;
 
 -- 4. Cabut semua akses mutasi dari dashboard_app dan PUBLIC
