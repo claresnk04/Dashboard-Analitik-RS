@@ -5,6 +5,8 @@ const securityConfig = loadSecurityConfig();
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
+const db = require('./config/db');
+const { startSessionCleanupJob } = require('./jobs/sessionCleanup');
 const authRoutes = require('./routes/auth');
 const berandaRoutes = require('./routes/beranda');
 const farmasiRoutes = require('./routes/farmasi');
@@ -14,6 +16,7 @@ const { requireCsrfToken } = require('./middleware/auth');
 const app = express();
 const PORT = Number(process.env.PORT) || 5000;
 const { allowedOrigins, isProduction, trustProxy } = securityConfig;
+const sessionCleanupJob = startSessionCleanupJob(db);
 
 if (trustProxy !== false) {
   app.set('trust proxy', trustProxy);

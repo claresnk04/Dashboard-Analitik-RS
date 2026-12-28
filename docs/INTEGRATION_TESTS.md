@@ -37,3 +37,4 @@ Test mencakup:
 - session `revoked_at`;
 - token lama menghasilkan `SESSION_REVOKED`;
 - idle timeout menghasilkan `IDLE_TIMEOUT`.
+- session cleanup mempertahankan sesi aktif dan sesi dalam masa retensi audit.
