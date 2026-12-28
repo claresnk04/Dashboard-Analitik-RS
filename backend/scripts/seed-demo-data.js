@@ -1,5 +1,12 @@
 require('dotenv').config();
 
+if (process.env.MIGRATION_DB_USER) {
+  process.env.DB_HOST = process.env.MIGRATION_DB_HOST || process.env.DB_HOST;
+  process.env.DB_PORT = process.env.MIGRATION_DB_PORT || process.env.DB_PORT;
+  process.env.DB_USER = process.env.MIGRATION_DB_USER;
+  process.env.DB_PASSWORD = process.env.MIGRATION_DB_PASSWORD || process.env.DB_PASSWORD;
+  process.env.DB_NAME = process.env.MIGRATION_DB_NAME || process.env.DB_NAME;
+}
 const db = require('../src/config/db');
 
 async function seedDemoData() {
