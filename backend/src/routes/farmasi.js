@@ -4,6 +4,56 @@ const { authenticateToken, authorizeRoles } = require('../middleware/auth');
 const { sendCriticalPushNotification } = require('../services/push-notifications');
 
 const router = express.Router();
+const TRANSACTION_PAGE_SIZE_DEFAULT = 20;
+const TRANSACTION_PAGE_SIZE_MAX = 100;
+const TRANSACTION_SELECT = `
+       SELECT t.id_transaksi, t.id_item, l.nama_item, l.satuan,
+              t.tanggal, t.jenis, t.jumlah, t.keterangan,
+              t.created_at, t.created_by, t.updated_at, t.updated_by
+       FROM transaksi_logistik t
+       INNER JOIN logistik_obat l ON l.id_item = t.id_item`;
+
+function parseTransactionPagination(query = {}) {
+  const rawPage = query.page === undefined ? 1 : Number(query.page);
+  const rawPageSize = query.page_size === undefined
+    ? TRANSACTION_PAGE_SIZE_DEFAULT
+    : Number(query.page_size);
+
+  if (
+    !Number.isInteger(rawPage)
+    || rawPage < 1
+    || !Number.isInteger(rawPageSize)
+    || rawPageSize < 1
+    || rawPageSize > TRANSACTION_PAGE_SIZE_MAX
+  ) {
+    return null;
+  }
+
+  return {
+    page: rawPage,
+    pageSize: rawPageSize,
+    offset: (rawPage - 1) * rawPageSize,
+  };
+}
+
+function getTransactionFilter(query = {}) {
+  const whereClauses = ["t.jenis = 'masuk'"];
+  const params = [];
+
+  if (query.id_item !== undefined && query.id_item !== '') {
+    const idItem = Number(query.id_item);
+    if (!Number.isInteger(idItem) || idItem <= 0) {
+      return { error: 'Filter id_item tidak valid.' };
+    }
+    params.push(idItem);
+    whereClauses.push(`t.id_item = $${params.length}`);
+  }
+
+  return {
+    whereSql: `WHERE ${whereClauses.join(' AND ')}`,
+    params,
+  };
+}
 
 function resolvePetugas(req) {
   const raw = typeof req.body?.petugas === 'string' ? req.body.petugas.trim() : '';
