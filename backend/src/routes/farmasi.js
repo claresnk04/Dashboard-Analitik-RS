@@ -103,7 +103,7 @@ router.post('/add', authorizeRoles('farmasi', 'admin_it'), async (req, res) => {
   const kategori = String(req.body?.kategori || '').trim().toLowerCase();
   const satuan = String(req.body?.satuan || '').trim();
   const jumlah = Number(req.body?.jumlah ?? 0);
-  const bufferStock = Number(req.body?.buffer_stock ?? req.body?.stock_threshold ?? 0);
+  const stockThreshold = Number(req.body?.stock_threshold ?? 0);
   const petugas = resolvePetugas(req);
 
   if (!namaItem || namaItem.length > 150) {
@@ -118,8 +118,8 @@ router.post('/add', authorizeRoles('farmasi', 'admin_it'), async (req, res) => {
   if (!Number.isInteger(jumlah) || jumlah < 0) {
     return res.status(400).json({ message: 'Jumlah stok awal harus bilangan bulat >= 0.' });
   }
-  if (!Number.isInteger(bufferStock) || bufferStock < 0) {
-    return res.status(400).json({ message: 'Buffer stock harus bilangan bulat >= 0.' });
+  if (!Number.isInteger(stockThreshold) || stockThreshold < 0) {
+    return res.status(400).json({ message: 'Batas stok minimum harus bilangan bulat >= 0.' });
   }
 
   let connection;
@@ -135,7 +135,7 @@ router.post('/add', authorizeRoles('farmasi', 'admin_it'), async (req, res) => {
        VALUES ($1, $2, $3, $4, $5, $6, $6, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
        RETURNING id_item, nama_item, kategori, satuan, jumlah, stock_threshold,
                  created_at, created_by, updated_at, updated_by`,
-      [namaItem, kategori, satuan, jumlah, bufferStock, petugas]
+      [namaItem, kategori, satuan, jumlah, stockThreshold, petugas]
     );
     created = rows[0];
 
@@ -148,8 +148,8 @@ router.post('/add', authorizeRoles('farmasi', 'admin_it'), async (req, res) => {
       );
     }
 
-    if (jumlah <= bufferStock && bufferStock > 0) {
-      const message = `Stok ${namaItem} ${jumlah}/${bufferStock} ${satuan}|Di bawah buffer stock.`;
+    if (jumlah <= stockThreshold && stockThreshold > 0) {
+      const message = `Stok ${namaItem} ${jumlah}/${stockThreshold} ${satuan}|Di bawah batas stok minimum.`;
       await connection.execute(
         `INSERT INTO notifikasi_kritis (id_poli, kategori, pesan, level, status_baca)
          VALUES (NULL, 'stok', $1, 'kritis', FALSE)`,
@@ -183,9 +183,9 @@ router.post('/add', authorizeRoles('farmasi', 'admin_it'), async (req, res) => {
 router.put('/add/:id', authorizeRoles('farmasi', 'admin_it'), async (req, res) => {
   const idItem = Number(req.params.id);
   const jumlah = Number(req.body?.jumlah);
-  const rawBuffer = req.body?.buffer_stock ?? req.body?.stock_threshold;
-  const hasBufferUpdate = rawBuffer !== undefined && rawBuffer !== null && rawBuffer !== '';
-  const bufferStock = hasBufferUpdate ? Number(rawBuffer) : null;
+  const rawThreshold = req.body?.stock_threshold;
+  const hasThresholdUpdate = rawThreshold !== undefined && rawThreshold !== null && rawThreshold !== '';
+  const stockThreshold = hasThresholdUpdate ? Number(rawThreshold) : null;
   const petugas = resolvePetugas(req);
 
   if (!Number.isInteger(idItem) || idItem <= 0) {
@@ -194,8 +194,8 @@ router.put('/add/:id', authorizeRoles('farmasi', 'admin_it'), async (req, res) =
   if (!Number.isInteger(jumlah) || jumlah < 0) {
     return res.status(400).json({ message: 'Jumlah stok harus berupa bilangan bulat >= 0.' });
   }
-  if (hasBufferUpdate && (!Number.isInteger(bufferStock) || bufferStock < 0)) {
-    return res.status(400).json({ message: 'Buffer stock harus berupa bilangan bulat >= 0.' });
+  if (hasThresholdUpdate && (!Number.isInteger(stockThreshold) || stockThreshold < 0)) {
+    return res.status(400).json({ message: 'Batas stok minimum harus berupa bilangan bulat >= 0.' });
   }
 
   let connection;
@@ -227,7 +227,7 @@ router.put('/add/:id', authorizeRoles('farmasi', 'admin_it'), async (req, res) =
        WHERE id_item = $4
        RETURNING id_item, nama_item, kategori, satuan, jumlah, stock_threshold,
                  created_at, created_by, updated_at, updated_by`,
-      [jumlah, bufferStock, petugas, idItem]
+      [jumlah, stockThreshold, petugas, idItem]
     );
     updated = rows[0];
 
@@ -251,7 +251,7 @@ router.put('/add/:id', authorizeRoles('farmasi', 'admin_it'), async (req, res) =
     }
 
     if (previousQty > nextThreshold && jumlah <= nextThreshold) {
-      const message = `Stok ${updated.nama_item} ${jumlah}/${nextThreshold} ${updated.satuan}|Di bawah buffer stock.`;
+      const message = `Stok ${updated.nama_item} ${jumlah}/${nextThreshold} ${updated.satuan}|Di bawah batas stok minimum.`;
       await connection.execute(
         `INSERT INTO notifikasi_kritis (id_poli, kategori, pesan, level, status_baca)
          VALUES (NULL, 'stok', $1, 'kritis', FALSE)`,

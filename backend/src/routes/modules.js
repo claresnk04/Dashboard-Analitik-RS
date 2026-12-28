@@ -974,7 +974,7 @@ async function applyStockQuantity(connection, item, quantity, petugas = 'Unknown
   }
 
   if (previous > threshold && quantity <= threshold) {
-    const message = `Stok ${item.nama_item} ${quantity}/${threshold} ${item.satuan}|Di bawah buffer stock.`;
+    const message = `Stok ${item.nama_item} ${quantity}/${threshold} ${item.satuan}|Di bawah batas stok minimum.`;
     await insertCriticalNotification(connection, {
       id_poli: null,
       kategori: 'stok',

@@ -14,8 +14,8 @@ export default function ModalStokObat({
   editingItem,
   draftJumlah,
   setDraftJumlah,
-  draftBuffer,
-  setDraftBuffer,
+  draftThreshold,
+  setDraftThreshold,
   onUpdateStock,
   buyForm,
   setBuyForm,
@@ -177,17 +177,17 @@ export default function ModalStokObat({
                 />
               </div>
               <div>
-                 <label className="form-label" htmlFor="new-item-buffer">Batas Stok Minimum</label>
+                  <label className="form-label" htmlFor="new-item-threshold">Batas Stok Minimum</label>
                 <input
-                  id="new-item-buffer"
+                  id="new-item-threshold"
                   type="number"
                   min="0"
                   step="1"
                   className="form-input stock-modal-input"
-                  value={newItemForm.buffer_stock}
+                  value={newItemForm.stock_threshold}
                   onChange={(event) => setNewItemForm((current) => ({
                     ...current,
-                    buffer_stock: event.target.value,
+                    stock_threshold: event.target.value,
                   }))}
                   required
                 />
@@ -211,7 +211,7 @@ export default function ModalStokObat({
           <form
             onSubmit={(event) => {
               event.preventDefault();
-              onUpdateStock(editingItem, draftJumlah, draftBuffer);
+              onUpdateStock(editingItem, draftJumlah, draftThreshold);
             }}
             className="farmasi-modal-form"
           >
@@ -233,17 +233,17 @@ export default function ModalStokObat({
               />
             </div>
             <div>
-              <label className="form-label" htmlFor="edit-buffer-stock">
+               <label className="form-label" htmlFor="edit-stock-threshold">
                  Batas Stok Minimum ({editingItem.satuan})
               </label>
               <input
-                id="edit-buffer-stock"
+                 id="edit-stock-threshold"
                 type="number"
                 min="0"
                 step="1"
                 className="form-input stock-modal-input"
-                value={draftBuffer}
-                onChange={(event) => setDraftBuffer(event.target.value)}
+                 value={draftThreshold}
+                 onChange={(event) => setDraftThreshold(event.target.value)}
                 disabled={isSaving}
               />
             </div>

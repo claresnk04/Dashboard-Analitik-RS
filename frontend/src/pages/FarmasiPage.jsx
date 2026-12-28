@@ -34,9 +34,9 @@ const TRANSACTION_PAGE_SIZE = 20;
 
 function getStockStatus(item) {
   const quantity = Number(item.jumlah);
-  const bufferStock = Number(item.stock_threshold);
-  if (quantity <= bufferStock) return 'kritis';
-  if (quantity <= bufferStock * 1.5) return 'waspada';
+  const thresholdStock = Number(item.stock_threshold);
+  if (quantity <= thresholdStock) return 'kritis';
+  if (quantity <= thresholdStock * 1.5) return 'waspada';
   return 'aman';
 }
 
@@ -86,10 +86,10 @@ export default function FarmasiPage() {
   const [notice, setNotice] = useState('');
   const [modalTab, setModalTab] = useState('add');
 
-  // Modal UPDATE ADD (opname / edit stok & buffer stock)
+  // Modal UPDATE ADD (opname / edit stok & batas stok minimum)
   const [editingItem, setEditingItem] = useState(null);
   const [draftJumlah, setDraftJumlah] = useState('');
-  const [draftBuffer, setDraftBuffer] = useState('');
+  const [draftThreshold, setDraftThreshold] = useState('');
 
   // Modal CREATE ADD (item baru)
   const [showNewItemModal, setShowNewItemModal] = useState(false);
@@ -98,7 +98,7 @@ export default function FarmasiPage() {
     kategori: 'obat',
     satuan: 'strip',
     jumlah: '0',
-    buffer_stock: '10',
+    stock_threshold: '10',
   });
 
   // Modal CREATE BUY (pembelian / restok)
@@ -209,7 +209,7 @@ export default function FarmasiPage() {
       kategori: 'obat',
       satuan: 'strip',
       jumlah: '0',
-      buffer_stock: '10',
+      stock_threshold: '10',
     });
     setShowNewItemModal(true);
   };
@@ -256,13 +256,13 @@ export default function FarmasiPage() {
     const namaItem = newItemForm.nama_item.trim();
     const satuan = newItemForm.satuan.trim();
     const jumlah = Number(newItemForm.jumlah);
-    const bufferStock = Number(newItemForm.buffer_stock);
+    const thresholdStock = Number(newItemForm.stock_threshold);
 
     if (!namaItem || !satuan) {
       setModalError('Nama obat/alat dan satuan wajib diisi.');
       return;
     }
-    if (!Number.isInteger(jumlah) || jumlah < 0 || !Number.isInteger(bufferStock) || bufferStock < 0) {
+    if (!Number.isInteger(jumlah) || jumlah < 0 || !Number.isInteger(thresholdStock) || thresholdStock < 0) {
       setModalError('Stok awal dan batas stok minimum harus berupa bilangan bulat >= 0.');
       return;
     }
@@ -276,7 +276,7 @@ export default function FarmasiPage() {
         kategori: newItemForm.kategori,
         satuan,
         jumlah,
-        buffer_stock: bufferStock,
+        stock_threshold: thresholdStock,
         petugas: activePetugas,
       });
       setShowNewItemModal(false);
@@ -285,7 +285,7 @@ export default function FarmasiPage() {
         kategori: 'obat',
         satuan: 'strip',
         jumlah: '0',
-        buffer_stock: '10',
+        stock_threshold: '10',
       });
       setNotice(data.push?.warning
         ? `Obat/alat ditambahkan, tetapi notifikasi belum terkirim: ${data.push.warning}`
@@ -304,7 +304,7 @@ export default function FarmasiPage() {
   };
 
   // 2. UPDATE ADD (dipakai tombol -/+ dan modal Edit Stok)
-  const updateStock = async (item, quantity, nextBufferStock = undefined) => {
+  const updateStock = async (item, quantity, nextStockThreshold = undefined) => {
     const parsed = Number(quantity);
     if (!Number.isInteger(parsed) || parsed < 0) {
       setModalError('Jumlah stok harus berupa bilangan bulat >= 0.');
@@ -312,13 +312,13 @@ export default function FarmasiPage() {
     }
 
     const payload = { jumlah: parsed, petugas: activePetugas };
-    if (nextBufferStock !== undefined && nextBufferStock !== '') {
-      const parsedBuffer = Number(nextBufferStock);
-      if (!Number.isInteger(parsedBuffer) || parsedBuffer < 0) {
+    if (nextStockThreshold !== undefined && nextStockThreshold !== '') {
+      const parsedThreshold = Number(nextStockThreshold);
+      if (!Number.isInteger(parsedThreshold) || parsedThreshold < 0) {
         setModalError('Batas stok minimum harus berupa bilangan bulat >= 0.');
         return false;
       }
-      payload.buffer_stock = parsedBuffer;
+      payload.stock_threshold = parsedThreshold;
     }
 
     setSavingId(item.id_item);
@@ -598,7 +598,7 @@ export default function FarmasiPage() {
     setEditingTrx(null);
     setEditingItem(item);
     setDraftJumlah(String(item.jumlah));
-    setDraftBuffer(String(item.stock_threshold));
+    setDraftThreshold(String(item.stock_threshold));
     setModalError('');
   };
 
@@ -983,8 +983,8 @@ export default function FarmasiPage() {
           editingItem={editingItem}
           draftJumlah={draftJumlah}
           setDraftJumlah={setDraftJumlah}
-          draftBuffer={draftBuffer}
-          setDraftBuffer={setDraftBuffer}
+          draftThreshold={draftThreshold}
+          setDraftThreshold={setDraftThreshold}
           onUpdateStock={updateStock}
           buyForm={buyForm}
           setBuyForm={setBuyForm}
