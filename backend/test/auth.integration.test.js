@@ -86,13 +86,17 @@ test(
       process.env.DB_PASSWORD = process.env.TEST_DB_PASSWORD;
     }
 
-    const app = require('../src/server');
-    const appDb = require('../src/config/db');
-    const client = await createClient();
     const originalIdleTimeout = process.env.IDLE_TIMEOUT_MINUTES;
     const email = `integration-${Date.now()}-${crypto.randomBytes(4).toString('hex')}@example.test`;
     const password = `Integration-${crypto.randomBytes(12).toString('hex')}`;
     const passwordHash = await bcrypt.hash(password, 4);
+    const originalLoginRateLimitMax = process.env.LOGIN_RATE_LIMIT_MAX;
+    const originalLoginRateLimitWindowMs = process.env.LOGIN_RATE_LIMIT_WINDOW_MS;
+    process.env.LOGIN_RATE_LIMIT_MAX = '2';
+    process.env.LOGIN_RATE_LIMIT_WINDOW_MS = '60000';
+    const app = require('../src/server');
+    const appDb = require('../src/config/db');
+    const client = await createClient();
     let server;
 
     try {
@@ -218,11 +222,44 @@ test(
         [idleSessionId]
       );
       assert.ok(idleSessionResult.rows[0]?.revoked_at);
+
+      const firstFailedLogin = await fetch(`${baseUrl}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password: `${password}-salah` }),
+      });
+      assert.equal(firstFailedLogin.status, 401);
+
+      const secondFailedLogin = await fetch(`${baseUrl}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password: `${password}-salah` }),
+      });
+      assert.equal(secondFailedLogin.status, 401);
+
+      const rateLimitedLogin = await fetch(`${baseUrl}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password: `${password}-salah` }),
+      });
+      assert.equal(rateLimitedLogin.status, 429);
+      assert.equal((await rateLimitedLogin.json()).code, 'LOGIN_RATE_LIMITED');
+      assert.ok(Number(rateLimitedLogin.headers.get('retry-after')) > 0);
     } finally {
       if (originalIdleTimeout === undefined) {
         delete process.env.IDLE_TIMEOUT_MINUTES;
       } else {
         process.env.IDLE_TIMEOUT_MINUTES = originalIdleTimeout;
+      }
+      if (originalLoginRateLimitMax === undefined) {
+        delete process.env.LOGIN_RATE_LIMIT_MAX;
+      } else {
+        process.env.LOGIN_RATE_LIMIT_MAX = originalLoginRateLimitMax;
+      }
+      if (originalLoginRateLimitWindowMs === undefined) {
+        delete process.env.LOGIN_RATE_LIMIT_WINDOW_MS;
+      } else {
+        process.env.LOGIN_RATE_LIMIT_WINDOW_MS = originalLoginRateLimitWindowMs;
       }
       if (server) await new Promise((resolve) => server.close(resolve));
       await client.query('DELETE FROM users WHERE email = $1', [email]);
