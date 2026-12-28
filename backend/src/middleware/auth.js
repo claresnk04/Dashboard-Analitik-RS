@@ -1,6 +1,7 @@
 const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
 const db = require('../config/db');
+const { getCookieConfig, getValidatedJwtSecret } = require('../config/env');
 
 const VALID_ROLES = ['manajemen', 'farmasi', 'pelayanan_igd', 'admin_it'];
 const AUTH_COOKIE_NAME = 'rs_auth_token';
@@ -16,11 +17,7 @@ function getIdleTimeoutSeconds() {
 }
 
 function getJwtSecret() {
-  const secret = process.env.JWT_SECRET;
-  if (!secret || secret.trim().length < 16) {
-    throw new Error('JWT_SECRET belum dikonfigurasi dengan benar (minimal 16 karakter).');
-  }
-  return secret;
+  return getValidatedJwtSecret(process.env);
 }
 
 function parseCookies(cookieHeader = '') {
@@ -41,12 +38,7 @@ function parseCookies(cookieHeader = '') {
 }
 
 function getCookieOptions() {
-  const sameSite = String(process.env.AUTH_COOKIE_SAMESITE || 'Lax').toLowerCase();
-  const safeSameSite = ['strict', 'lax', 'none'].includes(sameSite) ? sameSite : 'lax';
-  const secure = process.env.AUTH_COOKIE_SECURE === 'true'
-    || process.env.NODE_ENV === 'production'
-    || safeSameSite === 'none';
-  return { sameSite: safeSameSite, secure };
+  return getCookieConfig(process.env);
 }
 
 function serializeCookie(name, value, { httpOnly = false, maxAge } = {}) {

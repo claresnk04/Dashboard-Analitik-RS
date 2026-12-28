@@ -1,5 +1,7 @@
 require('dotenv').config();
 
+const { loadSecurityConfig } = require('./config/env');
+const securityConfig = loadSecurityConfig();
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
@@ -11,11 +13,11 @@ const { requireCsrfToken } = require('./middleware/auth');
 
 const app = express();
 const PORT = Number(process.env.PORT) || 5000;
+const { allowedOrigins, isProduction, trustProxy } = securityConfig;
 
-const allowedOrigins = (process.env.CORS_ORIGIN || 'http://localhost:5173,http://127.0.0.1:5173')
-  .split(',')
-  .map((origin) => origin.trim())
-  .filter(Boolean);
+if (trustProxy !== false) {
+  app.set('trust proxy', trustProxy);
+}
 
 app.use(
   cors({
@@ -36,7 +38,6 @@ app.use(
 
 app.use(express.json({ limit: '1mb' }));
 
-const isProduction = process.env.NODE_ENV === 'production';
 app.use(helmet({
   contentSecurityPolicy: {
     directives: {
