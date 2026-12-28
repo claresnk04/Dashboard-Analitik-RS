@@ -71,6 +71,13 @@ async function sendPushSafely(payload) {
   }
 }
 
+async function setAuditActor(connection, actor) {
+  await connection.execute(
+    `SELECT set_config('app.audit_user', ?, TRUE)`,
+    [actor || 'database']
+  );
+}
+
 router.use(authenticateToken);
 
 // Riwayat transaksi pembelian / masuk untuk fitur update buy
@@ -178,6 +185,7 @@ router.post('/add', authorizeRoles('farmasi', 'admin_it'), async (req, res) => {
   try {
     connection = await db.getConnection();
     await connection.beginTransaction();
+    await setAuditActor(connection, petugas);
 
     const [rows] = await connection.execute(
       `INSERT INTO logistik_obat
@@ -254,6 +262,7 @@ router.put('/add/:id', authorizeRoles('farmasi', 'admin_it'), async (req, res) =
   try {
     connection = await db.getConnection();
     await connection.beginTransaction();
+    await setAuditActor(connection, petugas);
 
     const [oldRows] = await connection.execute(
       `SELECT id_item, nama_item, satuan, jumlah, stock_threshold
@@ -351,6 +360,7 @@ router.post('/buy', authorizeRoles('farmasi', 'admin_it'), async (req, res) => {
   try {
     connection = await db.getConnection();
     await connection.beginTransaction();
+    await setAuditActor(connection, petugas);
 
     const [itemRows] = await connection.execute(
       `SELECT id_item, jumlah FROM logistik_obat WHERE id_item = $1 FOR UPDATE`,
@@ -427,6 +437,7 @@ router.put('/buy/:id_transaksi', authorizeRoles('farmasi', 'admin_it'), async (r
   try {
     connection = await db.getConnection();
     await connection.beginTransaction();
+    await setAuditActor(connection, petugas);
 
     const [oldRows] = await connection.execute(
       `SELECT id_transaksi, id_item, jenis, jumlah

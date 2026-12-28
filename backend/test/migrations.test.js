@@ -18,7 +18,7 @@ test('migration PostgreSQL memiliki versi unik dan urutan jelas', () => {
   const versions = names.map((name) => name.slice(0, 3));
   assert.equal(new Set(versions).size, versions.length);
   assert.deepEqual(versions, [...versions].sort());
-  assert.ok(names.length >= 6);
+  assert.ok(names.length >= 8);
 });
 
 test('migration executable tidak memakai sintaks MySQL legacy', () => {
@@ -39,4 +39,14 @@ test('migration runner memiliki checksum, transaction, dan advisory lock', () =>
   assert.match(runner, /COMMIT/);
   assert.match(runner, /ROLLBACK/);
   assert.match(runner, /duplicateVersions/);
+});
+
+test('migration Farmasi memiliki tabel audit dan trigger perubahan', () => {
+  const migrationPath = path.join(MIGRATIONS_DIR, '007_add_farmasi_audit.sql');
+  const migration = fs.readFileSync(migrationPath, 'utf8');
+  assert.match(migration, /CREATE TABLE IF NOT EXISTS logistik_obat_audit/);
+  assert.match(migration, /CREATE TABLE IF NOT EXISTS transaksi_logistik_audit/);
+  assert.match(migration, /trg_logistik_obat_audit/);
+  assert.match(migration, /trg_transaksi_logistik_audit/);
+  assert.match(migration, /AFTER INSERT OR UPDATE OR DELETE/);
 });

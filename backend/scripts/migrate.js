@@ -41,7 +41,7 @@ function getMigrationFiles() {
       const match = name.match(MIGRATION_FILE_PATTERN);
       if (!match) return null;
       const filePath = path.join(MIGRATIONS_DIR, name);
-      const content = fs.readFileSync(filePath);
+      const content = fs.readFileSync(filePath, 'utf8');
       return {
         version: match[1],
         name,
@@ -156,6 +156,8 @@ async function assertBaselineDatabase(client) {
     'kunjungan_harian_audit',
     'tempat_tidur',
     'tempat_tidur_audit',
+    'logistik_obat_audit',
+    'transaksi_logistik_audit',
     'user_sessions',
   ];
   const missingTables = [];
@@ -173,10 +175,15 @@ async function assertBaselineDatabase(client) {
   const triggerResult = await client.query(
     `SELECT COUNT(*)::int AS total
      FROM pg_trigger
-     WHERE tgname IN ('trg_kunjungan_harian_audit', 'trg_tempat_tidur_audit')
+      WHERE tgname IN (
+        'trg_kunjungan_harian_audit',
+        'trg_tempat_tidur_audit',
+        'trg_logistik_obat_audit',
+        'trg_transaksi_logistik_audit'
+      )
        AND NOT tgisinternal`
   );
-  if (Number(triggerResult.rows[0].total) < 2) {
+  if (Number(triggerResult.rows[0].total) < 4) {
     throw new Error('Trigger audit belum lengkap. Jalankan migration 006 sebelum membuat baseline.');
   }
 }

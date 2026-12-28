@@ -111,6 +111,16 @@ CREATE TABLE logistik_obat (
     updated_by VARCHAR(100)
 );
 
+CREATE TABLE logistik_obat_audit (
+    id_audit BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    id_item INTEGER,
+    aksi VARCHAR(20) NOT NULL CHECK (aksi IN ('tambah', 'ubah', 'hapus')),
+    data_lama JSONB,
+    data_baru JSONB,
+    dilakukan_oleh VARCHAR(100),
+    dilakukan_pada TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
 CREATE TABLE transaksi_logistik (
     id_transaksi INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     id_item INTEGER NOT NULL REFERENCES logistik_obat(id_item),
@@ -123,6 +133,17 @@ CREATE TABLE transaksi_logistik (
     created_by VARCHAR(100),
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_by VARCHAR(100)
+);
+
+CREATE TABLE transaksi_logistik_audit (
+    id_audit BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    id_transaksi INTEGER,
+    id_item INTEGER,
+    aksi VARCHAR(20) NOT NULL CHECK (aksi IN ('tambah', 'ubah', 'hapus')),
+    data_lama JSONB,
+    data_baru JSONB,
+    dilakukan_oleh VARCHAR(100),
+    dilakukan_pada TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE TABLE notifikasi_kritis (
@@ -156,6 +177,10 @@ CREATE INDEX idx_tempat_tidur_audit_waktu ON tempat_tidur_audit (dilakukan_pada 
 CREATE INDEX idx_tempat_tidur_audit_ruang_waktu ON tempat_tidur_audit (id_tt, dilakukan_pada DESC);
 CREATE INDEX idx_tempat_tidur_audit_unit_waktu ON tempat_tidur_audit (id_poli, dilakukan_pada DESC);
 CREATE INDEX idx_transaksi_item_tanggal ON transaksi_logistik (id_item, tanggal);
+CREATE INDEX idx_logistik_obat_audit_waktu ON logistik_obat_audit (dilakukan_pada DESC);
+CREATE INDEX idx_logistik_obat_audit_item ON logistik_obat_audit (id_item, dilakukan_pada DESC);
+CREATE INDEX idx_transaksi_logistik_audit_waktu ON transaksi_logistik_audit (dilakukan_pada DESC);
+CREATE INDEX idx_transaksi_logistik_audit_item ON transaksi_logistik_audit (id_item, dilakukan_pada DESC);
 CREATE INDEX idx_notifikasi_status_level ON notifikasi_kritis (status_baca, level, created_at DESC);
 
 -- Trigger audit juga mencatat perubahan yang dilakukan langsung melalui SQL.
@@ -214,6 +239,64 @@ BEGIN
 END;
 $$;
 
+CREATE OR REPLACE FUNCTION audit_logistik_obat_changes()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    IF TG_OP = 'INSERT' THEN
+        INSERT INTO logistik_obat_audit
+            (id_item, aksi, data_lama, data_baru, dilakukan_oleh)
+        VALUES
+            (NEW.id_item, 'tambah', NULL, TO_JSONB(NEW), audit_actor());
+        RETURN NEW;
+    END IF;
+
+    IF TG_OP = 'UPDATE' THEN
+        INSERT INTO logistik_obat_audit
+            (id_item, aksi, data_lama, data_baru, dilakukan_oleh)
+        VALUES
+            (NEW.id_item, 'ubah', TO_JSONB(OLD), TO_JSONB(NEW), audit_actor());
+        RETURN NEW;
+    END IF;
+
+    INSERT INTO logistik_obat_audit
+        (id_item, aksi, data_lama, data_baru, dilakukan_oleh)
+    VALUES
+        (OLD.id_item, 'hapus', TO_JSONB(OLD), NULL, audit_actor());
+    RETURN OLD;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION audit_transaksi_logistik_changes()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    IF TG_OP = 'INSERT' THEN
+        INSERT INTO transaksi_logistik_audit
+            (id_transaksi, id_item, aksi, data_lama, data_baru, dilakukan_oleh)
+        VALUES
+            (NEW.id_transaksi, NEW.id_item, 'tambah', NULL, TO_JSONB(NEW), audit_actor());
+        RETURN NEW;
+    END IF;
+
+    IF TG_OP = 'UPDATE' THEN
+        INSERT INTO transaksi_logistik_audit
+            (id_transaksi, id_item, aksi, data_lama, data_baru, dilakukan_oleh)
+        VALUES
+            (NEW.id_transaksi, NEW.id_item, 'ubah', TO_JSONB(OLD), TO_JSONB(NEW), audit_actor());
+        RETURN NEW;
+    END IF;
+
+    INSERT INTO transaksi_logistik_audit
+        (id_transaksi, id_item, aksi, data_lama, data_baru, dilakukan_oleh)
+    VALUES
+        (OLD.id_transaksi, OLD.id_item, 'hapus', TO_JSONB(OLD), NULL, audit_actor());
+    RETURN OLD;
+END;
+$$;
+
 DROP TRIGGER IF EXISTS trg_kunjungan_harian_audit ON kunjungan_harian;
 CREATE TRIGGER trg_kunjungan_harian_audit
 AFTER INSERT OR UPDATE ON kunjungan_harian
@@ -225,3 +308,15 @@ CREATE TRIGGER trg_tempat_tidur_audit
 AFTER UPDATE ON tempat_tidur
 FOR EACH ROW
 EXECUTE FUNCTION audit_tempat_tidur_changes();
+
+DROP TRIGGER IF EXISTS trg_logistik_obat_audit ON logistik_obat;
+CREATE TRIGGER trg_logistik_obat_audit
+AFTER INSERT OR UPDATE OR DELETE ON logistik_obat
+FOR EACH ROW
+EXECUTE FUNCTION audit_logistik_obat_changes();
+
+DROP TRIGGER IF EXISTS trg_transaksi_logistik_audit ON transaksi_logistik;
+CREATE TRIGGER trg_transaksi_logistik_audit
+AFTER INSERT OR UPDATE OR DELETE ON transaksi_logistik
+FOR EACH ROW
+EXECUTE FUNCTION audit_transaksi_logistik_changes();
