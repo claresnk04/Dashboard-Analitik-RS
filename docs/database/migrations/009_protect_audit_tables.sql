@@ -46,3 +46,16 @@ GRANT SELECT ON public.tempat_tidur_audit TO dashboard_app;
 GRANT SELECT ON public.logistik_obat_audit TO dashboard_app;
 GRANT SELECT ON public.transaksi_logistik_audit TO dashboard_app;
 
+-- Role, OWNER, dan SECURITY DEFINER sudah dijalankan sekali oleh superuser (postgres)
+
+-- Cabut semua akses mutasi dari dashboard_app dan PUBLIC
+REVOKE ALL ON public.kunjungan_harian_audit FROM dashboard_app, PUBLIC;
+REVOKE ALL ON public.tempat_tidur_audit FROM dashboard_app, PUBLIC;
+REVOKE ALL ON public.logistik_obat_audit FROM dashboard_app, PUBLIC;
+REVOKE ALL ON public.transaksi_logistik_audit FROM dashboard_app, PUBLIC;
+
+-- Berikan akses baca (SELECT) saja ke backend
+GRANT SELECT ON public.kunjungan_harian_audit TO dashboard_app;
+GRANT SELECT ON public.tempat_tidur_audit TO dashboard_app;
+GRANT SELECT ON public.logistik_obat_audit TO dashboard_app;
+GRANT SELECT ON public.transaksi_logistik_audit TO dashboard_app;
