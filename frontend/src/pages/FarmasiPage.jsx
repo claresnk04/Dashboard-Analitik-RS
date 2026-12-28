@@ -31,6 +31,7 @@ const INVENTORY_FILTERS = [
 ];
 
 const TRANSACTION_PAGE_SIZE = 20;
+const AUDIT_PAGE_SIZE = 20;
 
 function getStockStatus(item) {
   const quantity = Number(item.jumlah);
@@ -59,6 +60,11 @@ function wasTransactionEdited(transaction) {
   return Number.isFinite(createdAt) && Number.isFinite(updatedAt) && updatedAt !== createdAt;
 }
 
+function formatAuditSnapshot(value) {
+  if (value === null || value === undefined) return '—';
+  return JSON.stringify(value, null, 2);
+}
+
 function escapeCsvValue(value) {
   const text = value === null || value === undefined ? '' : String(value);
   return /[",\r\n]/.test(text)
@@ -78,6 +84,17 @@ export default function FarmasiPage() {
   const [loading, setLoading] = useState(true);
   const [trxLoading, setTrxLoading] = useState(false);
   const [transactionExporting, setTransactionExporting] = useState(false);
+  const [activeTab, setActiveTab] = useState('inventory');
+  const [auditRows, setAuditRows] = useState([]);
+  const [auditTotal, setAuditTotal] = useState(0);
+  const [auditPage, setAuditPage] = useState(1);
+  const [auditLoading, setAuditLoading] = useState(false);
+  const [auditError, setAuditError] = useState('');
+  const [auditFilters, setAuditFilters] = useState({
+    source: 'semua',
+    aksi: 'semua',
+    actor: '',
+  });
   const [error, setError] = useState('');
   const [modalError, setModalError] = useState('');
   const [search, setSearch] = useState('');
@@ -158,6 +175,34 @@ export default function FarmasiPage() {
     }
   }, []);
 
+  const loadAudit = useCallback(async (page = 1) => {
+    setAuditLoading(true);
+    setAuditError('');
+    try {
+      const { data } = await apiClient.get('/farmasi/audit', {
+        params: {
+          page,
+          page_size: AUDIT_PAGE_SIZE,
+          source: auditFilters.source,
+          aksi: auditFilters.aksi === 'semua' ? undefined : auditFilters.aksi,
+          actor: auditFilters.actor.trim() || undefined,
+        },
+      });
+      setAuditRows(Array.isArray(data?.items) ? data.items : []);
+      setAuditTotal(Number.isInteger(data?.total) ? data.total : 0);
+      setAuditPage(Number.isInteger(data?.page) ? data.page : page);
+    } catch (err) {
+      if (err.response?.status === 401) return;
+      setAuditError(
+        !err.response
+          ? 'Gagal terhubung ke server, coba lagi.'
+          : err.response.data?.message || 'Gagal memuat audit Farmasi.'
+      );
+    } finally {
+      setAuditLoading(false);
+    }
+  }, [auditFilters]);
+
   const reloadAll = useCallback(async () => {
     await Promise.all([loadFarmasi(), loadTransactions()]);
   }, [loadFarmasi, loadTransactions]);
@@ -165,6 +210,10 @@ export default function FarmasiPage() {
   useEffect(() => {
     reloadAll();
   }, [reloadAll]);
+
+  useEffect(() => {
+    if (activeTab === 'audit') loadAudit(1);
+  }, [activeTab, loadAudit]);
 
   const criticalCount = items.filter((item) => getStockStatus(item) === 'kritis').length;
   const totalQuantity = items.reduce((sum, item) => sum + (Number(item.jumlah) || 0), 0);
@@ -664,6 +713,38 @@ export default function FarmasiPage() {
         Data stok merupakan snapshot terkini; filter periode tidak mengubah persediaan.
       </p>
 
+      <div className="pharmacy-tabs" role="tablist" aria-label="Tampilan data Farmasi">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'inventory'}
+          className={activeTab === 'inventory' ? 'is-active' : ''}
+          onClick={() => setActiveTab('inventory')}
+        >
+          Persediaan
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'transactions'}
+          className={activeTab === 'transactions' ? 'is-active' : ''}
+          onClick={() => setActiveTab('transactions')}
+        >
+          Riwayat Restok
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'audit'}
+          className={activeTab === 'audit' ? 'is-active' : ''}
+          onClick={() => setActiveTab('audit')}
+        >
+          <History size={14} />
+          Audit Farmasi
+        </button>
+      </div>
+
+      {activeTab === 'inventory' && (
       <section className="pwa-section-card pharmacy-inventory-section">
         <div className="pwa-section-header pharmacy-table-heading">
           <div>
@@ -866,8 +947,10 @@ export default function FarmasiPage() {
           </p>
         )}
       </section>
+      )}
 
       {/* Riwayat restok (audit trail) */}
+      {activeTab === 'transactions' && (
       <section className="pwa-section-card pharmacy-inventory-section">
         <div className="pwa-section-header">
           <div>
@@ -969,6 +1052,153 @@ export default function FarmasiPage() {
           onPageChange={loadTransactions}
         />
       </section>
+      )}
+
+      {activeTab === 'audit' && (
+        <section className="pwa-section-card pharmacy-inventory-section">
+          <div className="pwa-section-header">
+            <div>
+              <span className="section-eyebrow">IMMUTABLE AUDIT TRAIL</span>
+              <h2 className="pwa-section-title">
+                <History size={15} style={{ verticalAlign: '-2px', marginRight: 6 }} />
+                Audit Farmasi
+              </h2>
+            </div>
+            <span className="table-count">{auditTotal} perubahan</span>
+          </div>
+
+          <div className="farmasi-audit-filters" aria-label="Filter audit Farmasi">
+            <label>
+              <span>Sumber</span>
+              <select
+                value={auditFilters.source}
+                onChange={(event) => setAuditFilters((current) => ({
+                  ...current,
+                  source: event.target.value,
+                }))}
+              >
+                <option value="semua">Semua</option>
+                <option value="master">Master stok</option>
+                <option value="transaksi">Transaksi restok</option>
+              </select>
+            </label>
+            <label>
+              <span>Aksi</span>
+              <select
+                value={auditFilters.aksi}
+                onChange={(event) => setAuditFilters((current) => ({
+                  ...current,
+                  aksi: event.target.value,
+                }))}
+              >
+                <option value="semua">Semua</option>
+                <option value="tambah">Tambah</option>
+                <option value="ubah">Ubah</option>
+                <option value="hapus">Hapus</option>
+              </select>
+            </label>
+            <label className="farmasi-audit-actor-filter">
+              <span>Actor</span>
+              <input
+                type="search"
+                value={auditFilters.actor}
+                onChange={(event) => setAuditFilters((current) => ({
+                  ...current,
+                  actor: event.target.value,
+                }))}
+                placeholder="Cari actor..."
+                maxLength={100}
+              />
+            </label>
+            <button
+              type="button"
+              className="btn-outline"
+              onClick={() => loadAudit(auditPage)}
+              disabled={auditLoading}
+            >
+              <RefreshCw size={14} className={auditLoading ? 'spin' : ''} />
+              Muat Ulang
+            </button>
+          </div>
+
+          {auditError && (
+            <div className="alert-box alert-box--danger" role="alert">
+              <AlertCircle size={16} />
+              <span>{auditError}</span>
+            </div>
+          )}
+
+          <div className="table-wrap">
+            <table className="data-table farmasi-audit-table">
+              <thead>
+                <tr>
+                  <th>Waktu</th>
+                  <th>Sumber</th>
+                  <th>Item</th>
+                  <th>Aksi</th>
+                  <th>Actor</th>
+                  <th>Perubahan</th>
+                </tr>
+              </thead>
+              <tbody>
+                {auditLoading ? (
+                  <tr>
+                    <td colSpan={6} className="table-state">Memuat audit Farmasi...</td>
+                  </tr>
+                ) : auditRows.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="table-state">Belum ada audit yang sesuai filter.</td>
+                  </tr>
+                ) : (
+                  auditRows.map((audit) => {
+                    const itemName = audit.nama_item
+                      || items.find((item) => item.id_item === audit.id_item)?.nama_item
+                      || `Item #${audit.id_item || '—'}`;
+                    return (
+                      <tr key={`${audit.sumber}-${audit.id_audit}`}>
+                        <td>{formatAuditTime(audit.dilakukan_pada) || '—'}</td>
+                        <td>{audit.sumber === 'master' ? 'Master stok' : 'Transaksi restok'}</td>
+                        <td className="table-primary-cell">
+                          {itemName}
+                          <small>ID item: {audit.id_item || '—'}</small>
+                        </td>
+                        <td>
+                          <span className={`audit-action audit-action--${audit.aksi}`}>
+                            {audit.aksi}
+                          </span>
+                        </td>
+                        <td>{audit.dilakukan_oleh || '—'}</td>
+                        <td>
+                          <details className="audit-change-details">
+                            <summary>Lihat snapshot</summary>
+                            <div className="audit-snapshot-grid">
+                              <div>
+                                <strong>Sebelum</strong>
+                                <pre>{formatAuditSnapshot(audit.data_lama)}</pre>
+                              </div>
+                              <div>
+                                <strong>Sesudah</strong>
+                                <pre>{formatAuditSnapshot(audit.data_baru)}</pre>
+                              </div>
+                            </div>
+                          </details>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+          <PaginationControls
+            page={auditPage}
+            pageCount={Math.max(1, Math.ceil(auditTotal / AUDIT_PAGE_SIZE))}
+            pageSize={AUDIT_PAGE_SIZE}
+            total={auditTotal}
+            onPageChange={loadAudit}
+          />
+        </section>
+      )}
 
       {canEdit && (showNewItemModal || editingItem || showBuyModal || editingTrx) && (
         <ModalStokObat

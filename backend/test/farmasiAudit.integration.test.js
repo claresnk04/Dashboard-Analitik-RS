@@ -29,7 +29,7 @@ test(
 
     const client = new Client(getDatabaseConfig());
     const email = `farmasi-audit-${Date.now()}-${crypto.randomBytes(4).toString('hex')}@example.test`;
-    const actor = 'Farmasi Audit Integration Test';
+    const actor = `Farmasi Audit Integration Test ${Date.now()}-${crypto.randomBytes(4).toString('hex')}`;
     let userId;
     let itemId;
     let transactionId;
@@ -111,6 +111,14 @@ test(
     } finally {
       if (client._connected) {
         await client.query('ROLLBACK').catch(() => {});
+        await client.query(
+          'DELETE FROM logistik_obat_audit WHERE dilakukan_oleh = $1',
+          [actor]
+        ).catch(() => {});
+        await client.query(
+          'DELETE FROM transaksi_logistik_audit WHERE dilakukan_oleh = $1',
+          [actor]
+        ).catch(() => {});
         if (userId) {
           await client.query('DELETE FROM users WHERE id_user = $1', [userId]);
         }

@@ -6,6 +6,23 @@ const { sendCriticalPushNotification } = require('../services/push-notifications
 const router = express.Router();
 const TRANSACTION_PAGE_SIZE_DEFAULT = 20;
 const TRANSACTION_PAGE_SIZE_MAX = 100;
+const FARMASI_AUDIT_SOURCE = `
+       SELECT id_audit, 'master' AS sumber, id_item, NULL::INTEGER AS id_transaksi,
+              aksi, data_lama, data_baru,
+              COALESCE(data_baru->>'nama_item', data_lama->>'nama_item') AS nama_item,
+              dilakukan_oleh, dilakukan_pada
+       FROM logistik_obat_audit
+       UNION ALL
+       SELECT id_audit, 'transaksi' AS sumber, id_item, id_transaksi,
+              aksi, data_lama, data_baru,
+              COALESCE(data_baru->>'nama_item', data_lama->>'nama_item') AS nama_item,
+              dilakukan_oleh, dilakukan_pada
+       FROM transaksi_logistik_audit`;
+const FARMASI_AUDIT_SELECT = `
+       SELECT audit.id_audit, audit.sumber, audit.id_item, audit.id_transaksi,
+              audit.aksi, audit.data_lama, audit.data_baru, audit.nama_item,
+              audit.dilakukan_oleh, audit.dilakukan_pada
+       FROM (${FARMASI_AUDIT_SOURCE}) audit`;
 const TRANSACTION_SELECT = `
        SELECT t.id_transaksi, t.id_item, l.nama_item, l.satuan,
               t.tanggal, t.jenis, t.jumlah, t.keterangan,
@@ -51,6 +68,71 @@ function getTransactionFilter(query = {}) {
 
   return {
     whereSql: `WHERE ${whereClauses.join(' AND ')}`,
+    params,
+  };
+}
+
+function parseFarmasiAuditPagination(query = {}) {
+  return parseTransactionPagination(query);
+}
+
+function getFarmasiAuditFilter(query = {}) {
+  const whereClauses = [];
+  const params = [];
+  const source = String(query.source || 'semua').trim().toLowerCase();
+
+  if (!['semua', 'master', 'transaksi'].includes(source)) {
+    return { error: 'Filter sumber audit tidak valid.' };
+  }
+  if (source !== 'semua') {
+    params.push(source);
+    whereClauses.push(`audit.sumber = $${params.length}`);
+  }
+
+  if (query.id_item !== undefined && query.id_item !== '') {
+    const idItem = Number(query.id_item);
+    if (!Number.isInteger(idItem) || idItem <= 0) {
+      return { error: 'Filter id_item audit tidak valid.' };
+    }
+    params.push(idItem);
+    whereClauses.push(`audit.id_item = $${params.length}`);
+  }
+
+  if (query.aksi !== undefined && query.aksi !== '') {
+    const aksi = String(query.aksi).trim().toLowerCase();
+    if (!['tambah', 'ubah', 'hapus'].includes(aksi)) {
+      return { error: 'Filter aksi audit tidak valid.' };
+    }
+    params.push(aksi);
+    whereClauses.push(`audit.aksi = $${params.length}`);
+  }
+
+  if (query.actor !== undefined && query.actor !== '') {
+    const actor = String(query.actor).trim();
+    if (actor.length > 100) {
+      return { error: 'Filter actor audit maksimal 100 karakter.' };
+    }
+    params.push(`%${actor}%`);
+    whereClauses.push(`audit.dilakukan_oleh ILIKE $${params.length}`);
+  }
+
+  for (const [key, operator] of [['from', '>='], ['to', '<']]) {
+    if (query[key] === undefined || query[key] === '') continue;
+    const date = String(query[key]).trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(`${date}T00:00:00Z`))) {
+      return { error: `Filter tanggal ${key} audit tidak valid.` };
+    }
+    params.push(date);
+    const placeholder = `$${params.length}`;
+    whereClauses.push(
+      key === 'to'
+        ? `audit.dilakukan_pada < (${placeholder}::date + INTERVAL '1 day')`
+        : `audit.dilakukan_pada ${operator} ${placeholder}::date`
+    );
+  }
+
+  return {
+    whereSql: whereClauses.length > 0 ? `WHERE ${whereClauses.join(' AND ')}` : '',
     params,
   };
 }
@@ -151,6 +233,55 @@ router.get('/transaksi/export', authorizeRoles('manajemen', 'farmasi', 'pelayana
   } catch (err) {
     console.error('Error export transaksi logistik:', err.message);
     return res.status(500).json({ message: 'Gagal menyiapkan export riwayat transaksi.' });
+  }
+});
+
+// Audit Farmasi read-only untuk seluruh role yang dapat membaca data Farmasi.
+router.get('/audit', authorizeRoles('manajemen', 'farmasi', 'pelayanan_igd', 'admin_it'), async (req, res) => {
+  try {
+    const pagination = parseFarmasiAuditPagination(req.query);
+    if (!pagination) {
+      return res.status(400).json({
+        message: `Parameter pagination tidak valid. page_size maksimal ${TRANSACTION_PAGE_SIZE_MAX}.`,
+      });
+    }
+
+    const filter = getFarmasiAuditFilter(req.query);
+    if (filter.error) {
+      return res.status(400).json({ message: filter.error });
+    }
+
+    const [countRows] = await db.query(
+       `SELECT COUNT(*)::int AS total
+        FROM (${FARMASI_AUDIT_SOURCE}) audit
+        ${filter.whereSql}`,
+      filter.params
+    );
+    const total = Number(countRows[0]?.total || 0);
+    const dataParams = [
+      ...filter.params,
+      pagination.pageSize,
+      pagination.offset,
+    ];
+
+    const [rows] = await db.query(
+      `${FARMASI_AUDIT_SELECT}
+       ${filter.whereSql}
+       ORDER BY audit.dilakukan_pada DESC, audit.id_audit DESC
+       LIMIT $${dataParams.length - 1} OFFSET $${dataParams.length}`,
+      dataParams
+    );
+
+    return res.json({
+      items: rows,
+      page: pagination.page,
+      page_size: pagination.pageSize,
+      total,
+      total_pages: Math.ceil(total / pagination.pageSize),
+    });
+  } catch (err) {
+    console.error('Error memuat audit Farmasi:', err.message);
+    return res.status(500).json({ message: 'Gagal memuat audit Farmasi.' });
   }
 });
 

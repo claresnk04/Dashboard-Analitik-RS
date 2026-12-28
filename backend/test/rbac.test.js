@@ -190,6 +190,13 @@ const routePolicies = [
     allowed: ALL_ROLES,
   },
   {
+    name: 'Audit Farmasi dapat dibaca semua role terkait',
+    file: 'farmasi.js',
+    method: 'get',
+    path: '/audit',
+    allowed: ALL_ROLES,
+  },
+  {
     name: 'Master Farmasi hanya dapat diedit farmasi/admin IT',
     file: 'farmasi.js',
     method: 'put',
@@ -295,6 +302,9 @@ test('Endpoint riwayat Farmasi memakai pagination dan export tidak dibatasi LIMI
   assert.match(farmasiRoutes, /page_size/);
   assert.match(farmasiRoutes, /total_pages/);
   assert.match(farmasiRoutes, /router\.get\(['"]\/transaksi\/export['"]/);
+  assert.match(farmasiRoutes, /router\.get\(['"]\/audit['"]/);
+  assert.match(farmasiRoutes, /logistik_obat_audit/);
+  assert.match(farmasiRoutes, /transaksi_logistik_audit/);
   assert.doesNotMatch(farmasiRoutes, /LIMIT\s+100\b/);
 });
 
