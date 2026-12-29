@@ -51,8 +51,8 @@ export default function PatientTrendChart({ data }) {
       >
         <defs>
           <linearGradient id="patientAreaGrad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#6c8d37" stopOpacity="0.34" />
-            <stop offset="100%" stopColor="#6c8d37" stopOpacity="0.08" />
+            <stop offset="0%" stopColor="var(--color-success)" stopOpacity="0.34" />
+            <stop offset="100%" stopColor="var(--color-success)" stopOpacity="0.08" />
           </linearGradient>
         </defs>
 
@@ -63,7 +63,7 @@ export default function PatientTrendChart({ data }) {
             x2={width}
             y1={y}
             y2={y}
-            stroke="#d4dbc9"
+            stroke="var(--chart-grid)"
             strokeWidth="1"
           />
         ))}
@@ -73,7 +73,7 @@ export default function PatientTrendChart({ data }) {
           x2={width}
           y1={padTop + innerH}
           y2={padTop + innerH}
-          stroke="#4d5543"
+          stroke="var(--text-secondary)"
           strokeWidth="1.2"
         />
 
@@ -81,7 +81,7 @@ export default function PatientTrendChart({ data }) {
         <path
           d={linePath}
           fill="none"
-          stroke="#4b6b1e"
+          stroke="var(--chart-brand)"
           strokeWidth="2.5"
           strokeLinecap="round"
           strokeLinejoin="round"
@@ -93,8 +93,8 @@ export default function PatientTrendChart({ data }) {
               cx={pt.x}
               cy={pt.y}
               r={hoveredIdx === idx ? 5.5 : 3.6}
-              fill="#4b6b1e"
-              stroke="#f4f6ee"
+              fill="var(--chart-brand)"
+              stroke="var(--bg-page)"
               strokeWidth="1.5"
             />
             <circle
@@ -111,7 +111,7 @@ export default function PatientTrendChart({ data }) {
               y={height - 8}
               textAnchor="middle"
               fontSize="9.5"
-              fill="#5d6355"
+              fill="var(--text-secondary)"
             >
               {pt.label}
             </text>

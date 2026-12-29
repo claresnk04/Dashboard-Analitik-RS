@@ -222,7 +222,7 @@ function WaitingTimeChart({ items }) {
           const y = padTop + chartHeight - (value / maxValue) * chartHeight;
           return (
             <g key={value}>
-              <line x1={padX} x2={width - padX} y1={y} y2={y} stroke="#e4e9df" />
+               <line x1={padX} x2={width - padX} y1={y} y2={y} stroke="var(--chart-grid)" />
               <text x={padX - 10} y={y + 4} textAnchor="end" className="chart-axis-label">
                 {value}
               </text>
@@ -234,14 +234,14 @@ function WaitingTimeChart({ items }) {
           x2={width - padX}
           y1={standardY}
           y2={standardY}
-          stroke="#d19a41"
+           stroke="var(--color-warning)"
           strokeDasharray="6 5"
           strokeWidth="2"
         />
-        <path d={line} fill="none" stroke="#4b6b1e" strokeWidth="3" strokeLinejoin="round" />
+           <path d={line} fill="none" stroke="var(--chart-brand)" strokeWidth="3" strokeLinejoin="round" />
         {points.map((point) => (
           <g key={point.label}>
-            <circle cx={point.x} cy={point.y} r="4.5" fill="#4b6b1e" stroke="#fff" strokeWidth="2" />
+             <circle cx={point.x} cy={point.y} r="4.5" fill="var(--chart-brand)" stroke="var(--bg-card)" strokeWidth="2" />
             <text x={point.x} y={height - 10} textAnchor="middle" className="chart-axis-label">
               {point.label}
             </text>

@@ -12,6 +12,7 @@ import BerandaPage from './pages/BerandaPage';
 import PelayananPage from './pages/PelayananPage';
 import TempatTidurPage from './pages/TempatTidurPage';
 import FarmasiPage from './pages/FarmasiPage';
+import DischargeTracker from './pages/DischargeTracker';
 import { getPostLoginRoute } from './utils/auth';
 
 function RootRedirect() {
@@ -80,6 +81,14 @@ export default function App() {
                   element={
                     <ProtectedRoute allowedRoles={['manajemen', 'farmasi', 'pelayanan_igd', 'admin_it']}>
                       <FarmasiPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/discharge-tracker"
+                  element={
+                    <ProtectedRoute allowedRoles={['manajemen', 'farmasi', 'pelayanan_igd', 'admin_it']}>
+                      <DischargeTracker />
                     </ProtectedRoute>
                   }
                 />

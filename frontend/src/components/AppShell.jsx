@@ -5,6 +5,7 @@ import {
   ArrowLeftRight,
   BedDouble,
   Bell,
+  ClipboardCheck,
   ChevronUp,
   Eye,
   LayoutGrid,
@@ -140,6 +141,7 @@ export default function AppShell({ canEdit, unitFilterContent, showGlobalFilter 
     || user?.role === 'farmasi'
     || user?.role === 'pelayanan_igd'
     || user?.role === 'admin_it';
+  const canViewDischarge = ['manajemen', 'farmasi', 'pelayanan_igd', 'admin_it'].includes(user?.role);
 
   return (
     <div className="pwa-shell">
@@ -174,6 +176,12 @@ export default function AppShell({ canEdit, unitFilterContent, showGlobalFilter 
             <NavLink to="/farmasi" className={({ isActive }) => `desktop-nav-link${isActive ? ' is-active' : ''}`}>
               <Pill size={18} />
               <span>Farmasi</span>
+            </NavLink>
+          )}
+          {canViewDischarge && (
+            <NavLink to="/discharge-tracker" className={({ isActive }) => `desktop-nav-link${isActive ? ' is-active' : ''}`}>
+              <ClipboardCheck size={18} />
+              <span>Discharge Tracker</span>
             </NavLink>
           )}
         </nav>
@@ -474,6 +482,16 @@ export default function AppShell({ canEdit, unitFilterContent, showGlobalFilter 
             >
               <Pill size={18} strokeWidth={1.9} />
               <span>Farmasi</span>
+            </NavLink>
+          )}
+
+          {canViewDischarge && (
+            <NavLink
+              to="/discharge-tracker"
+              className={({ isActive }) => `pwa-nav-item${isActive ? ' is-active' : ''}`}
+            >
+              <ClipboardCheck size={18} strokeWidth={1.9} />
+              <span>Discharge</span>
             </NavLink>
           )}
         </nav>

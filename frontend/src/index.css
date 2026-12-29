@@ -15,15 +15,22 @@
   --color-primary: #4d6b2a;
   --bg-header: #6b8e3d;
   --header-accent: var(--bg-header);
-  --danger-bg: #fef2f2;
-  --danger-border: #fecaca;
-  --danger-text: #b91c1c;
-  --warn-bg: #fffbeb;
-  --warn-border: #fde68a;
-  --warn-text: #b45309;
-  --ok-bg: #f0fdf4;
-  --ok-border: #bbf7d0;
-  --ok-text: #15803d;
+  --color-success: #5b8c5a;
+  --color-info: #4e79a7;
+  --color-warning: #c58a2b;
+  --color-danger: #c7683d;
+  --color-neutral: #7a8371;
+  --chart-brand: #4d6b2a;
+  --chart-grid: #d4dbc9;
+  --danger-bg: #fdf0ed;
+  --danger-border: #edc2b7;
+  --danger-text: #9f3f36;
+  --warn-bg: #fff8e8;
+  --warn-border: #efd69a;
+  --warn-text: #996b19;
+  --ok-bg: #edf7ee;
+  --ok-border: #b9d9bd;
+  --ok-text: #367349;
   --card-shadow: 0 2px 12px rgba(17, 24, 39, 0.05);
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
@@ -1948,6 +1955,306 @@ body {
   }
 }
 
+/* =========================
+   Discharge Tracker
+   ========================= */
+.discharge-page {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.discharge-page-header {
+  align-items: flex-end;
+  margin-bottom: 0;
+}
+
+.discharge-header-actions {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.discharge-date-control {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.discharge-date-control input,
+.discharge-barrier-modal select,
+.discharge-barrier-modal textarea {
+  border: 1px solid var(--border-input);
+  border-radius: 8px;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 12px;
+}
+
+.discharge-date-control input {
+  height: 34px;
+  padding: 0 9px;
+}
+
+.discharge-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--text-secondary);
+  font-size: 11.5px;
+}
+
+.discharge-meta-row strong {
+  color: var(--text-primary);
+}
+
+.discharge-mode-badge {
+  padding: 4px 8px;
+  border: 1px solid var(--ok-border);
+  border-radius: 999px;
+  background: var(--ok-bg);
+  color: var(--ok-text);
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.discharge-mode-badge.is-mock {
+  border-color: var(--warn-border);
+  background: var(--warn-bg);
+  color: var(--warn-text);
+}
+
+.discharge-alert--notice {
+  border: 1px solid var(--warn-border);
+  background: var(--warn-bg);
+  color: var(--warn-text);
+}
+
+.discharge-kpi-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.discharge-chart-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.discharge-chart-card {
+  min-width: 0;
+}
+
+.discharge-chart-frame {
+  position: relative;
+  height: 260px;
+}
+
+.discharge-table-card {
+  padding: 0;
+  overflow: hidden;
+}
+
+.discharge-table-header {
+  padding: 14px;
+  margin-bottom: 0;
+  border-bottom: 1px solid var(--border-soft);
+}
+
+.discharge-table {
+  min-width: 980px;
+}
+
+.discharge-table th,
+.discharge-table td {
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.discharge-episode-code {
+  font-family: var(--font-mono);
+  letter-spacing: 0.02em;
+}
+
+.discharge-status {
+  display: inline-flex;
+  align-items: center;
+  min-height: 27px;
+  padding: 4px 8px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  font: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+select.discharge-status {
+  min-width: 82px;
+  cursor: pointer;
+}
+
+.discharge-status--ready {
+  border-color: var(--ok-border);
+  background: var(--ok-bg);
+  color: var(--ok-text);
+}
+
+.discharge-status--pending {
+  border-color: var(--warn-border);
+  background: var(--warn-bg);
+  color: var(--warn-text);
+}
+
+.discharge-status--blocked {
+  border-color: var(--danger-border);
+  background: var(--danger-bg);
+  color: var(--danger-text);
+}
+
+.discharge-status--na {
+  border-color: var(--border-soft);
+  background: var(--bg-page);
+  color: var(--text-secondary);
+}
+
+.discharge-barrier-summary {
+  color: var(--danger-text);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.btn-small {
+  min-height: 30px;
+  padding: 0 9px;
+  font-size: 11px;
+}
+
+.modal-card {
+  width: min(100%, 480px);
+  max-height: min(720px, 90vh);
+  overflow-y: auto;
+  padding: 18px;
+  border: 1px solid var(--border-soft);
+  border-radius: 12px;
+  background: var(--bg-card);
+  box-shadow: 0 18px 50px rgba(28, 32, 23, 0.2);
+}
+
+.discharge-barrier-modal .modal-card-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.discharge-barrier-modal .modal-card-header h2 {
+  margin: 2px 0 0;
+  color: var(--text-primary);
+  font-size: 16px;
+}
+
+.icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--border-soft);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.icon-button:hover:not(:disabled) {
+  background: var(--bg-page);
+  color: var(--text-primary);
+}
+
+.discharge-barrier-modal .form-group {
+  margin-bottom: 14px;
+}
+
+.discharge-barrier-modal .form-group label {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.discharge-barrier-modal select,
+.discharge-barrier-modal textarea {
+  width: 100%;
+  padding: 9px 10px;
+}
+
+.discharge-barrier-modal select {
+  height: 38px;
+}
+
+.discharge-barrier-modal textarea {
+  resize: vertical;
+}
+
+.discharge-barrier-modal select:focus,
+.discharge-barrier-modal textarea:focus,
+.discharge-date-control input:focus {
+  outline: none;
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px rgba(75, 107, 30, 0.14);
+}
+
+.modal-card-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+.discharge-barrier-modal .btn-primary {
+  width: auto;
+  height: 36px;
+  margin-top: 0;
+  padding: 0 14px;
+  font-size: 12px;
+}
+
+@media (max-width: 760px) {
+  .discharge-page-header {
+    align-items: flex-start;
+  }
+
+  .discharge-header-actions {
+    width: 100%;
+  }
+
+  .discharge-date-control {
+    flex: 1;
+  }
+
+  .discharge-chart-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .discharge-kpi-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .discharge-meta-row {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+
 @media (min-width: 720px) {
   .pwa-frame,
   .pwa-bottom-nav {
@@ -2861,18 +3168,18 @@ body {
 
 .legend-dot--wait,
 .legend-dot--actual {
-  background: #4b6b1e;
+  background: var(--chart-brand);
 }
 
 .legend-dot--target {
-  background: #aeb6a5;
+  background: var(--color-neutral);
 }
 
 .legend-line {
   width: 14px;
   height: 0;
   display: inline-block;
-  border-top: 2px dashed #d19a41;
+  border-top: 2px dashed var(--color-warning);
 }
 
 .service-line-chart {
@@ -2883,7 +3190,7 @@ body {
 }
 
 .chart-axis-label {
-  fill: #79816f;
+  fill: var(--text-secondary);
   font-family: var(--font-sans);
   font-size: 10px;
 }
@@ -2932,11 +3239,11 @@ body {
 }
 
 .unit-bar--actual {
-  background: #4b6b1e;
+  background: var(--chart-brand);
 }
 
 .unit-bar--target {
-  background: #b9c0b1;
+  background: var(--color-neutral);
 }
 
 .unit-bar-value {
@@ -3638,8 +3945,8 @@ body {
 }
 
 .dashboard-period-options button.is-active {
-  border-color: #4b6b1e;
-  background: #4b6b1e;
+  border-color: var(--brand);
+  background: var(--brand);
   color: #fff;
 }
 
@@ -3680,8 +3987,8 @@ body {
 
   .desktop-nav-link.is-active,
   .desktop-nav-link.is-active:hover {
-    border-color: #4b6b1e;
-    background: #4b6b1e;
+    border-color: var(--brand);
+    background: var(--brand);
     color: #fff;
   }
 
