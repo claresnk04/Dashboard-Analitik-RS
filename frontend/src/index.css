@@ -3845,6 +3845,11 @@ select.discharge-status {
   min-width: 0;
 }
 
+.pharmacy-inventory-section {
+  height: auto;
+  min-height: 0;
+}
+
 .performance-table,
 .inventory-table {
   min-width: 760px;
@@ -4116,13 +4121,20 @@ select.discharge-status {
 
 .inventory-toolbar {
   align-items: flex-start;
+  height: auto;
+  min-height: 0;
+  flex: 0 0 auto;
   margin: 16px 0 10px;
   flex-wrap: wrap;
 }
 
 .pharmacy-table-heading {
+  height: auto;
+  min-height: 0;
+  flex: 0 0 auto;
   flex-wrap: wrap;
   align-items: flex-start;
+  justify-content: flex-start;
 }
 
 .pharmacy-table-heading > div:first-child {
