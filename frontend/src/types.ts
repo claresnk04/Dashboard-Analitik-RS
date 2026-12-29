@@ -1,0 +1,107 @@
+export type ApiErrorPayload = {
+  code?: string;
+  message?: string;
+  error?: string;
+};
+
+export type ApiSuccess<T> = {
+  data: T;
+  message?: string;
+};
+
+export type InventoryItem = {
+  id_item: number;
+  nama_item: string;
+  kategori: 'obat' | 'alkes' | string;
+  satuan: string;
+  jumlah: number;
+  stock_threshold: number;
+  created_by?: string | null;
+  updated_by?: string | null;
+  updated_at?: string | null;
+};
+
+export type InventoryTransaction = {
+  id_transaksi: number;
+  id_item: number;
+  nama_item: string;
+  satuan: string;
+  tanggal: string;
+  jumlah: number;
+  keterangan?: string | null;
+  created_at: string;
+  created_by?: string | null;
+  updated_at?: string | null;
+  updated_by?: string | null;
+};
+
+export type FarmasiAuditRow = {
+  id_audit: number;
+  sumber: string;
+  id_item: number;
+  nama_item?: string | null;
+  aksi: string;
+  dilakukan_oleh?: string | null;
+  dilakukan_pada: string;
+  data_lama?: unknown;
+  data_baru?: unknown;
+};
+
+export type DischargeStatus = 'PENDING' | 'READY' | 'BLOCKED' | 'NA';
+
+export type DischargeBarrier = {
+  id_barrier: number | string;
+  category: string;
+  catatan?: string | null;
+  reported_at?: string | null;
+};
+
+export type DischargeTarget = {
+  id_target: number;
+  episode_code: string;
+  id_poli: number | null;
+  nama_poli: string | null;
+  status_admin_bpjs: DischargeStatus;
+  status_farmasi: DischargeStatus;
+  status_lab_penunjang: DischargeStatus;
+  status_transportasi: DischargeStatus;
+  doctor_visit_at?: string | null;
+  discharge_order_at?: string | null;
+  actual_discharge_at?: string | null;
+  created_at?: string | null;
+  barriers: DischargeBarrier[];
+};
+
+export type DischargeAudit = {
+  id_audit: number | string;
+  action: string;
+  changed_at: string;
+  changed_by_role?: string | null;
+  old_data?: Record<string, unknown> | null;
+  new_data?: Record<string, unknown> | null;
+};
+
+export type DischargeDetail = {
+  target: DischargeTarget;
+  barriers: DischargeBarrier[];
+  audit: DischargeAudit[];
+};
+
+export type DischargeWindow = {
+  discharge_window: string;
+  total_pasien: number;
+  avg_turnaround_minutes: number;
+};
+
+export type DischargeParetoItem = {
+  category: string;
+  count: number;
+  percentage: number;
+  cumulative_percentage: number;
+};
+
+export type DischargeSummary = {
+  total_targets: number;
+  total_discharged: number;
+  median_turnaround_minutes: number;
+};

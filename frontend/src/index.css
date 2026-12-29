@@ -1955,6 +1955,10 @@ body {
   }
 }
 
+/* Tailwind utility layer. Existing project styles remain available while
+   components migrate incrementally to utility classes. */
+@tailwind utilities;
+
 /* =========================
    Discharge Tracker
    ========================= */

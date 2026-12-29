@@ -2,16 +2,18 @@
   "name": "dashboard-analitik-rs-backend",
   "version": "1.0.0",
   "description": "Backend API (Node.js/Express) untuk Dashboard Analitik RS dengan autentikasi JWT dan RBAC.",
-  "main": "src/server.js",
+  "main": "dist/src/server.js",
   "scripts": {
-    "start": "node src/server.js",
-    "dev": "node --watch src/server.js",
-    "seed:users": "node scripts/seed-users.js",
-    "migrate": "node scripts/migrate.js up",
-    "migrate:status": "node scripts/migrate.js status",
-    "migrate:baseline": "node scripts/migrate.js baseline",
-    "test:integration": "node --test test/auth.integration.test.js test/sessionCleanup.integration.test.js test/farmasiAudit.integration.test.js",
-    "test": "node --test test/*.test.js"
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "start": "node dist/src/server.js",
+    "dev": "tsx watch src/server.ts",
+    "seed:users": "tsx scripts/seed-users.ts",
+    "migrate": "tsx scripts/migrate.ts up",
+    "migrate:status": "tsx scripts/migrate.ts status",
+    "migrate:baseline": "tsx scripts/migrate.ts baseline",
+    "test:integration": "tsx --test test/auth.integration.test.ts test/sessionCleanup.integration.test.ts test/farmasiAudit.integration.test.ts",
+    "test": "tsx --test test/*.test.ts"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
@@ -24,5 +26,16 @@
     "pg": "^8.23.1",
     "proxy-addr": "^2.0.8",
     "web-push": "^4.0.0"
+  },
+  "devDependencies": {
+    "@types/cors": "^2.8.17",
+    "@types/express": "^4.17.21",
+    "@types/jsonwebtoken": "^9.0.7",
+    "@types/node": "^22.10.2",
+    "@types/pg": "^8.11.10",
+    "@types/proxy-addr": "^2.0.3",
+    "@types/web-push": "^3.6.4",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
   }
 }

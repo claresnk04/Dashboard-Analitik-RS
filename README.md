@@ -4,6 +4,8 @@ Dashboard analitik rumah sakit berbasis web responsif/PWA untuk membantu manajem
 
 Project ini dirancang untuk menampilkan data agregat dan kode episode pseudonim tanpa menampilkan nama pasien atau nomor rekam medis pada dashboard. Kode episode tetap diperlakukan sebagai data sensitif dan aksesnya dibatasi berdasarkan role.
 
+Frontend menggunakan TypeScript, React, Vite, Tailwind CSS, dan Chart.js. Backend menggunakan TypeScript, Node.js, Express, dan PostgreSQL.
+
 ## Modul Saat Ini
 
 - **Executive Summary**
@@ -186,14 +188,19 @@ Metrik lanjutan hanya akan ditampilkan jika sumber data dan definisinya sudah te
 ```bash
 cd backend
 npm install
+npm run typecheck
+npm run build
 npm run migrate
 npm start
 ```
+
+Untuk mode pengembangan backend, gunakan `npm run dev`.
 
 ### Test Backend
 
 ```bash
 cd backend
+npm run typecheck
 npm test
 ```
 
@@ -210,6 +217,8 @@ npm run test:integration
 ```bash
 cd frontend
 npm install
+npm run typecheck
+npm run build
 npm run dev
 ```
 
