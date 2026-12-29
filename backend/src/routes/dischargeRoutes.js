@@ -37,7 +37,23 @@ function isValidDateRange(fromDate, toDate) {
   return fromDate <= toDate;
 }
 
+function parseOptionalIdPoli(value) {
+  if (value === undefined || value === null || value === '') return null;
+  const idPoli = Number(value);
+  return Number.isInteger(idPoli) && idPoli > 0 ? idPoli : undefined;
+}
+
+function dischargeWindowExpression(column) {
+  return `CASE
+    WHEN ${column} IS NULL THEN NULL
+    WHEN (${column} AT TIME ZONE 'Asia/Jakarta')::time < TIME '12:00' THEN 'PAGI'
+    WHEN (${column} AT TIME ZONE 'Asia/Jakarta')::time < TIME '18:00' THEN 'SIANG_SORE'
+    ELSE 'MALAM'
+  END`;
+}
+
 const CHECKLIST_STATUSES = ['PENDING', 'READY', 'BLOCKED', 'NA'];
+const DISCHARGE_WINDOWS = ['PAGI', 'SIANG_SORE', 'MALAM'];
 const BARRIER_CATEGORIES = [
   'CLINICAL_PENDING',
   'PHARMACY_MEDS',
@@ -82,11 +98,33 @@ router.get(
   async (req, res, next) => {
     try {
       const targetDate = req.query.date ? String(req.query.date) : getTomorrowJakarta();
-      if (!isValidDate(targetDate)) {
-        return res.status(400).json({ error: 'Format parameter date harus YYYY-MM-DD.' });
-      }
+       if (!isValidDate(targetDate)) {
+         return res.status(400).json({ error: 'Format parameter date harus YYYY-MM-DD.' });
+       }
+       const idPoli = parseOptionalIdPoli(req.query.id_poli);
+       if (idPoli === undefined) {
+         return res.status(400).json({ error: 'Parameter id_poli tidak valid.' });
+       }
+       const dischargeWindow = req.query.discharge_window
+         ? String(req.query.discharge_window).toUpperCase()
+         : '';
+       if (dischargeWindow && !DISCHARGE_WINDOWS.includes(dischargeWindow)) {
+         return res.status(400).json({
+           error: `discharge_window harus salah satu dari: ${DISCHARGE_WINDOWS.join(', ')}.`,
+         });
+       }
+       const whereClauses = ['t.target_date = $1'];
+       const params = [targetDate];
+       if (idPoli !== null) {
+         params.push(idPoli);
+         whereClauses.push(`t.id_poli = $${params.length}`);
+       }
+       if (dischargeWindow) {
+         params.push(dischargeWindow);
+         whereClauses.push(`${dischargeWindowExpression('t.actual_discharge_at')} = $${params.length}`);
+       }
 
-      const { rows } = await db.query(
+       const { rows } = await db.query(
         `SELECT
            t.*,
            p.nama_poli,
@@ -102,12 +140,12 @@ router.get(
              FROM public.discharge_barriers b
              WHERE b.id_target = t.id_target
            ) AS barriers
-         FROM public.discharge_targets t
-         LEFT JOIN public.unit_poli p ON p.id_poli = t.id_poli
-         WHERE t.target_date = $1
-         ORDER BY t.created_at DESC`,
-        [targetDate]
-      );
+          FROM public.discharge_targets t
+          LEFT JOIN public.unit_poli p ON p.id_poli = t.id_poli
+          WHERE ${whereClauses.join(' AND ')}
+          ORDER BY t.created_at DESC`,
+         params
+       );
 
       res.json({
         target_date: targetDate,
@@ -121,7 +159,61 @@ router.get(
   }
 );
 
-// 2. POST /api/discharge/targets
+// 2. GET /api/discharge/targets/:id (detail + audit timeline)
+router.get(
+  '/targets/:id',
+  authorizeRoles('manajemen', 'pelayanan_igd', 'farmasi', 'admin_it'),
+  async (req, res, next) => {
+    try {
+      const targetId = Number(req.params.id);
+      if (!Number.isInteger(targetId) || targetId <= 0) {
+        return res.status(400).json({ error: 'ID target tidak valid.' });
+      }
+
+      const [targetRows] = await db.query(
+        `SELECT t.*, p.nama_poli
+         FROM public.discharge_targets t
+         LEFT JOIN public.unit_poli p ON p.id_poli = t.id_poli
+         WHERE t.id_target = $1`,
+        [targetId]
+      );
+      if (targetRows.length === 0) {
+        return res.status(404).json({ error: 'Target discharge tidak ditemukan.' });
+      }
+
+      const [barriers] = await db.query(
+        `SELECT id_barrier, category, catatan, reported_by, reported_at
+         FROM public.discharge_barriers
+         WHERE id_target = $1
+         ORDER BY reported_at DESC, id_barrier DESC`,
+        [targetId]
+      );
+      const [audit] = await db.query(
+        `SELECT a.id_audit, a.action, a.changed_by, a.old_data, a.new_data, a.changed_at,
+                u.role AS changed_by_role
+         FROM public.discharge_targets_audit a
+         LEFT JOIN public.users u ON u.id_user = a.changed_by
+         WHERE a.id_target = $1
+         ORDER BY a.changed_at ASC, a.id_audit ASC`,
+        [targetId]
+      );
+
+      return res.json({
+        data: {
+          target: targetRows[0],
+          barriers,
+          audit,
+          timezone: 'Asia/Jakarta',
+          last_updated: new Date().toISOString(),
+        },
+      });
+    } catch (err) {
+      return next(err);
+    }
+  }
+);
+
+// 3. POST /api/discharge/targets
 router.post(
   '/targets',
   authorizeRoles('pelayanan_igd', 'admin_it'),
@@ -313,9 +405,32 @@ router.get(
        if (!isValidDateRange(fromDate, toDate)) {
          return res.status(400).json({ error: 'Parameter from tidak boleh lebih besar dari to.' });
        }
+       const idPoli = parseOptionalIdPoli(req.query.id_poli);
+       if (idPoli === undefined) {
+         return res.status(400).json({ error: 'Parameter id_poli tidak valid.' });
+       }
+       const dischargeWindow = req.query.discharge_window
+         ? String(req.query.discharge_window).toUpperCase()
+         : '';
+       if (dischargeWindow && !DISCHARGE_WINDOWS.includes(dischargeWindow)) {
+         return res.status(400).json({
+           error: `discharge_window harus salah satu dari: ${DISCHARGE_WINDOWS.join(', ')}.`,
+         });
+       }
+       const filterClauses = ['target_date BETWEEN $1 AND $2'];
+       const filterParams = [fromDate, toDate];
+       if (idPoli !== null) {
+         filterParams.push(idPoli);
+         filterClauses.push(`id_poli = $${filterParams.length}`);
+       }
+       if (dischargeWindow) {
+         filterParams.push(dischargeWindow);
+         filterClauses.push(`${dischargeWindowExpression('actual_discharge_at')} = $${filterParams.length}`);
+       }
+       const filterSql = filterClauses.join(' AND ');
 
-      // Ringkasan + median turnaround time (order -> aktual keluar)
-      const summaryQuery = db.query(
+       // Ringkasan + median turnaround time (order -> aktual keluar)
+       const summaryQuery = db.query(
          `SELECT
             COUNT(*)::int AS total_targets,
             COUNT(*) FILTER (WHERE actual_discharge_at IS NOT NULL)::int AS total_discharged,
@@ -327,11 +442,11 @@ router.get(
                   AND actual_discharge_at IS NOT NULL
                   AND actual_discharge_at >= discharge_order_at
               )::numeric, 1
-            ) AS median_turnaround_minutes
-          FROM public.discharge_targets
-          WHERE target_date BETWEEN $1 AND $2`,
-        [fromDate, toDate]
-      );
+           ) AS median_turnaround_minutes
+           FROM public.discharge_targets
+           WHERE ${filterSql}`,
+         filterParams
+       );
 
       // Distribusi jendela waktu pulang alami (Asia/Jakarta)
       const windowsQuery = db.query(
@@ -348,19 +463,25 @@ router.get(
              AS avg_turnaround_minutes
           FROM public.discharge_targets
           WHERE actual_discharge_at IS NOT NULL
-            AND discharge_order_at IS NOT NULL
-            AND actual_discharge_at >= discharge_order_at
-            AND target_date BETWEEN $1 AND $2
-         GROUP BY discharge_window
-         ORDER BY discharge_window`,
-        [fromDate, toDate]
-      );
+             AND discharge_order_at IS NOT NULL
+             AND actual_discharge_at >= discharge_order_at
+             AND ${filterSql}
+          GROUP BY discharge_window
+          ORDER BY discharge_window`,
+         filterParams
+       );
 
       const [summaryRes, windowsRes] = await Promise.all([summaryQuery, windowsQuery]);
 
        const summary = summaryRes.rows[0] || {};
        res.json({
-         period: { from: fromDate, to: toDate, timezone: 'Asia/Jakarta' },
+         period: {
+           from: fromDate,
+           to: toDate,
+           id_poli: idPoli,
+           discharge_window: dischargeWindow || null,
+           timezone: 'Asia/Jakarta',
+         },
          last_updated: new Date().toISOString(),
          summary: {
            total_targets: Number(summary.total_targets || 0),
@@ -388,10 +509,22 @@ router.get(
   '/barriers/pareto',
   authorizeRoles('manajemen', 'pelayanan_igd', 'farmasi', 'admin_it'),
   async (req, res, next) => {
-    try {
-      const { from, to } = req.query;
-      let whereClause = '';
-      const params = [];
+     try {
+       const { from, to } = req.query;
+       const idPoli = parseOptionalIdPoli(req.query.id_poli);
+       if (idPoli === undefined) {
+         return res.status(400).json({ error: 'Parameter id_poli tidak valid.' });
+       }
+       const dischargeWindow = req.query.discharge_window
+         ? String(req.query.discharge_window).toUpperCase()
+         : '';
+       if (dischargeWindow && !DISCHARGE_WINDOWS.includes(dischargeWindow)) {
+         return res.status(400).json({
+           error: `discharge_window harus salah satu dari: ${DISCHARGE_WINDOWS.join(', ')}.`,
+         });
+       }
+       const whereClauses = [];
+       const params = [];
 
        if ((from && !to) || (!from && to)) {
          return res.status(400).json({ error: 'Parameter from dan to harus dikirim bersama.' });
@@ -403,9 +536,18 @@ router.get(
          if (!isValidDateRange(String(from), String(to))) {
            return res.status(400).json({ error: 'Parameter from tidak boleh lebih besar dari to.' });
          }
-         whereClause = 'WHERE t.target_date BETWEEN $1 AND $2';
-        params.push(String(from), String(to));
-      }
+         params.push(String(from), String(to));
+         whereClauses.push(`t.target_date BETWEEN $1 AND $2`);
+       }
+       if (idPoli !== null) {
+         params.push(idPoli);
+         whereClauses.push(`t.id_poli = $${params.length}`);
+       }
+       if (dischargeWindow) {
+         params.push(dischargeWindow);
+         whereClauses.push(`${dischargeWindowExpression('t.actual_discharge_at')} = $${params.length}`);
+       }
+       const whereClause = whereClauses.length > 0 ? `WHERE ${whereClauses.join(' AND ')}` : '';
 
       const { rows } = await db.query(
         `WITH counts AS (
@@ -439,7 +581,12 @@ router.get(
       );
 
       res.json({
-        period: from && to ? { from: String(from), to: String(to) } : 'ALL',
+         period: {
+           from: from ? String(from) : null,
+           to: to ? String(to) : null,
+           id_poli: idPoli,
+           discharge_window: dischargeWindow || null,
+         },
         last_updated: new Date().toISOString(),
          data: rows.map((row) => ({
            ...row,

@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
   ClipboardCheck,
+  Download,
+  Eye,
   Plus,
   RefreshCw,
   X,
@@ -60,6 +62,7 @@ const MOCK_TARGETS = [
   {
     id_target: 1,
     episode_code: 'EP-2026-001',
+    id_poli: 1,
     nama_poli: 'Penyakit Dalam',
     status_admin_bpjs: 'READY',
     status_farmasi: 'PENDING',
@@ -70,6 +73,7 @@ const MOCK_TARGETS = [
   {
     id_target: 2,
     episode_code: 'EP-2026-002',
+    id_poli: 2,
     nama_poli: 'Bedah Umum',
     status_admin_bpjs: 'BLOCKED',
     status_farmasi: 'READY',
@@ -80,6 +84,7 @@ const MOCK_TARGETS = [
   {
     id_target: 3,
     episode_code: 'EP-2026-003',
+    id_poli: 3,
     nama_poli: 'Anak',
     status_admin_bpjs: 'READY',
     status_farmasi: 'READY',
@@ -125,11 +130,38 @@ function getInitialsStatus(value) {
   return STATUS_CLASS[value] || STATUS_CLASS.PENDING;
 }
 
+function escapeCsvValue(value) {
+  const text = value === null || value === undefined ? '' : String(value);
+  return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+}
+
+function getAuditDescription(item) {
+  if (item.action === 'INSERT') return 'Episode discharge dibuat';
+  if (item.action === 'DELETE') return 'Episode discharge dihapus';
+  const oldData = item.old_data || {};
+  const newData = item.new_data || {};
+  const changedFields = [
+    'status_admin_bpjs',
+    'status_farmasi',
+    'status_lab_penunjang',
+    'status_transportasi',
+    'doctor_visit_at',
+    'discharge_order_at',
+    'actual_discharge_at',
+  ].filter((field) => oldData[field] !== newData[field]);
+  return changedFields.length
+    ? `Perubahan: ${changedFields.join(', ')}`
+    : 'Perubahan data episode';
+}
+
 export default function DischargeTracker({ useMockFallback = true }) {
   const { user } = useAuth();
   const userRole = user?.role || 'manajemen';
   const canEdit = userRole !== 'manajemen';
   const [targetDate, setTargetDate] = useState(getJakartaDate(1));
+  const [unitFilter, setUnitFilter] = useState('');
+  const [windowFilter, setWindowFilter] = useState('');
+  const [unitOptions, setUnitOptions] = useState([]);
   const [targets, setTargets] = useState([]);
   const [windows, setWindows] = useState([]);
   const [pareto, setPareto] = useState([]);
@@ -141,6 +173,9 @@ export default function DischargeTracker({ useMockFallback = true }) {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [barrierModal, setBarrierModal] = useState(null);
+  const [detailModal, setDetailModal] = useState(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [detailError, setDetailError] = useState('');
   const [barrierCategory, setBarrierCategory] = useState(
     userRole === 'farmasi' ? 'PHARMACY_MEDS' : 'CLINICAL_PENDING'
   );
@@ -153,9 +188,21 @@ export default function DischargeTracker({ useMockFallback = true }) {
     },
     closeDisabled: saving,
   });
+  const detailModalRef = useModalAccessibility({
+    open: Boolean(detailModal),
+    onClose: () => {
+      if (!detailLoading) setDetailModal(null);
+    },
+    closeDisabled: detailLoading,
+  });
 
   const applyMockData = useCallback(() => {
     setTargets(MOCK_TARGETS);
+    setUnitOptions([
+      { id_poli: 1, nama_poli: 'Penyakit Dalam' },
+      { id_poli: 2, nama_poli: 'Bedah Umum' },
+      { id_poli: 3, nama_poli: 'Anak' },
+    ]);
     setWindows(MOCK_WINDOWS);
     setPareto(MOCK_PARETO);
     setSummary({
@@ -172,12 +219,33 @@ export default function DischargeTracker({ useMockFallback = true }) {
     setError('');
     setNotice('');
     try {
+      const filterParams = {
+        date: targetDate,
+        id_poli: unitFilter || undefined,
+        discharge_window: windowFilter || undefined,
+      };
+      const kpiParams = {
+        from: targetDate,
+        to: targetDate,
+        id_poli: unitFilter || undefined,
+        discharge_window: windowFilter || undefined,
+      };
       const [targetResponse, kpiResponse, paretoResponse] = await Promise.all([
-        apiClient.get('/discharge/targets', { params: { date: targetDate } }),
-        apiClient.get('/discharge/kpi', { params: { from: targetDate, to: targetDate } }),
-        apiClient.get('/discharge/barriers/pareto', { params: { from: targetDate, to: targetDate } }),
+        apiClient.get('/discharge/targets', { params: filterParams }),
+        apiClient.get('/discharge/kpi', { params: kpiParams }),
+        apiClient.get('/discharge/barriers/pareto', { params: kpiParams }),
       ]);
-      setTargets(Array.isArray(targetResponse.data?.data) ? targetResponse.data.data : []);
+      const nextTargets = Array.isArray(targetResponse.data?.data) ? targetResponse.data.data : [];
+      setTargets(nextTargets);
+      setUnitOptions((current) => {
+        const merged = new Map(current.map((item) => [String(item.id_poli), item]));
+        nextTargets.forEach((item) => {
+          if (item.id_poli && item.nama_poli) {
+            merged.set(String(item.id_poli), { id_poli: item.id_poli, nama_poli: item.nama_poli });
+          }
+        });
+        return Array.from(merged.values()).sort((a, b) => a.nama_poli.localeCompare(b.nama_poli));
+      });
       setWindows(Array.isArray(kpiResponse.data?.windows) ? kpiResponse.data.windows : []);
       setPareto(Array.isArray(paretoResponse.data?.data) ? paretoResponse.data.data : []);
       setSummary(kpiResponse.data?.summary || null);
@@ -197,7 +265,7 @@ export default function DischargeTracker({ useMockFallback = true }) {
     } finally {
       setLoading(false);
     }
-  }, [applyMockData, targetDate, useMockFallback]);
+  }, [applyMockData, targetDate, unitFilter, useMockFallback, windowFilter]);
 
   useEffect(() => {
     loadData();
@@ -270,6 +338,74 @@ export default function DischargeTracker({ useMockFallback = true }) {
     }
   };
 
+  const openDetail = async (row) => {
+    setDetailError('');
+    setDetailModal({ target: row, barriers: row.barriers || [], audit: [] });
+    if (usingMock) {
+      setDetailModal({
+        target: row,
+        barriers: row.barriers || [],
+        audit: [
+          {
+            id_audit: `mock-${row.id_target}`,
+            action: 'INSERT',
+            changed_at: row.created_at || new Date().toISOString(),
+            changed_by_role: 'pelayanan_igd',
+          },
+        ],
+      });
+      return;
+    }
+
+    setDetailLoading(true);
+    try {
+      const { data } = await apiClient.get(`/discharge/targets/${row.id_target}`);
+      setDetailModal(data?.data || { target: row, barriers: row.barriers || [], audit: [] });
+    } catch (err) {
+      setDetailError(err.response?.data?.message || err.response?.data?.error || 'Gagal memuat detail episode.');
+    } finally {
+      setDetailLoading(false);
+    }
+  };
+
+  const exportCsv = () => {
+    const header = [
+      'episode_code',
+      'nama_poli',
+      'status_admin_bpjs',
+      'status_farmasi',
+      'status_lab_penunjang',
+      'status_transportasi',
+      'barriers',
+      'doctor_visit_at',
+      'discharge_order_at',
+      'actual_discharge_at',
+    ];
+    const lines = targets.map((row) => [
+      row.episode_code,
+      row.nama_poli,
+      row.status_admin_bpjs,
+      row.status_farmasi,
+      row.status_lab_penunjang,
+      row.status_transportasi,
+      (row.barriers || []).map((barrier) => getBarrierLabel(barrier.category)).join(' | '),
+      row.doctor_visit_at,
+      row.discharge_order_at,
+      row.actual_discharge_at,
+    ].map(escapeCsvValue).join(','));
+    const csv = `\uFEFF${[header.join(','), ...lines].join('\r\n')}`;
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `discharge-targets-${targetDate}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    setNotice(`CSV berhasil dibuat (${targets.length} episode).`);
+  };
+
   const windowChartData = useMemo(() => ({
     labels: windows.map((item) => item.discharge_window),
     datasets: [{
@@ -308,6 +444,25 @@ export default function DischargeTracker({ useMockFallback = true }) {
   const availableCategories = userRole === 'farmasi'
     ? BARRIER_CATEGORIES.filter((item) => item.value === 'PHARMACY_MEDS')
     : BARRIER_CATEGORIES;
+  const detailTimeline = useMemo(() => {
+    if (!detailModal?.target) return [];
+    const target = detailModal.target;
+    const events = [
+      { key: 'doctor', label: 'Visite dokter', timestamp: target.doctor_visit_at, type: 'event' },
+      { key: 'order', label: 'Order pulang diterbitkan', timestamp: target.discharge_order_at, type: 'event' },
+      ...(detailModal.audit || []).map((item) => ({
+        key: `audit-${item.id_audit}`,
+        label: getAuditDescription(item),
+        timestamp: item.changed_at,
+        type: 'audit',
+        meta: item.changed_by_role ? `Role: ${item.changed_by_role}` : '',
+      })),
+      { key: 'actual', label: 'Pasien keluar kamar', timestamp: target.actual_discharge_at, type: 'event' },
+    ];
+    return events
+      .filter((item) => item.timestamp)
+      .sort((left, right) => new Date(left.timestamp).getTime() - new Date(right.timestamp).getTime());
+  }, [detailModal]);
 
   return (
     <AppShell canEdit={canEdit} showGlobalFilter={false}>
@@ -333,6 +488,10 @@ export default function DischargeTracker({ useMockFallback = true }) {
               <RefreshCw size={14} className={loading ? 'spin' : ''} />
               Muat ulang
             </button>
+            <button type="button" className="btn-outline" onClick={exportCsv} disabled={loading || targets.length === 0}>
+              <Download size={14} />
+              Export CSV
+            </button>
           </div>
         </div>
 
@@ -344,6 +503,39 @@ export default function DischargeTracker({ useMockFallback = true }) {
             {usingMock ? 'Mode Mock' : 'Data API'}
           </span>
         </div>
+
+        <section className="discharge-filter-bar" aria-label="Filter discharge">
+          <label>
+            <span>Unit/Poli</span>
+            <select value={unitFilter} onChange={(event) => setUnitFilter(event.target.value)}>
+              <option value="">Semua unit</option>
+              {unitOptions.map((unit) => (
+                <option key={unit.id_poli} value={unit.id_poli}>{unit.nama_poli}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            <span>Jendela waktu pulang</span>
+            <select value={windowFilter} onChange={(event) => setWindowFilter(event.target.value)}>
+              <option value="">Semua waktu</option>
+              <option value="PAGI">Pagi · &lt; 12:00</option>
+              <option value="SIANG_SORE">Siang–sore · 12:00–17:59</option>
+              <option value="MALAM">Malam · ≥ 18:00</option>
+            </select>
+          </label>
+          {(unitFilter || windowFilter) && (
+            <button
+              type="button"
+              className="btn-outline discharge-filter-reset"
+              onClick={() => {
+                setUnitFilter('');
+                setWindowFilter('');
+              }}
+            >
+              Reset filter
+            </button>
+          )}
+        </section>
 
         {error && (
           <div className="alert-box alert-box--danger" role="alert">
@@ -461,7 +653,16 @@ export default function DischargeTracker({ useMockFallback = true }) {
                 ) : (
                   targets.map((row) => (
                     <tr key={row.id_target}>
-                      <td className="table-primary-cell discharge-episode-code">{row.episode_code}</td>
+                      <td className="table-primary-cell discharge-episode-code">
+                        <button
+                          type="button"
+                          className="discharge-episode-button"
+                          onClick={() => openDetail(row)}
+                          aria-label={`Buka detail episode ${row.episode_code}`}
+                        >
+                          {row.episode_code}
+                        </button>
+                      </td>
                       <td>{row.nama_poli || '—'}</td>
                       {CHECKLIST_FIELDS.map((field) => (
                         <td key={field.key}>
@@ -491,6 +692,12 @@ export default function DischargeTracker({ useMockFallback = true }) {
                           <button type="button" className="btn-outline btn-small" onClick={() => openBarrierModal(row)}>
                             <Plus size={13} />
                             Barrier
+                          </button>
+                        )}
+                        {!canEdit && (
+                          <button type="button" className="btn-outline btn-small" onClick={() => openDetail(row)}>
+                            <Eye size={13} />
+                            Detail
                           </button>
                         )}
                       </td>
@@ -552,6 +759,97 @@ export default function DischargeTracker({ useMockFallback = true }) {
                   </button>
                 </div>
               </form>
+            </div>
+          </div>
+        )}
+
+        {detailModal && (
+          <div className="modal-backdrop" role="presentation">
+            <div
+              className="modal-card discharge-detail-modal"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="discharge-detail-title"
+              ref={detailModalRef}
+            >
+              <div className="modal-card-header">
+                <div>
+                  <span className="section-eyebrow">DETAIL EPISODE</span>
+                  <h2 id="discharge-detail-title">{detailModal.target?.episode_code}</h2>
+                  <p className="discharge-detail-subtitle">
+                    {detailModal.target?.nama_poli || 'Unit belum ditentukan'} · target {targetDate}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="icon-button"
+                  onClick={() => setDetailModal(null)}
+                  disabled={detailLoading}
+                  aria-label="Tutup detail episode"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+
+              {detailError && (
+                <div className="alert-box alert-box--danger" role="alert">
+                  <AlertCircle size={16} />
+                  <span>{detailError}</span>
+                </div>
+              )}
+              {detailLoading ? (
+                <div className="table-state">Memuat lini masa episode...</div>
+              ) : (
+                <>
+                  <div className="discharge-detail-status-grid">
+                    {CHECKLIST_FIELDS.map((field) => (
+                      <div key={field.key} className="discharge-detail-status">
+                        <span>{field.label}</span>
+                        <strong className={getInitialsStatus(detailModal.target?.[field.key])}>
+                          {detailModal.target?.[field.key] || 'PENDING'}
+                        </strong>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="discharge-timeline-section">
+                    <h3>Lini Masa</h3>
+                    {detailTimeline.length === 0 ? (
+                      <div className="chart-empty">Belum ada timestamp atau audit untuk episode ini.</div>
+                    ) : (
+                      <ol className="discharge-timeline">
+                        {detailTimeline.map((item) => (
+                          <li key={item.key} className={`discharge-timeline-item discharge-timeline-item--${item.type}`}>
+                            <span className="discharge-timeline-dot" aria-hidden="true" />
+                            <div>
+                              <strong>{item.label}</strong>
+                              <span>{formatDateTime(item.timestamp)} WIB</span>
+                              {item.meta && <small>{item.meta}</small>}
+                            </div>
+                          </li>
+                        ))}
+                      </ol>
+                    )}
+                  </div>
+
+                  <div className="discharge-detail-barriers">
+                    <h3>Hambatan</h3>
+                    {(detailModal.barriers || []).length === 0 ? (
+                      <p className="feature-hint">Belum ada hambatan yang dilaporkan.</p>
+                    ) : (
+                      <ul>
+                        {detailModal.barriers.map((barrier) => (
+                          <li key={barrier.id_barrier}>
+                            <strong>{getBarrierLabel(barrier.category)}</strong>
+                            <span>{barrier.catatan || 'Tanpa catatan'}</span>
+                            <small>{formatDateTime(barrier.reported_at)} WIB</small>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                </>
+              )}
             </div>
           </div>
         )}
