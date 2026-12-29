@@ -320,3 +320,5 @@ CREATE TRIGGER trg_transaksi_logistik_audit
 AFTER INSERT OR UPDATE OR DELETE ON transaksi_logistik
 FOR EACH ROW
 EXECUTE FUNCTION audit_transaksi_logistik_changes();
+
+SELECT id_user, email, role FROM public.users;
