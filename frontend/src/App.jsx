@@ -87,7 +87,7 @@ export default function App() {
                 <Route
                   path="/discharge-tracker"
                   element={
-                    <ProtectedRoute allowedRoles={['manajemen', 'farmasi', 'pelayanan_igd', 'admin_it']}>
+                    <ProtectedRoute allowedRoles={['manajemen', 'farmasi', 'pelayanan_igd', 'kasir', 'admin_it']}>
                       <DischargeTracker />
                     </ProtectedRoute>
                   }

@@ -12,6 +12,7 @@ export const ROLE_HOME_ROUTES = {
   manajemen: '/beranda',
   farmasi: '/farmasi',
   pelayanan_igd: '/pelayanan',
+  kasir: '/discharge-tracker',
   admin_it: '/beranda',
 };
 

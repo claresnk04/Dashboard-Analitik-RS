@@ -141,7 +141,7 @@ export default function AppShell({ canEdit, unitFilterContent, showGlobalFilter 
     || user?.role === 'farmasi'
     || user?.role === 'pelayanan_igd'
     || user?.role === 'admin_it';
-  const canViewDischarge = ['manajemen', 'farmasi', 'pelayanan_igd', 'admin_it'].includes(user?.role);
+  const canViewDischarge = ['manajemen', 'farmasi', 'pelayanan_igd', 'kasir', 'admin_it'].includes(user?.role);
 
   return (
     <div className="pwa-shell">

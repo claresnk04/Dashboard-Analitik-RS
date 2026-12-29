@@ -751,12 +751,41 @@ export default function FarmasiPage() {
             <span className="section-eyebrow">PERSEDIAAN</span>
             <h2 className="pwa-section-title">Stok Obat &amp; Alat Kesehatan</h2>
           </div>
-          <div className="inventory-toolbar-actions">
+        </div>
+
+        <div className="inventory-toolbar">
+          <label className="inventory-search">
+            <Search size={16} aria-hidden="true" />
+            <input
+              type="search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+               placeholder="Cari nama obat, alat kesehatan, atau satuan..."
+               aria-label="Cari obat atau alat kesehatan"
+            />
+          </label>
+          <div className="inventory-filters" role="group" aria-label="Filter stok farmasi">
+            {INVENTORY_FILTERS.map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                className={`unit-filter-pill${filter === option.value ? ' is-active' : ''}`}
+                onClick={() => setFilter(option.value)}
+                aria-pressed={filter === option.value}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="inventory-action-area">
+          <div className={`inventory-toolbar-actions${canEdit ? '' : ' is-read-only'}`}>
             {canEdit && (
               <>
                 <button
                   type="button"
-                  className="btn-outline"
+                  className="btn-primary inventory-primary-action"
                   onClick={openNewItemModal}
                   disabled={importing}
                 >
@@ -805,43 +834,15 @@ export default function FarmasiPage() {
                 aria-label="Pilih file stok"
               />
             )}
-            {canEdit && !loading && items.length === 0 && (
-              <span className="inventory-action-hint" role="status">
-                Tambahkan obat terlebih dahulu sebelum melakukan restok.
-              </span>
-            )}
-            {canEdit && (
-              <span className="inventory-action-hint">
-                Format unggah: CSV atau Excel. Jumlah Stok akan menggantikan stok saat ini.
-              </span>
-            )}
           </div>
-        </div>
-
-        <div className="inventory-toolbar">
-          <label className="inventory-search">
-            <Search size={16} aria-hidden="true" />
-            <input
-              type="search"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-               placeholder="Cari nama obat, alat kesehatan, atau satuan..."
-               aria-label="Cari obat atau alat kesehatan"
-            />
-          </label>
-          <div className="inventory-filters" role="group" aria-label="Filter stok farmasi">
-            {INVENTORY_FILTERS.map((option) => (
-              <button
-                key={option.value}
-                type="button"
-                className={`unit-filter-pill${filter === option.value ? ' is-active' : ''}`}
-                onClick={() => setFilter(option.value)}
-                aria-pressed={filter === option.value}
-              >
-                {option.label}
-              </button>
-            ))}
-          </div>
+          {canEdit && (
+            <div className="inventory-action-hints">
+              {!loading && items.length === 0 && (
+                <span role="status">Tambahkan obat terlebih dahulu sebelum melakukan restok.</span>
+              )}
+              <span>Format unggah: CSV atau Excel. Jumlah stok akan menggantikan stok saat ini.</span>
+            </div>
+          )}
         </div>
 
         <div className="table-wrap">
