@@ -1,0 +1,457 @@
+const express = require('express');
+const router = express.Router();
+const db = require('../config/db');
+const { authenticateToken, authorizeRoles } = require('../middleware/auth');
+
+// Helper: tanggal besok di Asia/Jakarta (YYYY-MM-DD)
+function getTomorrowJakarta() {
+  const now = new Date();
+  const jakartaDateStr = now.toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
+  const [y, m, d] = jakartaDateStr.split('-').map(Number);
+  const tomorrow = new Date(Date.UTC(y, m - 1, d + 1));
+  return tomorrow.toISOString().slice(0, 10);
+}
+
+function getTodayJakarta() {
+  return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
+}
+
+// Helper: validasi format YYYY-MM-DD
+function isValidDate(str) {
+  if (typeof str !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(str)) return false;
+  const [year, month, day] = str.split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year
+    && date.getUTCMonth() === month - 1
+    && date.getUTCDate() === day;
+}
+
+function isValidTimestamp(value) {
+  return value === null
+    || value === undefined
+    || value === ''
+    || (typeof value === 'string' && !Number.isNaN(Date.parse(value)));
+}
+
+function isValidDateRange(fromDate, toDate) {
+  return fromDate <= toDate;
+}
+
+const CHECKLIST_STATUSES = ['PENDING', 'READY', 'BLOCKED', 'NA'];
+const BARRIER_CATEGORIES = [
+  'CLINICAL_PENDING',
+  'PHARMACY_MEDS',
+  'INSURANCE_AUTH',
+  'TRANSPORT_PRIVATE',
+  'TRANSPORT_AMBULANCE',
+  'FACILITY_BED_PENDING',
+  'PATIENT_NONCOMPLIANCE',
+  'STAFF_COORDINATION',
+  'OTHER',
+];
+
+// Whitelist field PATCH per role
+const ROLE_FIELD_WHITELIST = {
+  farmasi: ['status_farmasi'],
+  pelayanan_igd: [
+    'status_admin_bpjs',
+    'status_lab_penunjang',
+    'status_transportasi',
+    'doctor_visit_at',
+    'discharge_order_at',
+    'actual_discharge_at',
+  ],
+  admin_it: [
+    'status_admin_bpjs',
+    'status_farmasi',
+    'status_lab_penunjang',
+    'status_transportasi',
+    'doctor_visit_at',
+    'discharge_order_at',
+    'actual_discharge_at',
+  ],
+};
+
+// Semua endpoint wajib login
+router.use(authenticateToken);
+
+// 1. GET /api/discharge/targets?date=YYYY-MM-DD
+router.get(
+  '/targets',
+  authorizeRoles('manajemen', 'pelayanan_igd', 'farmasi', 'admin_it'),
+  async (req, res, next) => {
+    try {
+      const targetDate = req.query.date ? String(req.query.date) : getTomorrowJakarta();
+      if (!isValidDate(targetDate)) {
+        return res.status(400).json({ error: 'Format parameter date harus YYYY-MM-DD.' });
+      }
+
+      const { rows } = await db.query(
+        `SELECT
+           t.*,
+           p.nama_poli,
+           (
+             SELECT json_agg(
+               json_build_object(
+                 'id_barrier', b.id_barrier,
+                 'category', b.category,
+                 'catatan', b.catatan,
+                 'reported_at', b.reported_at
+               ) ORDER BY b.reported_at DESC
+             )
+             FROM public.discharge_barriers b
+             WHERE b.id_target = t.id_target
+           ) AS barriers
+         FROM public.discharge_targets t
+         LEFT JOIN public.unit_poli p ON p.id_poli = t.id_poli
+         WHERE t.target_date = $1
+         ORDER BY t.created_at DESC`,
+        [targetDate]
+      );
+
+      res.json({
+        target_date: targetDate,
+        timezone: 'Asia/Jakarta',
+        last_updated: new Date().toISOString(),
+        data: rows,
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+// 2. POST /api/discharge/targets
+router.post(
+  '/targets',
+  authorizeRoles('pelayanan_igd', 'admin_it'),
+  async (req, res, next) => {
+    try {
+      const { episode_code, target_date, id_poli, doctor_visit_at } = req.body;
+      const finalDate = target_date || getTomorrowJakarta();
+
+       if (
+         !episode_code
+         || typeof episode_code !== 'string'
+         || episode_code.trim() === ''
+         || episode_code.trim().length > 64
+       ) {
+         return res.status(400).json({
+           error: 'episode_code wajib diisi dan maksimal 64 karakter.',
+         });
+       }
+       if (!isValidDate(finalDate)) {
+         return res.status(400).json({ error: 'Format target_date harus YYYY-MM-DD.' });
+       }
+       if (
+         id_poli !== undefined
+         && id_poli !== null
+         && (!Number.isInteger(Number(id_poli)) || Number(id_poli) <= 0)
+       ) {
+         return res.status(400).json({ error: 'id_poli tidak valid.' });
+       }
+       if (!isValidTimestamp(doctor_visit_at)) {
+         return res.status(400).json({ error: 'doctor_visit_at tidak valid.' });
+       }
+
+      const userId = req.user.id_user || req.user.id;
+      const { rows } = await db.query(
+        `INSERT INTO public.discharge_targets
+           (episode_code, target_date, id_poli, doctor_visit_at, created_by, updated_by)
+         VALUES ($1, $2, $3, $4, $5, $5)
+         RETURNING *`,
+         [episode_code.trim(), finalDate, id_poli ? Number(id_poli) : null, doctor_visit_at || null, userId]
+      );
+
+      res.status(201).json({ data: rows[0] });
+    } catch (err) {
+      if (err.code === '23505') {
+        return res.status(409).json({
+          error: 'Target dengan episode_code dan target_date tersebut sudah ada.',
+        });
+      }
+      next(err);
+    }
+  }
+);
+
+// 3. PATCH /api/discharge/targets/:id/checklist (Whitelist ketat per role)
+router.patch(
+  '/targets/:id/checklist',
+  authorizeRoles('pelayanan_igd', 'farmasi', 'admin_it'),
+  async (req, res, next) => {
+    try {
+      const targetId = Number(req.params.id);
+      if (!Number.isInteger(targetId) || targetId <= 0) {
+        return res.status(400).json({ error: 'ID target tidak valid.' });
+      }
+
+      const userRole = req.user.role;
+      const allowedFields = ROLE_FIELD_WHITELIST[userRole] || [];
+      const payloadKeys = Object.keys(req.body || {});
+
+      if (payloadKeys.length === 0) {
+        return res.status(400).json({ error: 'Tidak ada field yang dikirim untuk diperbarui.' });
+      }
+
+      // Tolak field di luar whitelist (tidak diabaikan diam-diam)
+      const forbiddenFields = payloadKeys.filter((k) => !allowedFields.includes(k));
+      if (forbiddenFields.length > 0) {
+        return res.status(403).json({
+          error: `Role '${userRole}' tidak diizinkan mengubah field: ${forbiddenFields.join(', ')}`,
+          forbidden_fields: forbiddenFields,
+        });
+      }
+
+      // Validasi nilai status checklist
+       for (const field of payloadKeys) {
+         if (field.startsWith('status_') && !CHECKLIST_STATUSES.includes(req.body[field])) {
+          return res.status(400).json({
+            error: `Nilai tidak valid untuk ${field}. Pilihan: ${CHECKLIST_STATUSES.join(', ')}`,
+             });
+         }
+         if (
+           ['doctor_visit_at', 'discharge_order_at', 'actual_discharge_at'].includes(field)
+           && !isValidTimestamp(req.body[field])
+         ) {
+           return res.status(400).json({ error: `${field} tidak valid.` });
+         }
+       }
+
+      const setClauses = [];
+      const values = [];
+      payloadKeys.forEach((field, idx) => {
+        setClauses.push(`${field} = $${idx + 1}`);
+        values.push(req.body[field]);
+      });
+
+      const userId = req.user.id_user || req.user.id;
+      values.push(userId);
+      setClauses.push(`updated_by = $${values.length}`);
+      setClauses.push(`updated_at = NOW()`);
+
+      values.push(targetId);
+      const { rows } = await db.query(
+        `UPDATE public.discharge_targets
+         SET ${setClauses.join(', ')}
+         WHERE id_target = $${values.length}
+         RETURNING *`,
+        values
+      );
+
+      if (rows.length === 0) {
+        return res.status(404).json({ error: 'Target discharge tidak ditemukan.' });
+      }
+
+      res.json({ data: rows[0] });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+// 4. POST /api/discharge/targets/:id/barriers
+router.post(
+  '/targets/:id/barriers',
+  authorizeRoles('pelayanan_igd', 'farmasi', 'admin_it'),
+  async (req, res, next) => {
+    try {
+      const targetId = Number(req.params.id);
+      const { category, catatan } = req.body;
+
+      if (!Number.isInteger(targetId) || targetId <= 0) {
+        return res.status(400).json({ error: 'ID target tidak valid.' });
+      }
+      if (!BARRIER_CATEGORIES.includes(category)) {
+        return res.status(400).json({
+          error: `Kategori barrier tidak valid. Pilihan: ${BARRIER_CATEGORIES.join(', ')}`,
+        });
+      }
+       if (req.user.role === 'farmasi' && category !== 'PHARMACY_MEDS') {
+        return res.status(403).json({
+          error: "Role 'farmasi' hanya diizinkan melaporkan kategori PHARMACY_MEDS.",
+         });
+       }
+       if (
+         catatan !== undefined
+         && catatan !== null
+         && (typeof catatan !== 'string' || catatan.length > 500)
+       ) {
+         return res.status(400).json({ error: 'catatan maksimal 500 karakter.' });
+       }
+
+      const userId = req.user.id_user || req.user.id;
+      const { rows } = await db.query(
+        `INSERT INTO public.discharge_barriers (id_target, category, catatan, reported_by)
+         VALUES ($1, $2, $3, $4)
+         RETURNING *`,
+        [targetId, category, catatan || null, userId]
+      );
+
+      res.status(201).json({ data: rows[0] });
+    } catch (err) {
+      if (err.code === '23503') {
+        return res.status(404).json({ error: 'Target discharge tidak ditemukan.' });
+      }
+      next(err);
+    }
+  }
+);
+
+// 5. GET /api/discharge/kpi?from=YYYY-MM-DD&to=YYYY-MM-DD
+router.get(
+  '/kpi',
+  authorizeRoles('manajemen', 'pelayanan_igd', 'admin_it'),
+  async (req, res, next) => {
+    try {
+       const fromDate = req.query.from ? String(req.query.from) : getTodayJakarta();
+       const toDate = req.query.to ? String(req.query.to) : fromDate;
+
+       if (!isValidDate(fromDate) || !isValidDate(toDate)) {
+         return res.status(400).json({ error: 'Parameter from dan to harus berformat YYYY-MM-DD.' });
+       }
+       if (!isValidDateRange(fromDate, toDate)) {
+         return res.status(400).json({ error: 'Parameter from tidak boleh lebih besar dari to.' });
+       }
+
+      // Ringkasan + median turnaround time (order -> aktual keluar)
+      const summaryQuery = db.query(
+         `SELECT
+            COUNT(*)::int AS total_targets,
+            COUNT(*) FILTER (WHERE actual_discharge_at IS NOT NULL)::int AS total_discharged,
+            ROUND(
+              PERCENTILE_CONT(0.5) WITHIN GROUP (
+                ORDER BY EXTRACT(EPOCH FROM (actual_discharge_at - discharge_order_at)) / 60
+              ) FILTER (
+                WHERE discharge_order_at IS NOT NULL
+                  AND actual_discharge_at IS NOT NULL
+                  AND actual_discharge_at >= discharge_order_at
+              )::numeric, 1
+            ) AS median_turnaround_minutes
+          FROM public.discharge_targets
+          WHERE target_date BETWEEN $1 AND $2`,
+        [fromDate, toDate]
+      );
+
+      // Distribusi jendela waktu pulang alami (Asia/Jakarta)
+      const windowsQuery = db.query(
+        `SELECT
+           CASE
+             WHEN (actual_discharge_at AT TIME ZONE 'Asia/Jakarta')::time < TIME '12:00'
+               THEN 'PAGI (< 12:00)'
+             WHEN (actual_discharge_at AT TIME ZONE 'Asia/Jakarta')::time < TIME '18:00'
+               THEN 'SIANG_SORE (12:00-17:59)'
+             ELSE 'MALAM (>= 18:00)'
+           END AS discharge_window,
+           COUNT(*)::int AS total_pasien,
+           ROUND(AVG(EXTRACT(EPOCH FROM (actual_discharge_at - discharge_order_at)) / 60)::numeric, 1)
+             AS avg_turnaround_minutes
+          FROM public.discharge_targets
+          WHERE actual_discharge_at IS NOT NULL
+            AND discharge_order_at IS NOT NULL
+            AND actual_discharge_at >= discharge_order_at
+            AND target_date BETWEEN $1 AND $2
+         GROUP BY discharge_window
+         ORDER BY discharge_window`,
+        [fromDate, toDate]
+      );
+
+      const [summaryRes, windowsRes] = await Promise.all([summaryQuery, windowsQuery]);
+
+       const summary = summaryRes.rows[0] || {};
+       res.json({
+         period: { from: fromDate, to: toDate, timezone: 'Asia/Jakarta' },
+         last_updated: new Date().toISOString(),
+         summary: {
+           total_targets: Number(summary.total_targets || 0),
+           total_discharged: Number(summary.total_discharged || 0),
+           median_turnaround_minutes: summary.median_turnaround_minutes === null
+             ? null
+             : Number(summary.median_turnaround_minutes),
+         },
+         windows: windowsRes.rows.map((row) => ({
+           ...row,
+           total_pasien: Number(row.total_pasien || 0),
+           avg_turnaround_minutes: row.avg_turnaround_minutes === null
+             ? null
+             : Number(row.avg_turnaround_minutes),
+         })),
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+// 6. GET /api/discharge/barriers/pareto?from=YYYY-MM-DD&to=YYYY-MM-DD
+router.get(
+  '/barriers/pareto',
+  authorizeRoles('manajemen', 'pelayanan_igd', 'farmasi', 'admin_it'),
+  async (req, res, next) => {
+    try {
+      const { from, to } = req.query;
+      let whereClause = '';
+      const params = [];
+
+       if ((from && !to) || (!from && to)) {
+         return res.status(400).json({ error: 'Parameter from dan to harus dikirim bersama.' });
+       }
+       if (from && to) {
+         if (!isValidDate(String(from)) || !isValidDate(String(to))) {
+           return res.status(400).json({ error: 'Parameter from dan to harus berformat YYYY-MM-DD.' });
+         }
+         if (!isValidDateRange(String(from), String(to))) {
+           return res.status(400).json({ error: 'Parameter from tidak boleh lebih besar dari to.' });
+         }
+         whereClause = 'WHERE t.target_date BETWEEN $1 AND $2';
+        params.push(String(from), String(to));
+      }
+
+      const { rows } = await db.query(
+        `WITH counts AS (
+           SELECT b.category, COUNT(*)::int AS count
+           FROM public.discharge_barriers b
+           JOIN public.discharge_targets t ON t.id_target = b.id_target
+           ${whereClause}
+           GROUP BY b.category
+         ),
+         totals AS (
+           SELECT COALESCE(SUM(count), 0) AS total_count FROM counts
+         )
+         SELECT
+           c.category,
+           c.count,
+           CASE WHEN tot.total_count > 0
+             THEN ROUND((c.count::numeric / tot.total_count) * 100, 1)
+             ELSE 0
+           END AS percentage,
+           CASE WHEN tot.total_count > 0
+             THEN ROUND(
+               (SUM(c.count) OVER (ORDER BY c.count DESC, c.category ASC)::numeric / tot.total_count) * 100,
+               1
+             )
+             ELSE 0
+           END AS cumulative_percentage
+         FROM counts c
+         CROSS JOIN totals tot
+         ORDER BY c.count DESC, c.category ASC`,
+        params
+      );
+
+      res.json({
+        period: from && to ? { from: String(from), to: String(to) } : 'ALL',
+        last_updated: new Date().toISOString(),
+         data: rows.map((row) => ({
+           ...row,
+           count: Number(row.count || 0),
+           percentage: Number(row.percentage || 0),
+           cumulative_percentage: Number(row.cumulative_percentage || 0),
+         })),
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+module.exports = router;

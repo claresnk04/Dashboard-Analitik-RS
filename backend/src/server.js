@@ -11,6 +11,7 @@ const authRoutes = require('./routes/auth');
 const berandaRoutes = require('./routes/beranda');
 const farmasiRoutes = require('./routes/farmasi');
 const moduleRoutes = require('./routes/modules');
+const dischargeRoutes = require('./routes/dischargeRoutes');
 const { requireCsrfToken } = require('./middleware/auth');
 
 const app = express();
@@ -93,6 +94,7 @@ app.use('/api/auth', authRoutes);
 // Semua endpoint mutasi selain route auth di bawah ini wajib menyertakan
 // X-CSRF-Token yang cocok dengan cookie rs_csrf_token.
 app.use('/api', requireCsrfToken);
+app.use('/api/discharge', dischargeRoutes);
 app.use('/api/beranda', berandaRoutes);
 app.use('/api/farmasi', farmasiRoutes);
 app.use('/api', moduleRoutes);
