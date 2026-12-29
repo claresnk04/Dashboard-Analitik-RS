@@ -70,8 +70,21 @@ app.use((_req, res, next) => {
   next();
 });
 
-app.get('/api/health', (_req, res) => {
-  res.status(200).json({ status: 'ok', service: 'dashboard-analitik-rs-backend' });
+app.get('/api/health', async (_req, res) => {
+  try {
+    await db.query('SELECT 1');
+    res.status(200).json({
+      status: 'ok',
+      service: 'dashboard-analitik-rs-backend',
+      database: 'ok',
+    });
+  } catch (_err) {
+    res.status(503).json({
+      status: 'error',
+      service: 'dashboard-analitik-rs-backend',
+      database: 'unavailable',
+    });
+  }
 });
 
 // Login berada sebelum middleware CSRF agar dapat membuat cookie CSRF pertama.

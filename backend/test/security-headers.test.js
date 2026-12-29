@@ -3,6 +3,9 @@ const test = require('node:test');
 
 const originalNodeEnv = process.env.NODE_ENV;
 process.env.NODE_ENV = 'test';
+const db = require('../src/config/db');
+const originalDbQuery = db.query;
+db.query = async () => [[], {}];
 const app = require('../src/server');
 
 test('Endpoint health mengirim security headers tanpa HSTS di non-production', async () => {
@@ -24,6 +27,7 @@ test('Endpoint health mengirim security headers tanpa HSTS di non-production', a
     assert.equal(response.headers.get('strict-transport-security'), null);
   } finally {
     await new Promise((resolve) => server.close(resolve));
+    db.query = originalDbQuery;
     if (originalNodeEnv === undefined) {
       delete process.env.NODE_ENV;
     } else {
