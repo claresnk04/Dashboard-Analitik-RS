@@ -699,7 +699,7 @@ router.put('/tempat-tidur/:id', authorizeRoles('pelayanan_igd', 'admin_it'), asy
               t.total_kapasitas, t.terisi
        FROM tempat_tidur t
        INNER JOIN unit_poli u ON u.id_poli = t.id_poli
-       WHERE t.id_tt = ? FOR UPDATE`,
+       WHERE t.id_tt = ? FOR UPDATE OF t`,
       [idTempatTidur]
     );
     room = rows[0];
