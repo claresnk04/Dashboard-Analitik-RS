@@ -1,6 +1,7 @@
 import {
   getBarrierLabel as getDefaultBarrierLabel,
   getStatusLabel,
+  isHiddenBarrierCategory,
 } from './dischargeLabels';
 import type { ExportDischargePdfInput } from './exportDischargePdf';
 import type { DischargeStatus, DischargeTarget } from '../types';
@@ -38,7 +39,6 @@ function getReadinessLabel(row: DischargeTarget): string {
     row.status_admin_bpjs,
     row.status_farmasi,
     row.status_lab_penunjang,
-    row.status_transportasi,
   ];
   if (statuses.some((status) => status === 'BLOCKED')) return 'Terhambat';
   if (statuses.every((status) => status === 'READY' || status === 'NA')) return 'Siap Pulang';
@@ -55,8 +55,11 @@ function formatBarrierSummary(
   row: DischargeTarget,
   barrierLabelFn: (category: string) => string
 ): string {
-  if (!row.barriers?.length) return 'Tidak ada';
-  return row.barriers
+  const visibleBarriers = (row.barriers || []).filter(
+    (barrier) => !isHiddenBarrierCategory(barrier.category)
+  );
+  if (!visibleBarriers.length) return 'Tidak ada';
+  return visibleBarriers
     .map((barrier) => barrierLabelFn(barrier.category))
     .join('; ');
 }
@@ -78,7 +81,6 @@ export function exportDischargeCsv(input: ExportDischargePdfInput): string {
     'Admin/BPJS',
     'Farmasi',
     'Lab/Penunjang',
-    'Transportasi',
     'Hambatan',
     'Visite Dokter',
     'Instruksi Pulang',
@@ -92,7 +94,6 @@ export function exportDischargeCsv(input: ExportDischargePdfInput): string {
     getStatusLabel(row.status_admin_bpjs || 'PENDING'),
     getStatusLabel(row.status_farmasi || 'PENDING'),
     getStatusLabel(row.status_lab_penunjang || 'PENDING'),
-    getStatusLabel(row.status_transportasi || 'PENDING'),
     formatBarrierSummary(row, barrierLabelFn),
     formatJakartaDateTime(row.doctor_visit_at),
     formatJakartaDateTime(row.discharge_order_at),
@@ -150,7 +151,6 @@ export async function exportDischargeXlsx(input: ExportDischargePdfInput): Promi
     'Admin/BPJS',
     'Farmasi',
     'Lab/Penunjang',
-    'Transportasi',
     'Visite Dokter',
     'Instruksi Pulang',
     'Jam Keluar Aktual',
@@ -163,7 +163,6 @@ export async function exportDischargeXlsx(input: ExportDischargePdfInput): Promi
     getStatusLabel(row.status_admin_bpjs || 'PENDING'),
     getStatusLabel(row.status_farmasi || 'PENDING'),
     getStatusLabel(row.status_lab_penunjang || 'PENDING'),
-    getStatusLabel(row.status_transportasi || 'PENDING'),
     formatJakartaDateTime(row.doctor_visit_at),
     formatJakartaDateTime(row.discharge_order_at),
     row.actual_discharge_at ? formatJakartaDateTime(row.actual_discharge_at) : 'Belum keluar',
@@ -177,7 +176,6 @@ export async function exportDischargeXlsx(input: ExportDischargePdfInput): Promi
     { wch: 13 },
     { wch: 13 },
     { wch: 15 },
-    { wch: 14 },
     { wch: 22 },
     { wch: 22 },
     { wch: 22 },
@@ -186,9 +184,10 @@ export async function exportDischargeXlsx(input: ExportDischargePdfInput): Promi
   XLSX.utils.book_append_sheet(workbook, patientSheet, 'Daftar Pasien');
 
   // Sheet 3: Hambatan
+  const visiblePareto = input.pareto.filter((item) => !isHiddenBarrierCategory(item.category));
   const barrierHeader = ['Kategori Hambatan', 'Jumlah', 'Persentase (%)', 'Kumulatif (%)'];
-  const barrierRows = input.pareto.length > 0
-    ? input.pareto.map((item) => [
+  const barrierRows = visiblePareto.length > 0
+    ? visiblePareto.map((item) => [
       barrierLabelFn(item.category),
       Number(item.count || 0),
       Number(Number(item.percentage || 0).toFixed(1)),
@@ -287,7 +286,8 @@ export async function exportDischargeDocx(input: ExportDischargePdfInput): Promi
     ],
   });
 
-  const barrierTable = input.pareto.length > 0
+  const visiblePareto = input.pareto.filter((item) => !isHiddenBarrierCategory(item.category));
+  const barrierTable = visiblePareto.length > 0
     ? new Table({
       width: { size: 100, type: WidthType.PERCENTAGE },
       rows: [
@@ -299,7 +299,7 @@ export async function exportDischargeDocx(input: ExportDischargePdfInput): Promi
             makeHeaderCell('Kumulatif (%)', barrierFill),
           ],
         }),
-        ...input.pareto.map((item, idx) => new TableRow({
+        ...visiblePareto.map((item, idx) => new TableRow({
           children: [
             makeBodyCell(barrierLabelFn(item.category), { fill: idx % 2 === 1 ? surfaceFill : undefined }),
             makeBodyCell(Number(item.count || 0).toLocaleString('id-ID'), { align: AlignmentType.RIGHT, fill: idx % 2 === 1 ? surfaceFill : undefined }),
@@ -322,7 +322,6 @@ export async function exportDischargeDocx(input: ExportDischargePdfInput): Promi
           makeHeaderCell('Admin/BPJS'),
           makeHeaderCell('Farmasi'),
           makeHeaderCell('Lab'),
-          makeHeaderCell('Transport'),
           makeHeaderCell('Visite'),
           makeHeaderCell('Instruksi Pulang'),
           makeHeaderCell('Jam Keluar Aktual'),
@@ -339,7 +338,6 @@ export async function exportDischargeDocx(input: ExportDischargePdfInput): Promi
               makeBodyCell(getStatusLabel(row.status_admin_bpjs || 'PENDING'), { align: AlignmentType.CENTER, fill }),
               makeBodyCell(getStatusLabel(row.status_farmasi || 'PENDING'), { align: AlignmentType.CENTER, fill }),
               makeBodyCell(getStatusLabel(row.status_lab_penunjang || 'PENDING'), { align: AlignmentType.CENTER, fill }),
-              makeBodyCell(getStatusLabel(row.status_transportasi || 'PENDING'), { align: AlignmentType.CENTER, fill }),
               makeBodyCell(formatJakartaDateTime(row.doctor_visit_at), { fill }),
               makeBodyCell(formatJakartaDateTime(row.discharge_order_at), { fill }),
               makeBodyCell(
@@ -353,7 +351,7 @@ export async function exportDischargeDocx(input: ExportDischargePdfInput): Promi
           new TableRow({
             children: [
               new TableCell({
-                columnSpan: 10,
+                columnSpan: 9,
                 children: [
                   new Paragraph({
                     alignment: AlignmentType.CENTER,

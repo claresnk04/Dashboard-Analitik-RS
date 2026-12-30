@@ -3,6 +3,7 @@ import autoTable from 'jspdf-autotable';
 import {
   getBarrierLabel as getDefaultBarrierLabel,
   getStatusLabel,
+  isHiddenBarrierCategory,
 } from './dischargeLabels';
 import type {
   DischargeParetoItem,
@@ -68,7 +69,6 @@ function getReadinessLabel(row: DischargeTarget): string {
     row.status_admin_bpjs,
     row.status_farmasi,
     row.status_lab_penunjang,
-    row.status_transportasi,
   ];
   if (statuses.some((status) => status === 'BLOCKED')) return 'Terhambat';
   if (statuses.every((status) => status === 'READY' || status === 'NA')) return 'Siap Pulang';
@@ -176,7 +176,8 @@ export function exportDischargePdf({
   doc.setTextColor(17, 24, 39);
   doc.text('Ringkasan Hambatan Terbanyak', marginX, nextY);
 
-  if (pareto.length === 0) {
+  const visiblePareto = pareto.filter((item) => !isHiddenBarrierCategory(item.category));
+  if (visiblePareto.length === 0) {
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(9);
     doc.setTextColor(...TEXT_MUTED_RGB);
@@ -187,7 +188,7 @@ export function exportDischargePdf({
       startY: nextY + 2,
       margin: { left: marginX, right: marginX },
       head: [['Kategori Hambatan', 'Jumlah', 'Persentase (%)', 'Kumulatif (%)']],
-      body: pareto.map((item) => [
+      body: visiblePareto.map((item) => [
         getBarrierLabel(item.category),
         Number(item.count || 0).toLocaleString('id-ID'),
         `${Number(item.percentage || 0).toFixed(1)}%`,

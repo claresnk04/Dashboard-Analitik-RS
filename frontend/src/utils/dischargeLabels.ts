@@ -39,6 +39,17 @@ export const ROLE_DISPLAY_LABELS: Record<string, string> = {
   manajemen: 'Manajemen',
 };
 
+export const HIDDEN_BARRIER_CATEGORIES = new Set([
+  'TRANSPORT',
+  'TRANSPORT_PRIVATE',
+  'TRANSPORT_AMBULANCE',
+]);
+
+export function isHiddenBarrierCategory(category?: string | null): boolean {
+  if (!category) return false;
+  return HIDDEN_BARRIER_CATEGORIES.has(category);
+}
+
 export function getStatusLabel(status?: string | null): string {
   if (!status) return STATUS_LABELS.PENDING;
   return STATUS_LABELS[status] || status;

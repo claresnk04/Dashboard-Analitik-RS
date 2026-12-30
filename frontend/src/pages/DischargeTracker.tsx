@@ -37,6 +37,7 @@ import {
   getDischargeFieldLabel,
   getRoleDisplayLabel,
   getStatusLabel,
+  isHiddenBarrierCategory,
 } from '../utils/dischargeLabels';
 import type { ExportDischargeFormat } from '../utils/exportDischargeFiles';
 import { shouldShowNotificationPrompt } from '../utils/notifications';
@@ -64,7 +65,6 @@ const CHECKLIST_FIELDS = [
   { key: 'status_admin_bpjs', label: 'Admin/BPJS' },
   { key: 'status_farmasi', label: 'Farmasi' },
   { key: 'status_lab_penunjang', label: 'Lab/Penunjang' },
-  { key: 'status_transportasi', label: 'Transportasi' },
 ] as const;
 const MILESTONE_FIELDS = [
   { key: 'doctor_visit_at', label: 'Visite Dokter' },
@@ -75,8 +75,6 @@ const BARRIER_CATEGORIES = [
   { value: 'CLINICAL_PENDING', label: getBarrierLabel('CLINICAL_PENDING') },
   { value: 'PHARMACY_MEDS', label: getBarrierLabel('PHARMACY_MEDS') },
   { value: 'INSURANCE_AUTH', label: getBarrierLabel('INSURANCE_AUTH') },
-  { value: 'TRANSPORT_PRIVATE', label: getBarrierLabel('TRANSPORT_PRIVATE') },
-  { value: 'TRANSPORT_AMBULANCE', label: getBarrierLabel('TRANSPORT_AMBULANCE') },
   { value: 'FACILITY_BED_PENDING', label: getBarrierLabel('FACILITY_BED_PENDING') },
   { value: 'PATIENT_NONCOMPLIANCE', label: getBarrierLabel('PATIENT_NONCOMPLIANCE') },
   { value: 'STAFF_COORDINATION', label: getBarrierLabel('STAFF_COORDINATION') },
@@ -110,7 +108,6 @@ const ROLE_CONFIG = {
     canCreateTarget: true,
     editableFields: [
       'status_lab_penunjang',
-      'status_transportasi',
       'doctor_visit_at',
       'discharge_order_at',
       'actual_discharge_at',
@@ -118,7 +115,7 @@ const ROLE_CONFIG = {
     barrierCategories: BARRIER_CATEGORIES.filter(
       (item) => !['PHARMACY_MEDS', 'INSURANCE_AUTH'].includes(item.value)
     ),
-    helper: 'Mengelola jadwal visite/pulang, lab, transportasi, dan hambatan selain obat & admin/BPJS.',
+    helper: 'Mengelola jadwal visite/pulang, lab/penunjang, dan hambatan selain obat & admin/BPJS.',
   },
   farmasi: {
     label: 'Farmasi',
@@ -189,10 +186,9 @@ const MOCK_WINDOWS = [
   { discharge_window: 'MALAM (>= 18:00)', total_pasien: 6, avg_turnaround_minutes: 210 },
 ];
 const MOCK_PARETO = [
-  { category: 'PHARMACY_MEDS', count: 12, percentage: 40, cumulative_percentage: 40 },
-  { category: 'INSURANCE_AUTH', count: 9, percentage: 30, cumulative_percentage: 70 },
-  { category: 'TRANSPORT_AMBULANCE', count: 5, percentage: 16.7, cumulative_percentage: 86.7 },
-  { category: 'CLINICAL_PENDING', count: 4, percentage: 13.3, cumulative_percentage: 100 },
+  { category: 'PHARMACY_MEDS', count: 12, percentage: 48, cumulative_percentage: 48 },
+  { category: 'INSURANCE_AUTH', count: 9, percentage: 36, cumulative_percentage: 84 },
+  { category: 'CLINICAL_PENDING', count: 4, percentage: 16, cumulative_percentage: 100 },
 ];
 
 function getJakartaDate(offsetDays = 0) {
@@ -278,7 +274,6 @@ function getAuditDescription(item: DischargeAudit) {
     'status_admin_bpjs',
     'status_farmasi',
     'status_lab_penunjang',
-    'status_transportasi',
     'doctor_visit_at',
     'discharge_order_at',
     'actual_discharge_at',
@@ -409,7 +404,8 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
         return Array.from(merged.values()).sort((a, b) => a.nama_poli.localeCompare(b.nama_poli));
       });
       setWindows(Array.isArray(kpiResponse.data?.windows) ? kpiResponse.data.windows : []);
-      setPareto(Array.isArray(paretoResponse.data?.data) ? paretoResponse.data.data : []);
+      const rawPareto = Array.isArray(paretoResponse.data?.data) ? paretoResponse.data.data : [];
+      setPareto(rawPareto.filter((item) => !isHiddenBarrierCategory(item?.category)));
       setSummary(kpiResponse.data?.summary || null);
       setLastUpdated(
         targetResponse.data?.last_updated
@@ -556,11 +552,12 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
 
   const openDetail = async (row) => {
     setDetailError('');
-    setDetailModal({ target: row, barriers: row.barriers || [], audit: [] });
+    const visibleBarriers = (row.barriers || []).filter((barrier) => !isHiddenBarrierCategory(barrier.category));
+    setDetailModal({ target: row, barriers: visibleBarriers, audit: [] });
     if (usingMock) {
       setDetailModal({
         target: row,
-        barriers: row.barriers || [],
+        barriers: visibleBarriers,
         audit: [
           {
             id_audit: `mock-${row.id_target}`,
@@ -576,7 +573,11 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
     setDetailLoading(true);
     try {
       const { data } = await apiClient.get(`/discharge/targets/${row.id_target}`);
-      setDetailModal(data?.data || { target: row, barriers: row.barriers || [], audit: [] });
+      const payload = data?.data || { target: row, barriers: row.barriers || [], audit: [] };
+      setDetailModal({
+        ...payload,
+        barriers: (payload.barriers || []).filter((barrier) => !isHiddenBarrierCategory(barrier.category)),
+      });
     } catch (err) {
       setDetailError(err.response?.data?.message || err.response?.data?.error || 'Gagal memuat detail episode.');
     } finally {
@@ -1068,9 +1069,9 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {loading ? (
-                    <tr><td colSpan={12} className="px-3 py-8 text-center text-slate-500">Memuat data pasien pulang...</td></tr>
+                    <tr><td colSpan={11} className="px-3 py-8 text-center text-slate-500">Memuat data pasien pulang...</td></tr>
                   ) : targets.length === 0 ? (
-                    <tr><td colSpan={12} className="px-3 py-8 text-center text-slate-500">Belum ada pasien rencana pulang pada tanggal ini.</td></tr>
+                    <tr><td colSpan={11} className="px-3 py-8 text-center text-slate-500">Belum ada pasien rencana pulang pada tanggal ini.</td></tr>
                   ) : (
                     targets.map((row) => (
                       <tr key={row.id_target} className="hover:bg-slate-50/70">
@@ -1127,11 +1128,14 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                           </td>
                         ))}
                         <td className="px-3 py-2.5">
-                          {row.barriers?.length ? (
-                            <span className="inline-flex items-center rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 text-[11px] font-medium text-rose-700 whitespace-nowrap">
-                              {row.barriers.length} · {getBarrierLabel(row.barriers[0].category)}
-                            </span>
-                          ) : <span className="text-slate-400">—</span>}
+                          {(() => {
+                            const visibleBarriers = (row.barriers || []).filter((b) => !isHiddenBarrierCategory(b.category));
+                            return visibleBarriers.length ? (
+                              <span className="inline-flex items-center rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 text-[11px] font-medium text-rose-700 whitespace-nowrap">
+                                {visibleBarriers.length} · {getBarrierLabel(visibleBarriers[0].category)}
+                              </span>
+                            ) : <span className="text-slate-400">—</span>;
+                          })()}
                         </td>
                         <td className="px-3 py-2.5 print:hidden">
                           <div className="flex items-center gap-1.5">
@@ -1221,9 +1225,12 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                     <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs">
                       <span className="font-semibold text-slate-500">Hambatan</span>
                       <strong className="text-right text-slate-800">
-                        {row.barriers?.length
-                          ? `${row.barriers.length} · ${getBarrierLabel(row.barriers[0].category)}`
-                          : 'Tidak ada hambatan'}
+                        {(() => {
+                          const visibleBarriers = (row.barriers || []).filter((b) => !isHiddenBarrierCategory(b.category));
+                          return visibleBarriers.length
+                            ? `${visibleBarriers.length} · ${getBarrierLabel(visibleBarriers[0].category)}`
+                            : 'Tidak ada hambatan';
+                        })()}
                       </strong>
                     </div>
                     <div className="flex items-center gap-2">
@@ -1447,7 +1454,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                 <div className="py-8 text-center text-xs text-slate-500">Memuat lini masa episode...</div>
               ) : (
                 <>
-                  <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  <div className="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-3">
                     {CHECKLIST_FIELDS.map((field) => (
                       <div key={field.key} className="flex min-w-0 flex-col gap-1.5 rounded-xl border border-slate-200 bg-slate-50 p-2.5">
                         <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">{field.label}</span>
