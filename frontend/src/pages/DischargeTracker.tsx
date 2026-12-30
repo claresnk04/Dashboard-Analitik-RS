@@ -1,14 +1,17 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
+  ChevronDown,
   CircleAlert,
   ClipboardCheck,
   Clock3,
   Download,
   Eye,
+  FileSpreadsheet,
+  FileText,
+  FileType,
   Plus,
-  Printer,
   RefreshCw,
   X,
 } from 'lucide-react';
@@ -35,6 +38,7 @@ import {
   getRoleDisplayLabel,
   getStatusLabel,
 } from '../utils/dischargeLabels';
+import type { ExportDischargeFormat } from '../utils/exportDischargeFiles';
 import { shouldShowNotificationPrompt } from '../utils/notifications';
 import type {
   DischargeAudit,
@@ -265,11 +269,6 @@ function getReadinessMeta(row) {
   };
 }
 
-function escapeCsvValue(value) {
-  const text = value === null || value === undefined ? '' : String(value);
-  return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
-}
-
 function getAuditDescription(item: DischargeAudit) {
   if (item.action === 'INSERT') return 'Rencana pulang dibuat';
   if (item.action === 'DELETE') return 'Rencana pulang dihapus';
@@ -317,7 +316,9 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
   }, [userRole]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [exportingPdf, setExportingPdf] = useState(false);
+  const [exportingFormat, setExportingFormat] = useState<ExportDischargeFormat | null>(null);
+  const [exportMenuOpen, setExportMenuOpen] = useState(false);
+  const exportMenuRef = useRef<HTMLDivElement | null>(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [createModal, setCreateModal] = useState(false);
@@ -583,43 +584,25 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
     }
   };
 
-  const exportCsv = () => {
-    const header = [
-      'episode_code',
-      'nama_poli',
-      'status_admin_bpjs',
-      'status_farmasi',
-      'status_lab_penunjang',
-      'status_transportasi',
-      'barriers',
-      'doctor_visit_at',
-      'discharge_order_at',
-      'actual_discharge_at',
-    ];
-    const lines = targets.map((row) => [
-      row.episode_code,
-      row.nama_poli,
-      row.status_admin_bpjs,
-      row.status_farmasi,
-      row.status_lab_penunjang,
-      row.status_transportasi,
-      (row.barriers || []).map((barrier) => getBarrierLabel(barrier.category)).join(' | '),
-      row.doctor_visit_at,
-      row.discharge_order_at,
-      row.actual_discharge_at,
-    ].map(escapeCsvValue).join(','));
-    const csv = `\uFEFF${[header.join(','), ...lines].join('\r\n')}`;
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `discharge-targets-${targetDate}.csv`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
-    setNotice(`CSV berhasil dibuat (${targets.length} episode).`);
-  };
+  useEffect(() => {
+    if (!exportMenuOpen) return undefined;
+    const handlePointerDown = (event: PointerEvent) => {
+      if (event.target instanceof Node && !exportMenuRef.current?.contains(event.target)) {
+        setExportMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setExportMenuOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [exportMenuOpen]);
 
   const windowChartData = useMemo<ChartData<'bar', number[], string>>(() => ({
     labels: windows.map((item) => item.discharge_window),
@@ -721,12 +704,12 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
       : windowFilter === 'MALAM'
         ? 'Malam (≥ 18:00)'
         : 'Semua waktu';
-  const handleExportPdf = async () => {
-    setExportingPdf(true);
+  const handleExportFile = async (format: ExportDischargeFormat) => {
+    setExportMenuOpen(false);
+    setExportingFormat(format);
     setError('');
     try {
-      const { exportDischargePdf } = await import('../utils/exportDischargePdf');
-      const fileName = exportDischargePdf({
+      const payload = {
         targetDate,
         lastUpdated,
         unitLabel: activeUnitLabel,
@@ -736,12 +719,26 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
         targets,
         pareto,
         getBarrierLabel,
-      });
-      setNotice(`PDF berhasil diunduh: ${fileName}`);
+      };
+      let fileName = '';
+      if (format === 'pdf') {
+        const { exportDischargePdf } = await import('../utils/exportDischargePdf');
+        fileName = exportDischargePdf(payload);
+      } else if (format === 'docx') {
+        const { exportDischargeDocx } = await import('../utils/exportDischargeFiles');
+        fileName = await exportDischargeDocx(payload);
+      } else if (format === 'xlsx') {
+        const { exportDischargeXlsx } = await import('../utils/exportDischargeFiles');
+        fileName = await exportDischargeXlsx(payload);
+      } else {
+        const { exportDischargeCsv } = await import('../utils/exportDischargeFiles');
+        fileName = exportDischargeCsv(payload);
+      }
+      setNotice(`File berhasil diunduh: ${fileName}`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal membuat file PDF di browser.');
+      setError(err instanceof Error ? err.message : 'Gagal membuat file unduhan di browser.');
     } finally {
-      setExportingPdf(false);
+      setExportingFormat(null);
     }
   };
   const detailReadiness = detailModal?.target ? getReadinessMeta(detailModal.target) : null;
@@ -788,19 +785,76 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
               <RefreshCw size={14} className={loading ? 'spin' : ''} />
               Muat ulang
             </button>
-            <button type="button" className={OUTLINE_BTN_CLASS} onClick={exportCsv} disabled={loading || targets.length === 0}>
-              <Download size={14} />
-              Unduh CSV
-            </button>
-            <button
-              type="button"
-              className={OUTLINE_BTN_CLASS}
-              onClick={handleExportPdf}
-              disabled={loading || exportingPdf || targets.length === 0}
-            >
-              <Printer size={14} />
-              {exportingPdf ? 'Membuat PDF...' : 'Ekspor PDF'}
-            </button>
+            <div className="relative" ref={exportMenuRef}>
+              <button
+                type="button"
+                className={OUTLINE_BTN_CLASS}
+                onClick={() => setExportMenuOpen((open) => !open)}
+                disabled={loading || Boolean(exportingFormat) || targets.length === 0}
+                aria-haspopup="menu"
+                aria-expanded={exportMenuOpen}
+              >
+                <Download size={14} />
+                {exportingFormat ? `Menyiapkan ${exportingFormat.toUpperCase()}...` : 'Unduh File'}
+                <ChevronDown size={14} className={`transition-transform ${exportMenuOpen ? 'rotate-180' : ''}`} />
+              </button>
+              {exportMenuOpen && (
+                <div
+                  role="menu"
+                  aria-label="Pilih format file unduhan"
+                  className="absolute left-0 sm:left-auto sm:right-0 z-30 mt-2 w-64 max-w-[calc(100vw-2rem)] rounded-2xl border border-slate-200 bg-white p-1.5 shadow-lg"
+                >
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => handleExportFile('pdf')}
+                    className="flex w-full items-start gap-2.5 rounded-xl px-3 py-2 text-left transition-colors hover:bg-slate-50"
+                  >
+                    <FileText size={16} className="mt-0.5 shrink-0 text-rose-600" />
+                    <span className="flex flex-col">
+                      <span className="text-xs font-semibold text-slate-900">PDF (.pdf)</span>
+                      <span className="text-[11px] text-slate-500">Ringkasan siap cetak</span>
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => handleExportFile('docx')}
+                    className="flex w-full items-start gap-2.5 rounded-xl px-3 py-2 text-left transition-colors hover:bg-slate-50"
+                  >
+                    <FileType size={16} className="mt-0.5 shrink-0 text-sky-600" />
+                    <span className="flex flex-col">
+                      <span className="text-xs font-semibold text-slate-900">Word (.docx)</span>
+                      <span className="text-[11px] text-slate-500">Dokumen laporan siap edit</span>
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => handleExportFile('xlsx')}
+                    className="flex w-full items-start gap-2.5 rounded-xl px-3 py-2 text-left transition-colors hover:bg-slate-50"
+                  >
+                    <FileSpreadsheet size={16} className="mt-0.5 shrink-0 text-emerald-700" />
+                    <span className="flex flex-col">
+                      <span className="text-xs font-semibold text-slate-900">Excel (.xlsx)</span>
+                      <span className="text-[11px] text-slate-500">3 lembar: Ringkasan, Pasien, Hambatan</span>
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => handleExportFile('csv')}
+                    className="flex w-full items-start gap-2.5 rounded-xl px-3 py-2 text-left transition-colors hover:bg-slate-50"
+                  >
+                    <Download size={16} className="mt-0.5 shrink-0 text-slate-600" />
+                    <span className="flex flex-col">
+                      <span className="text-xs font-semibold text-slate-900">CSV (.csv)</span>
+                      <span className="text-[11px] text-slate-500">Data tabel ringan (UTF-8)</span>
+                    </span>
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </div>
 

@@ -96,7 +96,7 @@ export function exportDischargePdf({
   const pageHeight = doc.internal.pageSize.getHeight();
   const marginX = 14;
   const safeDate = getSafeFileDate(targetDate);
-  const fileName = `discharge-tracker-${safeDate}.pdf`;
+  const fileName = `laporan-pasien-pulang-${safeDate}.pdf`;
 
   // Header laporan
   doc.setFont('helvetica', 'bold');
