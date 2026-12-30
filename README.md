@@ -90,6 +90,7 @@ Endpoint yang direncanakan:
 | Endpoint | Role |
 |---|---|
 | `GET /api/discharge/targets` | Manajemen, Pelayanan, Farmasi, Admin IT |
+| `GET /api/discharge/targets/:id/timeline` | Manajemen, Pelayanan, Farmasi, Kasir, Admin IT |
 | `POST /api/discharge/targets` | Pelayanan, Admin IT |
 | `PATCH /api/discharge/targets/:id/checklist` | Pelayanan, Farmasi, Admin IT |
 | `POST /api/discharge/targets/:id/barriers` | Pelayanan, Farmasi, Admin IT |

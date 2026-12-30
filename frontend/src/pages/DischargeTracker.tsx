@@ -34,10 +34,8 @@ import { useAuth } from '../context/AuthContext';
 import useModalAccessibility from '../hooks/useModalAccessibility';
 import {
   getBarrierLabel,
-  getDischargeFieldLabel,
   getOverallStatus,
   getOverallStatusLabel,
-  getRoleDisplayLabel,
   getStatusLabel,
   isHiddenBarrierCategory,
   needsLabCheck,
@@ -45,11 +43,11 @@ import {
 import type { ExportDischargeFormat } from '../utils/exportDischargeFiles';
 import { shouldShowNotificationPrompt } from '../utils/notifications';
 import type {
-  DischargeAudit,
   DischargeDetail,
   DischargeParetoItem,
   DischargeSummary,
   DischargeTarget,
+  DischargeTimeline,
   DischargeWindow,
 } from '../types';
 
@@ -155,7 +153,7 @@ const MOCK_TARGETS: DischargeTarget[] = [
     status_admin_bpjs: 'READY',
     status_farmasi: 'PENDING',
     status_lab_penunjang: 'READY',
-    status_transportasi: 'PENDING',
+    status_transportasi: 'NA',
     actual_discharge_at: null,
     barriers: [{ id_barrier: 1, category: 'PHARMACY_MEDS', catatan: 'Menunggu racikan obat pulang' }],
   },
@@ -167,7 +165,7 @@ const MOCK_TARGETS: DischargeTarget[] = [
     status_admin_bpjs: 'BLOCKED',
     status_farmasi: 'READY',
     status_lab_penunjang: 'READY',
-    status_transportasi: 'READY',
+    status_transportasi: 'NA',
     actual_discharge_at: null,
     barriers: [{ id_barrier: 2, category: 'INSURANCE_AUTH', catatan: 'Verifikasi SEP belum selesai' }],
   },
@@ -179,7 +177,7 @@ const MOCK_TARGETS: DischargeTarget[] = [
     status_admin_bpjs: 'READY',
     status_farmasi: 'READY',
     status_lab_penunjang: 'READY',
-    status_transportasi: 'READY',
+    status_transportasi: 'NA',
     actual_discharge_at: null,
     barriers: [],
   },
@@ -209,6 +207,17 @@ function formatDateTime(value) {
     timeZone: 'Asia/Jakarta',
     dateStyle: 'medium',
     timeStyle: 'short',
+  });
+}
+
+function formatTimelineTime(value: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '—';
+  return date.toLocaleTimeString('en-GB', {
+    timeZone: 'Asia/Jakarta',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
   });
 }
 
@@ -282,26 +291,6 @@ function getReadinessMeta(row) {
   };
 }
 
-function getAuditDescription(item: DischargeAudit) {
-  if (item.action === 'INSERT') return 'Rencana pulang dibuat';
-  if (item.action === 'DELETE') return 'Rencana pulang dihapus';
-  const oldData = item.old_data || {};
-  const newData = item.new_data || {};
-  const changedFields = [
-    'status_admin_bpjs',
-    'status_farmasi',
-    'status_lab_penunjang',
-    'doctor_visit_at',
-    'discharge_order_at',
-    'actual_discharge_at',
-  ]
-    .filter((field) => oldData[field] !== newData[field])
-    .map(getDischargeFieldLabel);
-  return changedFields.length
-    ? `Perubahan: ${changedFields.join(', ')}`
-    : 'Perubahan data pasien';
-}
-
 export default function DischargeTracker({ useMockFallback = true }: { useMockFallback?: boolean }) {
   const { user } = useAuth();
   const userRole = user?.role || 'manajemen';
@@ -343,6 +332,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
   });
   const [barrierModal, setBarrierModal] = useState<{ targetId: number; episodeCode: string } | null>(null);
   const [detailModal, setDetailModal] = useState<DischargeDetail | null>(null);
+  const [timeline, setTimeline] = useState<DischargeTimeline | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState('');
   const [barrierCategory, setBarrierCategory] = useState(
@@ -562,7 +552,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
         status_admin_bpjs: 'PENDING',
         status_farmasi: 'PENDING',
         status_lab_penunjang: 'PENDING',
-        status_transportasi: 'PENDING',
+        status_transportasi: 'NA',
         barriers: [],
       };
       if (!usingMock) {
@@ -627,32 +617,27 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
 
   const openDetail = async (row) => {
     setDetailError('');
+    setTimeline(null);
     const visibleBarriers = (row.barriers || []).filter((barrier) => !isHiddenBarrierCategory(barrier.category));
     setDetailModal({ target: row, barriers: visibleBarriers, audit: [] });
-    if (usingMock) {
-      setDetailModal({
-        target: row,
-        barriers: visibleBarriers,
-        audit: [
-          {
-            id_audit: `mock-${row.id_target}`,
-            action: 'INSERT',
-            changed_at: row.created_at || new Date().toISOString(),
-            changed_by_role: 'pelayanan_igd',
-          },
-        ],
-      });
-      return;
-    }
+    if (usingMock) return;
 
     setDetailLoading(true);
     try {
-      const { data } = await apiClient.get(`/discharge/targets/${row.id_target}`);
-      const payload = data?.data || { target: row, barriers: row.barriers || [], audit: [] };
+      const [detailResponse, timelineResponse] = await Promise.all([
+        apiClient.get(`/discharge/targets/${row.id_target}`),
+        apiClient.get<{ data: DischargeTimeline }>(`/discharge/targets/${row.id_target}/timeline`),
+      ]);
+      const payload = detailResponse.data?.data || { target: row, barriers: row.barriers || [], audit: [] };
       setDetailModal({
         ...payload,
         barriers: (payload.barriers || []).filter((barrier) => !isHiddenBarrierCategory(barrier.category)),
       });
+      const timelineData = timelineResponse.data?.data;
+      if (!timelineData || timelineData.episode_code !== row.episode_code || !Array.isArray(timelineData.events)) {
+        throw new Error('Respons lini masa episode tidak valid.');
+      }
+      setTimeline(timelineData);
     } catch (err) {
       setDetailError(err.response?.data?.message || err.response?.data?.error || 'Gagal memuat detail episode.');
     } finally {
@@ -730,53 +715,6 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
     if (status === 'PENDING') summaryValue.pending += 1;
     return summaryValue;
   }, { ready: 0, blocked: 0, pending: 0, discharged: 0 }), [targets]);
-  const detailTimeline = useMemo(() => {
-    if (!detailModal?.target) return [];
-    const target = detailModal.target;
-    const events: {
-      key: string;
-      label: string;
-      timestamp: string | null | undefined;
-      type: 'event' | 'audit' | 'pending';
-      meta?: string;
-      badge?: string;
-    }[] = [
-      {
-        key: 'doctor',
-        label: 'Visite dokter',
-        timestamp: target.doctor_visit_at,
-        type: target.doctor_visit_at ? 'event' : 'pending',
-        badge: target.doctor_visit_at ? undefined : 'Belum tercatat',
-      },
-      {
-        key: 'order',
-        label: 'Instruksi pulang diterbitkan',
-        timestamp: target.discharge_order_at,
-        type: target.discharge_order_at ? 'event' : 'pending',
-        badge: target.discharge_order_at ? undefined : 'Belum tercatat',
-      },
-      ...(detailModal.audit || []).map((item) => ({
-        key: `audit-${item.id_audit}`,
-        label: getAuditDescription(item),
-        timestamp: item.changed_at,
-        type: 'audit' as const,
-        meta: item.changed_by_role ? `Oleh: ${getRoleDisplayLabel(item.changed_by_role)}` : '',
-      })),
-      {
-        key: 'actual',
-        label: 'Jam keluar aktual',
-        timestamp: target.actual_discharge_at,
-        type: target.actual_discharge_at ? 'event' : 'pending',
-        badge: target.actual_discharge_at ? undefined : 'Belum keluar',
-      },
-    ];
-    const recorded = events
-      .filter((item) => item.timestamp)
-      .sort((left, right) => new Date(left.timestamp).getTime() - new Date(right.timestamp).getTime());
-    const pending = events.filter((item) => !item.timestamp);
-    return [...recorded, ...pending];
-  }, [detailModal]);
-
   const activeUnitLabel = unitFilter
     ? unitOptions.find((unit) => String(unit.id_poli) === String(unitFilter))?.nama_poli || `Unit #${unitFilter}`
     : 'Semua unit';
@@ -1631,34 +1569,20 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
 
                   <div className="border-t border-slate-200 pt-3.5">
                     <h3 className="mb-2.5 text-sm font-bold text-slate-900">Lini Masa &amp; Riwayat Perubahan</h3>
-                    {detailTimeline.length === 0 ? (
-                      <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-xs text-slate-500">Belum ada waktu tercatat atau riwayat perubahan untuk pasien ini.</div>
+                    {!timeline?.events.length ? (
+                      <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-xs text-slate-500">Belum ada aktivitas yang tercatat.</div>
                     ) : (
                       <ol className="relative flex flex-col gap-3.5 pl-5 before:absolute before:bottom-2 before:left-[5px] before:top-2 before:w-px before:bg-slate-200">
-                        {detailTimeline.map((item) => {
-                          const dotClass = item.type === 'pending'
-                            ? 'border-slate-400 bg-white'
-                            : item.type === 'audit'
-                              ? 'border-sky-600 bg-sky-600'
-                              : 'border-emerald-600 bg-emerald-600';
+                        {timeline.events.map((item, index) => {
                           return (
-                            <li key={item.key} className="relative flex flex-col gap-0.5">
+                            <li key={`${item.type}-${item.at}-${index}`} className="relative flex flex-col gap-0.5">
                               <span
-                                className={`absolute -left-5 top-1 h-2.5 w-2.5 rounded-full border-2 ${dotClass}`}
+                                className="absolute -left-5 top-1 h-2.5 w-2.5 rounded-full border-2 border-emerald-600 bg-emerald-600"
                                 aria-hidden="true"
                               />
-                              <div className="flex flex-wrap items-center gap-1.5">
-                                <strong className="text-xs font-semibold text-slate-900">{item.label}</strong>
-                                {item.badge && (
-                                  <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700">
-                                    {item.badge}
-                                  </span>
-                                )}
-                              </div>
-                              <span className="text-[11px] text-slate-500">
-                                {item.timestamp ? `${formatDateTime(item.timestamp)} WIB` : 'Menunggu pencatatan'}
-                              </span>
-                              {item.meta && <small className="text-[11px] text-slate-500">{item.meta}</small>}
+                              <strong className="text-xs font-semibold text-slate-900">
+                                {item.label} — {formatTimelineTime(item.at)}
+                              </strong>
                             </li>
                           );
                         })}

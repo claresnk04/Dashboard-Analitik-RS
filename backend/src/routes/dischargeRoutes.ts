@@ -3,6 +3,7 @@ const router = express.Router();
 const db = require('../config/db');
 const { authenticateToken, authorizeRoles } = require('../middleware/auth');
 const { sendCriticalPushNotification } = require('../services/push-notifications');
+const { buildDischargeTimeline } = require('../services/discharge-timeline');
 
 const DISCHARGE_PUSH_ROLES = ['farmasi', 'kasir'];
 
@@ -226,6 +227,53 @@ router.get(
           timezone: 'Asia/Jakarta',
           last_updated: new Date().toISOString(),
         },
+      });
+    } catch (err) {
+      return next(err);
+    }
+  }
+);
+
+// 2a. GET /api/discharge/targets/:id/timeline
+router.get(
+  '/targets/:id/timeline',
+  authorizeRoles('manajemen', 'pelayanan_igd', 'farmasi', 'kasir', 'admin_it'),
+  async (req, res, next) => {
+    try {
+      const targetId = Number(req.params.id);
+      if (!Number.isInteger(targetId) || targetId <= 0) {
+        return res.status(400).json({ error: 'ID target tidak valid.' });
+      }
+
+      const [targetRows] = await db.query(
+        `SELECT episode_code, status_admin_bpjs, status_farmasi, actual_discharge_at,
+                doctor_visit_at, discharge_order_at, admin_ready_at
+         FROM public.discharge_targets
+         WHERE id_target = $1`,
+        [targetId]
+      );
+      if (targetRows.length === 0) {
+        return res.status(404).json({ error: 'Target discharge tidak ditemukan.' });
+      }
+
+      const [statusChanges] = await db.query(
+        `SELECT id_audit, changed_at,
+                old_data->>'status_farmasi' AS old_status_farmasi,
+                new_data->>'status_farmasi' AS new_status_farmasi,
+                old_data->>'status_lab_penunjang' AS old_status_lab_penunjang,
+                new_data->>'status_lab_penunjang' AS new_status_lab_penunjang
+         FROM public.discharge_targets_audit
+         WHERE id_target = $1
+           AND (
+             new_data->>'status_farmasi' = 'READY'
+             OR new_data->>'status_lab_penunjang' = 'READY'
+           )
+         ORDER BY changed_at ASC, id_audit ASC`,
+        [targetId]
+      );
+
+      return res.json({
+        data: buildDischargeTimeline(targetRows[0], statusChanges),
       });
     } catch (err) {
       return next(err);

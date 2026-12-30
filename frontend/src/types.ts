@@ -88,6 +88,26 @@ export type DischargeDetail = {
   audit: DischargeAudit[];
 };
 
+export type DischargeOverallStatus = 'PENDING' | 'BLOCKED' | 'READY' | 'DISCHARGED';
+
+export type DischargeTimelineEvent = {
+  type:
+    | 'doctor_visit'
+    | 'discharge_order'
+    | 'pharmacy_ready'
+    | 'admin_ready'
+    | 'lab_ready'
+    | 'actual_discharge';
+  label: string;
+  at: string;
+};
+
+export type DischargeTimeline = {
+  episode_code: string;
+  overall_status: DischargeOverallStatus;
+  events: DischargeTimelineEvent[];
+};
+
 export type DischargeWindow = {
   discharge_window: string;
   total_pasien: number;
