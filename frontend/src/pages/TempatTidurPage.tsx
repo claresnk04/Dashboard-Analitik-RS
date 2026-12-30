@@ -8,6 +8,11 @@ import { useNotifications } from '../context/NotificationContext';
 import useModalAccessibility from '../hooks/useModalAccessibility';
 
 const PAGE_SIZE = 20;
+const BED_BUTTON_OUTLINE = 'inline-flex h-[34px] items-center gap-1.5 rounded-[7px] border border-slate-200 bg-white px-3 text-[12.5px] font-semibold text-gray-900 hover:border-gray-300 hover:bg-[#f9faf7] disabled:cursor-not-allowed disabled:opacity-60';
+const BED_BUTTON_PRIMARY = 'inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-[#4d6b2a] px-4 text-sm font-semibold text-white transition hover:bg-[#3f5922] disabled:cursor-not-allowed disabled:opacity-70';
+const BED_TABLE_WRAP = 'w-full max-w-full overflow-x-auto overscroll-x-contain [-webkit-overflow-scrolling:touch]';
+const BED_TABLE = 'w-full min-w-[780px] border-collapse text-[13.5px] [&_th]:border-b [&_th]:border-[#e6eadd] [&_th]:bg-[#f9faf7] [&_th]:px-3 [&_th]:py-[11px] [&_th]:text-left [&_th]:text-xs [&_th]:font-semibold [&_th]:text-gray-500 [&_td]:border-b [&_td]:border-[#e6eadd] [&_td]:px-3 [&_td]:py-[11px] [&_td]:text-left [&_tbody_tr:last-child_td]:border-b-0';
+const BED_STATUS_BASE = 'inline-flex w-fit max-w-full items-center rounded-full border px-2 py-1 text-[10px] font-bold leading-tight';
 
 const BED_SCOPE_OPTIONS = [
   { value: 'semua', label: 'Semua' },
@@ -74,15 +79,15 @@ function getBedAuditEditItem(audit) {
 
 function getBorStatus(bor, capacity) {
   if (Number(capacity) <= 0) {
-    return { key: 'neutral', label: 'Belum ada data', className: 'status-chip--neutral' };
+    return { key: 'neutral', label: 'Belum ada data', className: 'border-slate-200 bg-[#f9faf7] text-gray-500' };
   }
   if (bor > 85) {
-    return { key: 'kritis', label: 'Kritis · > 85%', className: 'status-chip--critical' };
+    return { key: 'kritis', label: 'Kritis · > 85%', className: 'border-[#edc2b7] bg-[#fdf0ed] text-[#9f3f36]' };
   }
   if (bor < 60) {
-    return { key: 'waspada', label: 'Waspada · < 60%', className: 'status-chip--warning' };
+    return { key: 'waspada', label: 'Waspada · < 60%', className: 'border-[#efd69a] bg-[#fff8e8] text-[#996b19]' };
   }
-  return { key: 'aman', label: 'Aman · 60–85%', className: 'status-chip--ok' };
+  return { key: 'aman', label: 'Aman · 60–85%', className: 'border-[#b9d9bd] bg-[#edf7ee] text-[#367349]' };
 }
 
 export default function TempatTidurPage() {
@@ -316,37 +321,39 @@ export default function TempatTidurPage() {
 
   return (
     <AppShell canEdit={canEdit} showGlobalFilter={false}>
-      <div className="page-header">
+      <div className="mb-5 flex flex-wrap items-start justify-between gap-4 max-[480px]:mb-4 max-[480px]:gap-3">
         <div>
-          <h2 className="page-title">Tempat Tidur (SIRS)</h2>
-          <p className="page-subtitle">
+          <h2 className="mb-1 text-[22px] font-bold text-gray-900 max-[768px]:text-xl max-[480px]:text-lg">Tempat Tidur (SIRS)</h2>
+          <p className="m-0 text-[13.5px] text-gray-500 max-[480px]:text-[12.5px]">
             Ringkasan kapasitas IGD, ICU, dan bangsal rawat inap berdasarkan kategori.
           </p>
         </div>
-        <button type="button" className="btn-outline" onClick={() => loadTempatTidur()} disabled={loading}>
-          <RefreshCw size={14} className={loading ? 'spin' : ''} />
+        <button type="button" className={BED_BUTTON_OUTLINE} onClick={() => loadTempatTidur()} disabled={loading}>
+          <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
           <span>Muat Ulang</span>
         </button>
       </div>
 
       {error && (
-        <div className="alert-box alert-box--danger" role="alert">
+        <div className="mb-3.5 mt-1.5 flex items-start gap-2 rounded-lg border border-[#edc2b7] bg-[#fdf0ed] px-3 py-2.5 text-[12.5px] leading-[1.4] text-[#9f3f36]" role="alert">
           <AlertCircle size={16} />
           <span>{error}</span>
         </div>
       )}
-      <p className="feature-hint snapshot-note">
+      <p className="mb-0 mt-2 text-[10.5px] leading-[1.45] text-[#78816f]">
         Data tempat tidur merupakan snapshot terkini; filter periode tidak mengubah data ini.
       </p>
 
-      <div className="beds-scope-tabs" role="tablist" aria-label="Kategori tempat tidur">
+      <div className="mb-4 flex w-fit max-w-full items-center gap-[3px] overflow-x-auto rounded-[10px] border border-[#dfe5d6] bg-[#f6f8f2] p-1" role="tablist" aria-label="Kategori tempat tidur">
         {BED_SCOPE_OPTIONS.map((option) => (
           <button
             key={option.value}
             type="button"
             role="tab"
             aria-selected={scopeFilter === option.value}
-            className={scopeFilter === option.value ? 'is-active' : ''}
+            className={`min-h-[34px] whitespace-nowrap rounded-[7px] border-0 bg-transparent px-[13px] text-[11px] font-semibold text-[#68715f] hover:bg-[#eef3e6] hover:text-[#355017] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d6b2a] ${
+              scopeFilter === option.value ? 'bg-[#4d6b2a] text-white shadow-sm hover:bg-[#4d6b2a] hover:text-white' : ''
+            }`}
             onClick={() => setScopeFilter(option.value)}
           >
             {option.label}
@@ -354,62 +361,63 @@ export default function TempatTidurPage() {
         ))}
       </div>
 
-      <section className="kpi-grid beds-summary-grid" aria-label="Ringkasan tempat tidur">
-        <article className="kpi-card">
-          <span className="kpi-label">Total Tempat Tidur</span>
-          <strong className="kpi-value">
+      <section className="grid grid-cols-2 gap-2 min-[720px]:grid-cols-3 min-[1024px]:gap-3.5 min-[1440px]:grid-cols-4" aria-label="Ringkasan tempat tidur">
+        <article className="flex min-w-0 flex-col gap-1 rounded-lg border border-slate-200 bg-white px-3.5 py-3 shadow-[0_2px_12px_rgba(17,24,39,0.05)]">
+          <span className="text-xs font-medium text-gray-500">Total Tempat Tidur</span>
+          <strong className="[overflow-wrap:anywhere] text-[22px] font-bold tracking-tight text-gray-900">
             {loading ? '—' : summary.kapasitas.toLocaleString('id-ID')}
           </strong>
-          <span className="kpi-helper">Kapasitas seluruh kelas</span>
+          <span className="text-[10.5px] leading-[1.4] text-[#77806b]">Kapasitas seluruh kelas</span>
         </article>
-        <article className="kpi-card">
-          <span className="kpi-label">Tempat Tidur Terisi</span>
-          <strong className="kpi-value">
+        <article className="flex min-w-0 flex-col gap-1 rounded-lg border border-slate-200 bg-white px-3.5 py-3 shadow-[0_2px_12px_rgba(17,24,39,0.05)]">
+          <span className="text-xs font-medium text-gray-500">Tempat Tidur Terisi</span>
+          <strong className="[overflow-wrap:anywhere] text-[22px] font-bold tracking-tight text-gray-900">
             {loading ? '—' : summary.terisi.toLocaleString('id-ID')}
           </strong>
-          <span className="kpi-helper">Terakhir diperbarui dari data SIRS</span>
+          <span className="text-[10.5px] leading-[1.4] text-[#77806b]">Terakhir diperbarui dari data SIRS</span>
         </article>
-        <article className="kpi-card">
-          <span className="kpi-label">Tempat Tidur Tersedia</span>
-          <strong className="kpi-value">
+        <article className="flex min-w-0 flex-col gap-1 rounded-lg border border-slate-200 bg-white px-3.5 py-3 shadow-[0_2px_12px_rgba(17,24,39,0.05)]">
+          <span className="text-xs font-medium text-gray-500">Tempat Tidur Tersedia</span>
+          <strong className="[overflow-wrap:anywhere] text-[22px] font-bold tracking-tight text-gray-900">
             {loading ? '—' : summary.tersedia.toLocaleString('id-ID')}
           </strong>
-          <span className="kpi-helper">Sisa kapasitas</span>
+          <span className="text-[10.5px] leading-[1.4] text-[#77806b]">Sisa kapasitas</span>
         </article>
-        <article className="kpi-card">
-          <span className="kpi-label">BOR Gabungan</span>
-          <strong className="kpi-value">
+        <article className="flex min-w-0 flex-col gap-1 rounded-lg border border-slate-200 bg-white px-3.5 py-3 shadow-[0_2px_12px_rgba(17,24,39,0.05)] min-[720px]:col-span-full min-[1440px]:col-auto">
+          <span className="text-xs font-medium text-gray-500">BOR Gabungan</span>
+          <strong className="[overflow-wrap:anywhere] text-[22px] font-bold tracking-tight text-gray-900">
             {loading ? '—' : `${summary.bor.toFixed(1)}%`}
           </strong>
-          <span className={`status-chip ${summaryStatus.className}`}>
+          <span className={`${BED_STATUS_BASE} ${summaryStatus.className}`}>
             {summaryStatus.label}
           </span>
         </article>
       </section>
 
-      <section className="beds-section">
-        <div className="section-heading-row">
+      <section className="flex min-w-0 flex-col gap-3">
+        <div className="flex items-center justify-between gap-3">
           <div>
-            <span className="section-eyebrow">KETERSEDIAAN RUANG</span>
-            <h2 className="pwa-section-title">
+            <span className="mb-1 block text-[9px] font-bold tracking-[0.1em] text-[#78816f]">KETERSEDIAAN RUANG</span>
+            <h2 className="m-0 text-sm font-bold text-gray-900">
               Kapasitas {scopeFilter === 'semua' ? 'Tempat Tidur' : selectedScopeLabel}
             </h2>
           </div>
-          <span className="table-count">{visibleItems.length} dari {scopedItems.length} unit</span>
+          <span className="text-[10px] font-semibold text-[#7a8371]">{visibleItems.length} dari {scopedItems.length} unit</span>
         </div>
 
-        <div className="beds-toolbar">
-          <label className="beds-search">
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <label className="flex min-h-9 min-w-0 flex-1 basis-[250px] items-center gap-2 rounded-[9px] border border-slate-200 bg-white px-[11px] text-gray-500 focus-within:border-[#4d6b2a] focus-within:ring-[3px] focus-within:ring-[#4d6b2a]/10">
             <Search size={15} aria-hidden="true" />
             <input
               type="search"
               value={roomSearch}
               onChange={(event) => setRoomSearch(event.target.value)}
+              className="w-full min-w-0 border-0 bg-transparent text-xs text-gray-900 outline-none placeholder:text-gray-400 focus:ring-0"
               placeholder="Cari kelas atau ruangan..."
               aria-label="Cari kelas atau ruangan"
             />
           </label>
-          <div className="beds-status-filters" role="group" aria-label="Filter status BOR">
+          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter status BOR">
             {[
               { value: 'semua', label: 'Semua' },
               { value: 'kritis', label: 'Kritis' },
@@ -419,7 +427,9 @@ export default function TempatTidurPage() {
               <button
                 key={option.value}
                 type="button"
-                className={`unit-filter-pill${statusFilter === option.value ? ' is-active' : ''}`}
+                className={`min-h-8 rounded-full border border-[#dfe5d6] bg-white px-2.5 text-[10.5px] font-semibold text-[#67705f] hover:border-[#b9c9a7] hover:bg-[#f5f8f0] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d6b2a] ${
+                  statusFilter === option.value ? 'border-[#45651e] bg-[#45651e] text-white hover:bg-[#45651e] hover:text-white' : ''
+                }`}
                 onClick={() => setStatusFilter(option.value)}
                 aria-pressed={statusFilter === option.value}
               >
@@ -430,45 +440,45 @@ export default function TempatTidurPage() {
         </div>
 
         {loading ? (
-          <div className="beds-card-grid">
-            <div className="beds-room-card beds-room-card--loading">Memuat kapasitas...</div>
+          <div className="grid grid-cols-1 gap-3 min-[720px]:grid-cols-2 min-[1024px]:grid-cols-3 min-[1024px]:gap-4">
+            <div className="min-w-0 rounded-xl border border-[#e1e7d9] bg-white p-4 text-center text-xs text-[#78816f] shadow-[0_2px_8px_rgba(43,55,30,0.035)]">Memuat kapasitas...</div>
           </div>
         ) : scopedItems.length === 0 ? (
-          <div className="beds-empty-state">
+          <div className="flex min-h-[100px] items-center justify-center gap-2 rounded-xl border border-dashed border-[#d6ddcd] text-xs text-[#7a8371]">
             <BedDouble size={22} />
             <span>Belum ada data untuk kategori {selectedScopeLabel}.</span>
           </div>
         ) : visibleItems.length === 0 ? (
-          <div className="beds-empty-state">
+          <div className="flex min-h-[100px] items-center justify-center gap-2 rounded-xl border border-dashed border-[#d6ddcd] text-xs text-[#7a8371]">
             <BedDouble size={22} />
             <span>Belum ada ruangan yang cocok dengan filter.</span>
           </div>
         ) : (
-          <div className="beds-card-grid">
+          <div className="grid grid-cols-1 gap-3 min-[720px]:grid-cols-2 min-[1024px]:grid-cols-3 min-[1024px]:gap-4">
             {visibleItems.map((item) => {
               const bor = Number(item.bor_persen) || 0;
               const status = getBorStatus(bor, item.total_kapasitas);
               const critical = bor > 85;
               const progress = Math.min(100, Math.max(0, bor));
               return (
-                <article className="beds-room-card" key={item.id_tt}>
-                  <div className="beds-room-heading">
-                    <div className="beds-room-icon"><BedDouble size={17} /></div>
-                    <div className="beds-room-name">
-                      <strong>{item.kelas_ruang}</strong>
-                      <span>{item.nama_poli}</span>
+                <article className="min-w-0 rounded-xl border border-[#e1e7d9] bg-white p-4 shadow-[0_2px_8px_rgba(43,55,30,0.035)]" key={item.id_tt}>
+                  <div className="flex items-center justify-start gap-3">
+                    <div className="grid h-[34px] w-[34px] shrink-0 place-items-center rounded-[9px] bg-[#f0f4e9] text-[#45651e]"><BedDouble size={17} /></div>
+                    <div className="flex min-w-0 flex-1 flex-col">
+                      <strong className="overflow-hidden text-ellipsis whitespace-nowrap text-xs text-[#293320]">{item.kelas_ruang}</strong>
+                      <span className="mt-0.5 overflow-hidden text-ellipsis whitespace-nowrap text-[10px] text-[#78816f]">{item.nama_poli}</span>
                     </div>
-                    <span className={`status-chip ${status.className}`}>
+                    <span className={`${BED_STATUS_BASE} ${status.className}`}>
                       {status.label}
                     </span>
                   </div>
-                  <div className="beds-room-stats">
-                    <span><strong>{item.terisi}</strong> terisi</span>
+                  <div className="my-4 mb-2 flex items-center justify-between gap-3 text-[10px] text-[#77806b]">
+                    <span><strong className="text-[13px] text-[#303a28]">{item.terisi}</strong> terisi</span>
                     <span>{item.total_kapasitas} kapasitas</span>
-                    <strong>{bor.toFixed(1)}%</strong>
+                    <strong className="text-[13px] text-[#303a28]">{bor.toFixed(1)}%</strong>
                   </div>
                   <div
-                    className="beds-progress-track"
+                    className="h-2 overflow-hidden rounded-full bg-[#edf0e9]"
                     role="progressbar"
                     aria-label={`BOR ${item.kelas_ruang}`}
                     aria-valuenow={Math.round(progress)}
@@ -476,15 +486,17 @@ export default function TempatTidurPage() {
                     aria-valuemax={100}
                   >
                     <span
-                      className={`beds-progress-fill${critical ? ' is-critical' : ''}`}
+                      className={`block h-full rounded-full transition-[width] duration-200 ${
+                        critical ? 'bg-[#c65a50]' : 'bg-[#5f8132]'
+                      }`}
                       style={{ width: `${progress}%` }}
                     />
                   </div>
                   {canEditItem(item) && (
-                    <div className="beds-room-actions">
+                    <div className="mt-2.5 flex justify-end gap-[5px]">
                       <button
                         type="button"
-                        className="stock-step-btn"
+                        className="inline-flex h-[30px] w-[30px] items-center justify-center rounded-[7px] border border-[#dce3d3] bg-white text-[#536244] hover:border-[#b9c9a7] hover:bg-[#f4f7ef] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d6b2a] disabled:cursor-not-allowed disabled:opacity-45"
                         onClick={() => saveOccupancy(item, Number(item.terisi) - 1)}
                         disabled={savingId === item.id_tt || Number(item.terisi) <= 0}
                         aria-label={`Kurangi keterisian ${item.kelas_ruang}`}
@@ -493,7 +505,7 @@ export default function TempatTidurPage() {
                       </button>
                       <button
                         type="button"
-                        className="stock-step-btn"
+                        className="inline-flex h-[30px] w-[30px] items-center justify-center rounded-[7px] border border-[#dce3d3] bg-white text-[#536244] hover:border-[#b9c9a7] hover:bg-[#f4f7ef] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d6b2a] disabled:cursor-not-allowed disabled:opacity-45"
                         onClick={() => saveOccupancy(item, Number(item.terisi) + 1)}
                         disabled={savingId === item.id_tt || Number(item.terisi) >= Number(item.total_kapasitas)}
                         aria-label={`Tambah keterisian ${item.kelas_ruang}`}
@@ -502,7 +514,7 @@ export default function TempatTidurPage() {
                       </button>
                       <button
                         type="button"
-                        className="stock-edit-btn"
+                        className="ml-0.5 inline-flex h-[30px] w-[30px] items-center justify-center rounded-[7px] border border-[#dce3d3] bg-white text-[#45651e] hover:border-[#b9c9a7] hover:bg-[#f4f7ef] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d6b2a] disabled:cursor-not-allowed disabled:opacity-45"
                         onClick={() => startEdit(item)}
                         disabled={savingId === item.id_tt}
                         aria-label={`Edit keterisian ${item.kelas_ruang}`}
@@ -518,15 +530,15 @@ export default function TempatTidurPage() {
         )}
       </section>
 
-      <section className="pwa-section-card beds-table-section">
-        <div className="pwa-section-header">
+      <section className="min-w-0 rounded-[10px] border border-slate-200 bg-white p-3.5 shadow-[0_2px_12px_rgba(17,24,39,0.05)]">
+        <div className="mb-2.5 flex items-center justify-between gap-2">
           <div>
-            <span className="section-eyebrow">FORMAT PELAPORAN</span>
-            <h2 className="pwa-section-title">Rekap Tempat Tidur — Selaras SIRS</h2>
+            <span className="mb-1 block text-[9px] font-bold tracking-[0.1em] text-[#78816f]">FORMAT PELAPORAN</span>
+            <h2 className="m-0 text-sm font-bold text-gray-900">Rekap Tempat Tidur — Selaras SIRS</h2>
           </div>
         </div>
-        <div className="table-wrap">
-          <table className="data-table">
+        <div className={BED_TABLE_WRAP}>
+          <table className={BED_TABLE}>
             <thead>
               <tr>
                 <th>Kelas / Ruang</th>
@@ -542,33 +554,33 @@ export default function TempatTidurPage() {
             </thead>
             <tbody>
               {loading ? (
-                <tr><td colSpan={showActionColumn ? 9 : 8} className="table-state">Memuat data tempat tidur...</td></tr>
+                <tr><td colSpan={showActionColumn ? 9 : 8} className="px-3.5 py-7 text-center text-[#737c68]">Memuat data tempat tidur...</td></tr>
               ) : scopedItems.length === 0 ? (
-                <tr><td colSpan={showActionColumn ? 9 : 8} className="table-state">Belum ada data untuk kategori {selectedScopeLabel}.</td></tr>
+                <tr><td colSpan={showActionColumn ? 9 : 8} className="px-3.5 py-7 text-center text-[#737c68]">Belum ada data untuk kategori {selectedScopeLabel}.</td></tr>
               ) : visibleItems.length === 0 ? (
-                <tr><td colSpan={showActionColumn ? 9 : 8} className="table-state">Belum ada ruangan yang cocok dengan filter.</td></tr>
+                <tr><td colSpan={showActionColumn ? 9 : 8} className="px-3.5 py-7 text-center text-[#737c68]">Belum ada ruangan yang cocok dengan filter.</td></tr>
               ) : (
                 visibleItems.map((item) => {
                   const bor = Number(item.bor_persen) || 0;
                   const status = getBorStatus(bor, item.total_kapasitas);
                   return (
                     <tr key={item.id_tt}>
-                      <td className="table-primary-cell">{item.kelas_ruang}</td>
+                      <td className="font-semibold text-[#293320]">{item.kelas_ruang}</td>
                       <td>{item.nama_poli}</td>
                       <td>{item.total_kapasitas}</td>
                       <td>{item.terisi}</td>
                       <td>{Math.max(0, Number(item.total_kapasitas) - Number(item.terisi))}</td>
                       <td>{bor.toFixed(1)}%</td>
                       <td>
-                        <span className={`status-chip ${status.className}`}>
+                        <span className={`${BED_STATUS_BASE} ${status.className}`}>
                           {status.label}
                         </span>
                       </td>
-                      <td className="audit-cell">
+                      <td className="max-w-[250px] text-[11px] leading-[1.45] text-gray-500">
                         <span>
                           {item.updated_by ? `Diubah oleh: ${item.updated_by}` : 'Belum ada catatan perubahan'}
                         </span>
-                        <small>
+                        <small className="block text-[10.5px] text-gray-500">
                           {formatAuditTime(item.updated_at)
                             || (item.tanggal_update ? `Tanggal: ${String(item.tanggal_update).slice(0, 10)}` : '—')}
                         </small>
@@ -576,10 +588,10 @@ export default function TempatTidurPage() {
                       {showActionColumn && (
                         <td>
                           {canEditItem(item) && (
-                            <div className="stock-row-actions">
+                            <div className="inline-flex items-center gap-[5px]">
                               <button
                                 type="button"
-                                className="stock-step-btn"
+                                className="inline-flex h-[30px] w-[30px] items-center justify-center rounded-[7px] border border-[#dce3d3] bg-white text-[#536244] hover:border-[#b9c9a7] hover:bg-[#f4f7ef] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d6b2a] disabled:cursor-not-allowed disabled:opacity-45"
                                 onClick={() => saveOccupancy(item, Number(item.terisi) - 1)}
                                 disabled={savingId === item.id_tt || Number(item.terisi) <= 0}
                                 aria-label={`Kurangi keterisian ${item.kelas_ruang}`}
@@ -588,7 +600,7 @@ export default function TempatTidurPage() {
                               </button>
                               <button
                                 type="button"
-                                className="stock-step-btn"
+                                className="inline-flex h-[30px] w-[30px] items-center justify-center rounded-[7px] border border-[#dce3d3] bg-white text-[#536244] hover:border-[#b9c9a7] hover:bg-[#f4f7ef] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d6b2a] disabled:cursor-not-allowed disabled:opacity-45"
                                 onClick={() => saveOccupancy(item, Number(item.terisi) + 1)}
                                 disabled={savingId === item.id_tt || Number(item.terisi) >= Number(item.total_kapasitas)}
                                 aria-label={`Tambah keterisian ${item.kelas_ruang}`}
@@ -597,7 +609,7 @@ export default function TempatTidurPage() {
                               </button>
                               <button
                                 type="button"
-                                className="stock-edit-btn"
+                                className="ml-0.5 inline-flex h-[30px] w-[30px] items-center justify-center rounded-[7px] border border-[#dce3d3] bg-white text-[#45651e] hover:border-[#b9c9a7] hover:bg-[#f4f7ef] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d6b2a] disabled:cursor-not-allowed disabled:opacity-45"
                                 onClick={() => startEdit(item)}
                                 disabled={savingId === item.id_tt}
                                 aria-label={`Edit keterisian ${item.kelas_ruang}`}
@@ -625,17 +637,17 @@ export default function TempatTidurPage() {
         />
       </section>
 
-      <section className="pwa-section-card beds-history-section">
-        <div className="pwa-section-header">
+      <section className="min-w-0 rounded-[10px] border border-slate-200 bg-white p-3.5 shadow-[0_2px_12px_rgba(17,24,39,0.05)]">
+        <div className="mb-2.5 flex items-center justify-between gap-2">
           <div>
-            <span className="section-eyebrow">RIWAYAT PERUBAHAN</span>
-            <h2 className="pwa-section-title">Riwayat Perubahan Tempat Tidur</h2>
+            <span className="mb-1 block text-[9px] font-bold tracking-[0.1em] text-[#78816f]">RIWAYAT PERUBAHAN</span>
+            <h2 className="m-0 text-sm font-bold text-gray-900">Riwayat Perubahan Tempat Tidur</h2>
           </div>
-          <div className="beds-history-actions">
-            <span className="table-count">{historyTotal} perubahan</span>
+          <div className="flex flex-wrap items-center justify-end gap-2.5">
+            <span className="text-[10px] font-semibold text-[#7a8371]">{historyTotal} perubahan</span>
             <button
               type="button"
-              className="btn-outline"
+              className={BED_BUTTON_OUTLINE}
               onClick={exportBedHistoryCsv}
               disabled={historyLoading || historyExporting || historyTotal === 0}
               title={historyTotal === 0 ? 'Belum ada riwayat perubahan untuk diunduh.' : 'Unduh seluruh riwayat perubahan'}
@@ -646,13 +658,13 @@ export default function TempatTidurPage() {
           </div>
         </div>
         {historyError && (
-          <div className="alert-box alert-box--danger" role="alert">
+          <div className="mb-3.5 mt-1.5 flex items-start gap-2 rounded-lg border border-[#edc2b7] bg-[#fdf0ed] px-3 py-2.5 text-[12.5px] leading-[1.4] text-[#9f3f36]" role="alert">
             <AlertCircle size={16} />
             <span>{historyError}</span>
           </div>
         )}
-        <div className="table-wrap">
-          <table className="data-table beds-history-table">
+        <div className={BED_TABLE_WRAP}>
+          <table className={`${BED_TABLE} min-w-[1160px]`}>
             <thead>
               <tr>
                 <th>Waktu Perubahan</th>
@@ -667,11 +679,11 @@ export default function TempatTidurPage() {
             <tbody>
               {historyLoading ? (
                 <tr>
-                  <td colSpan={canEdit ? 7 : 6} className="table-state">Memuat riwayat perubahan...</td>
+                  <td colSpan={canEdit ? 7 : 6} className="px-3.5 py-7 text-center text-[#737c68]">Memuat riwayat perubahan...</td>
                 </tr>
               ) : historyItems.length === 0 ? (
                 <tr>
-                  <td colSpan={canEdit ? 7 : 6} className="table-state">
+                  <td colSpan={canEdit ? 7 : 6} className="px-3.5 py-7 text-center text-[#737c68]">
                     Belum ada riwayat perubahan tempat tidur.
                   </td>
                 </tr>
@@ -679,22 +691,22 @@ export default function TempatTidurPage() {
                 historyItems.map((audit) => (
                     <tr key={audit.id_audit}>
                       <td>{formatAuditTime(audit.dilakukan_pada) || '—'}</td>
-                      <td className="table-primary-cell">
+                      <td className="font-semibold text-[#293320]">
                         {audit.data_baru?.kelas_ruang || '—'}
                       </td>
                       <td>{audit.nama_poli || '—'}</td>
                       <td>{audit.dilakukan_oleh || '—'}</td>
-                      <td className="audit-data-cell">
+                      <td className="max-w-[250px] text-[11px] leading-[1.45] text-gray-500">
                         {formatBedAuditSnapshot(audit.data_lama)}
                       </td>
-                      <td className="audit-data-cell">
+                      <td className="max-w-[250px] text-[11px] leading-[1.45] text-gray-500">
                         {formatBedAuditSnapshot(audit.data_baru)}
                       </td>
                       {canEdit && (
                         <td>
                           <button
                             type="button"
-                            className="stock-edit-btn"
+                            className="inline-flex h-[30px] w-[30px] items-center justify-center rounded-[7px] border border-[#dce3d3] bg-white text-[#45651e] hover:border-[#b9c9a7] hover:bg-[#f4f7ef] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d6b2a] disabled:cursor-not-allowed disabled:opacity-45"
                             onClick={() => startEdit(getBedAuditEditItem(audit))}
                             disabled={!getBedAuditEditItem(audit)}
                             aria-label={`Edit riwayat tempat tidur ${audit.id_audit}`}
@@ -717,16 +729,16 @@ export default function TempatTidurPage() {
           total={historyTotal}
           onPageChange={loadBedHistory}
         />
-        <p className="feature-hint beds-history-note">
+        <p className="mb-0 mt-3 text-[10.5px] leading-[1.45] text-[#78816f]">
           Riwayat mulai tercatat setelah fitur riwayat perubahan diaktifkan.
         </p>
       </section>
 
-      {notice && <div className="alert-box alert-box--success" role="status">{notice}</div>}
+      {notice && <div className="mb-3.5 mt-1.5 flex items-start gap-2 rounded-lg border border-[#b9d9bd] bg-[#edf7ee] px-3 py-2.5 text-[12.5px] leading-[1.4] text-[#367349]" role="status">{notice}</div>}
 
       {editingItem && canEditItem(editingItem) && (
         <div
-          className="modal-backdrop"
+          className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-gray-900/40 p-3 sm:p-4"
           role="presentation"
           onMouseDown={(event) => {
             if (event.target === event.currentTarget && savingId !== editingItem.id_tt) {
@@ -736,19 +748,19 @@ export default function TempatTidurPage() {
         >
           <section
             ref={bedModalRef}
-            className="edit-stock-card"
+            className="max-h-[min(90dvh,760px)] w-full max-w-[420px] min-w-0 overflow-y-auto rounded-[14px] border border-slate-200 bg-white p-[22px] shadow-[0_18px_50px_rgba(24,31,18,0.2)]"
             role="dialog"
             aria-modal="true"
             aria-labelledby="bed-edit-title"
           >
-            <div className="edit-stock-heading">
+            <div className="mb-4 flex items-start justify-between gap-3">
               <div>
-                <span className="section-eyebrow">KOREKSI KAPASITAS</span>
-                <h2 id="bed-edit-title">Update Tempat Tidur</h2>
+                <span className="mb-1 block text-[9px] font-bold tracking-[0.1em] text-[#78816f]">KOREKSI KAPASITAS</span>
+                <h2 id="bed-edit-title" className="m-0 text-lg font-bold text-[#293320]">Update Tempat Tidur</h2>
               </div>
               <button
                 type="button"
-                className="icon-close-btn"
+                className="inline-flex h-[30px] w-[30px] items-center justify-center rounded-md border border-[#c5ccb8] bg-white text-gray-600 hover:bg-[#f9faf7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d6b2a] disabled:cursor-not-allowed disabled:opacity-50"
                 onClick={() => setEditingItem(null)}
                 disabled={savingId === editingItem.id_tt}
                 aria-label="Tutup form tempat tidur"
@@ -756,44 +768,45 @@ export default function TempatTidurPage() {
                 <X size={17} />
               </button>
             </div>
-            <p className="edit-stock-item-name">
+            <p className="my-3 mb-4 text-xs text-[#66705b]">
               {editingItem.kelas_ruang} · kapasitas {editingItem.total_kapasitas}
             </p>
             {error && (
-              <div className="alert-box alert-box--danger" role="alert">
+              <div className="mb-3.5 mt-1.5 flex items-start gap-2 rounded-lg border border-[#edc2b7] bg-[#fdf0ed] px-3 py-2.5 text-[12.5px] leading-[1.4] text-[#9f3f36]" role="alert">
                 <AlertCircle size={16} />
                 <span>{error}</span>
               </div>
             )}
             <form
+              className="flex flex-col"
               onSubmit={(event) => {
                 event.preventDefault();
                 saveOccupancy(editingItem, draftTerisi);
               }}
             >
-              <label className="form-label" htmlFor="bed-occupied-count">Tempat tidur terisi</label>
+              <label className="mb-1.5 block text-[12.5px] font-semibold text-gray-900" htmlFor="bed-occupied-count">Tempat tidur terisi</label>
               <input
                 id="bed-occupied-count"
                 type="number"
                 min="0"
                 max={editingItem.total_kapasitas}
                 step="1"
-                className="form-input stock-modal-input"
+                className="mb-4 h-11 w-full rounded-lg border border-[#d1d5db] bg-[#f9faf7] px-3 text-[13.5px] text-gray-900 outline-none transition focus:border-[#4d6b2a] focus:bg-white focus:ring-[3px] focus:ring-[#4d6b2a]/15 disabled:cursor-not-allowed disabled:opacity-70"
                 value={draftTerisi}
                 onChange={(event) => setDraftTerisi(event.target.value)}
                 autoFocus
                 disabled={savingId === editingItem.id_tt}
               />
-              <div className="edit-stock-actions">
+              <div className="mt-1 flex flex-wrap items-center justify-end gap-2">
                 <button
                   type="button"
-                  className="btn-outline"
+                  className={BED_BUTTON_OUTLINE}
                   onClick={() => setEditingItem(null)}
                   disabled={savingId === editingItem.id_tt}
                 >
                   Batal
                 </button>
-                <button type="submit" className="btn-primary" disabled={savingId === editingItem.id_tt}>
+                <button type="submit" className={BED_BUTTON_PRIMARY} disabled={savingId === editingItem.id_tt}>
                   {savingId === editingItem.id_tt ? 'Menyimpan...' : 'Simpan'}
                 </button>
               </div>

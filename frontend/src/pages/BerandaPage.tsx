@@ -110,8 +110,8 @@ export default function BerandaPage() {
   const summaryAlerts = alerts.slice(0, 3);
 
   const unitFilterContent = (
-    <div className="dashboard-unit-filter-group">
-      <div className="dashboard-filter-heading">Poli / Unit</div>
+    <div className="mt-3.5 border-t border-[#edf0e9] pt-3">
+      <div className="mb-2 text-[11px] font-bold text-[#4b5541]">Poli / Unit</div>
       <UnitFilterControl
         units={units}
         value={unitFilter}
@@ -120,7 +120,7 @@ export default function BerandaPage() {
           setFilterOpen(false);
         }}
       />
-      {unitsError && <p className="dashboard-filter-error">{unitsError}</p>}
+      {unitsError && <p className="mb-0 mt-2 text-[11px] text-[#a63e39]">{unitsError}</p>}
     </div>
   );
 
@@ -133,79 +133,83 @@ export default function BerandaPage() {
       )}
 
       {error && (
-        <div className="alert-box alert-box--danger beranda-error-banner" role="alert">
-          <div className="beranda-error-content">
+        <div className="mb-3.5 mt-1.5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#edc2b7] bg-[#fdf0ed] px-3 py-2.5 text-[12.5px] leading-[1.4] text-[#9f3f36]" role="alert">
+          <div className="inline-flex items-center gap-2">
             <AlertCircle size={16} />
             <span>{error}</span>
           </div>
           <button
             type="button"
-            className="beranda-retry-btn"
+            className="inline-flex items-center gap-[5px] border-0 bg-transparent text-xs font-bold text-[#9f3f36] underline hover:no-underline disabled:cursor-not-allowed disabled:opacity-60"
             onClick={loadBeranda}
             disabled={loading}
           >
-            <RefreshCw size={13} className={loading ? 'spin' : ''} />
+            <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
             <span>Coba lagi</span>
           </button>
         </div>
       )}
 
-      <section className="kpi-grid beranda-kpi-grid" aria-label="Ringkasan KPI utama">
-        <div className="kpi-card">
-          <span className="kpi-label">Kunjungan</span>
-          <strong className="kpi-value">
+      <section className="grid grid-cols-2 gap-2 min-[1024px]:grid-cols-3 min-[1024px]:gap-3.5" aria-label="Ringkasan KPI utama">
+        <div className="flex min-w-0 flex-col gap-1 rounded-lg border border-slate-200 bg-white px-3.5 py-3 shadow-[0_2px_12px_rgba(17,24,39,0.05)]">
+          <span className="text-xs font-medium text-gray-500">Kunjungan</span>
+          <strong className="[overflow-wrap:anywhere] text-[22px] font-bold tracking-tight text-gray-900">
             {loading ? '—' : ringkasan.total_pasien.toLocaleString('id-ID')}
           </strong>
         </div>
 
-        <div className="kpi-card">
-          <span className="kpi-label">
+        <div className="flex min-w-0 flex-col gap-1 rounded-lg border border-slate-200 bg-white px-3.5 py-3 shadow-[0_2px_12px_rgba(17,24,39,0.05)]">
+          <span className="text-xs font-medium text-gray-500">
             BOR (%)
-            {unitFilter !== 'semua' && <small className="kpi-scope-label">(Seluruh RS)</small>}
+            {unitFilter !== 'semua' && <small className="ml-1.5 text-[10px] font-medium text-[#7a8370]">(Seluruh RS)</small>}
           </span>
-          <strong className="kpi-value">
+          <strong className="[overflow-wrap:anywhere] text-[22px] font-bold tracking-tight text-gray-900">
             {loading ? '—' : `${ringkasan.bor_persen.toFixed(1)} %`}
           </strong>
         </div>
 
-        <div className="kpi-card">
-          <span className="kpi-label">
+        <div className="flex min-w-0 flex-col gap-1 rounded-lg border border-slate-200 bg-white px-3.5 py-3 shadow-[0_2px_12px_rgba(17,24,39,0.05)]">
+          <span className="text-xs font-medium text-gray-500">
             Waktu Tunggu IGD
-            {unitFilter !== 'semua' && <small className="kpi-scope-label">(IGD)</small>}
+            {unitFilter !== 'semua' && <small className="ml-1.5 text-[10px] font-medium text-[#7a8370]">(IGD)</small>}
           </span>
-          <strong className="kpi-value">
+          <strong className="[overflow-wrap:anywhere] text-[22px] font-bold tracking-tight text-gray-900">
             {loading ? '—' : `${ringkasan.waktu_tunggu_igd.toFixed(1)} mnt`}
           </strong>
         </div>
 
       </section>
 
-      <div className="beranda-content-grid">
-        <section className="pwa-section-card" aria-labelledby="grafik-pasien-heading">
-          <div className="pwa-section-header">
-            <h2 id="grafik-pasien-heading" className="pwa-section-title">
+      <div className="flex min-w-0 flex-col gap-4 min-[1024px]:gap-5">
+        <section className="min-w-0 rounded-[10px] border border-slate-200 bg-white p-3.5 shadow-[0_2px_12px_rgba(17,24,39,0.05)]" aria-labelledby="grafik-pasien-heading">
+          <div className="mb-2.5 flex items-center justify-between gap-2">
+            <h2 id="grafik-pasien-heading" className="m-0 text-sm font-bold text-gray-900">
               Grafik Pasien
             </h2>
-            <div className="chart-period-control" ref={periodControlRef}>
+            <div className="relative inline-flex" ref={periodControlRef}>
               <button
                 type="button"
-                className="chart-period-btn"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-[#f7f9f4] px-2.5 py-1.5 text-xs font-semibold text-gray-900 hover:border-[#4d6b2a] hover:bg-[#eef3e6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d6b2a]"
                 onClick={() => setPeriodMenuOpen((isOpen) => !isOpen)}
                 title="Filter Periode"
                 aria-label={`Filter periode; saat ini ${selectedPeriod}`}
                 aria-expanded={periodMenuOpen}
                 aria-haspopup="true"
               >
-                <Calendar size={15} className="chart-period-icon" />
+                <Calendar size={15} className="text-[#4d6b2a]" />
                 <span>{selectedPeriod}</span>
               </button>
               {periodMenuOpen && (
-                <div className="chart-period-menu" role="group" aria-label="Pilih periode grafik pasien">
+                <div className="absolute right-0 top-[calc(100%+8px)] z-50 flex w-max items-center gap-1 rounded-xl border border-[#dfe5d6] bg-white p-1.5 shadow-[0_10px_24px_rgba(28,32,23,0.14)]" role="group" aria-label="Pilih periode grafik pasien">
                   {DASHBOARD_PERIODS.map((option) => (
                     <button
                       key={option.value}
                       type="button"
-                      className={period === option.value ? 'is-active' : ''}
+                      className={`min-h-8 whitespace-nowrap rounded-lg border-0 px-3 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d6b2a] ${
+                        period === option.value
+                          ? 'bg-[#4d6b2a] text-white hover:bg-[#4d6b2a] hover:text-white'
+                          : 'bg-transparent text-gray-700 hover:bg-[#f1f4eb] hover:text-[#2d3b1e]'
+                      }`}
                       aria-pressed={period === option.value}
                       onClick={() => {
                         setPeriod(option.value);
@@ -222,19 +226,19 @@ export default function BerandaPage() {
           <PatientTrendChart data={trend} />
         </section>
 
-        <section className="pwa-section-card beranda-alerts" aria-labelledby="alert-section-heading">
-          <div className="pwa-section-header">
-            <h2 id="alert-section-heading" className="pwa-section-title">Alert</h2>
-            <button type="button" className="link-btn" onClick={openModal}>
+        <section className="min-w-0 rounded-[10px] border border-slate-200 bg-white p-3.5 shadow-[0_2px_12px_rgba(17,24,39,0.05)]" aria-labelledby="alert-section-heading">
+          <div className="mb-2.5 flex items-center justify-between gap-2">
+            <h2 id="alert-section-heading" className="m-0 text-sm font-bold text-gray-900">Alert</h2>
+            <button type="button" className="border-0 bg-transparent px-1 py-0.5 text-xs font-semibold text-[#4d6b2a] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d6b2a]" onClick={openModal}>
               Lihat semua
             </button>
           </div>
 
-          <div className="alert-summary-list">
+          <div className="flex flex-col gap-2">
             {loading ? (
-              <div className="notif-empty">Memuat peringatan...</div>
+              <div className="px-3 py-[18px] text-center text-[12.5px] text-gray-500">Memuat peringatan...</div>
             ) : summaryAlerts.length === 0 ? (
-              <div className="notif-empty">
+              <div className="px-3 py-[18px] text-center text-[12.5px] text-gray-500">
                 Seluruh indikator operasional berada dalam batas aman.
               </div>
             ) : (
@@ -245,10 +249,10 @@ export default function BerandaPage() {
                 return (
                   <article
                     key={item.id_notif}
-                    className={`summary-alert-card ${
+                    className={`cursor-pointer rounded-lg px-3 py-[11px] transition-transform duration-[80ms] hover:-translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d6b2a] ${
                       isKritis
-                        ? 'summary-alert-card--kritis'
-                        : 'summary-alert-card--waspada'
+                        ? 'border-[1.5px] border-[#b86c6c] bg-white'
+                        : 'border border-[#cfd6c2] bg-[#f5f7ef]'
                     }`}
                     onClick={openModal}
                     role="button"
@@ -260,17 +264,19 @@ export default function BerandaPage() {
                       }
                     }}
                   >
-                    <div className="summary-alert-top">
-                      <h3 className="summary-alert-title">{title}</h3>
+                    <div className="mb-1 flex items-center justify-between gap-2">
+                      <h3 className="m-0 text-[13px] font-bold text-gray-900">{title}</h3>
                       <span
-                        className={`level-pill ${
-                          isKritis ? 'level-pill--kritis' : 'level-pill--waspada'
+                        className={`inline-flex shrink-0 items-center rounded border px-2 py-0.5 text-[11px] font-semibold ${
+                          isKritis
+                            ? 'border-[#d48383] bg-[#fbe9e9] text-[#a93232]'
+                            : 'border-[#d8c673] bg-[#f9f3d1] text-[#7c6210]'
                         }`}
                       >
                         {isKritis ? 'Kritis' : 'Waspada'}
                       </span>
                     </div>
-                    <p className="summary-alert-detail">
+                    <p className="m-0 text-xs text-gray-500">
                       {detail || 'Perlu pemeriksaan segera.'}
                     </p>
                   </article>
