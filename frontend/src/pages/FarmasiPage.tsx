@@ -14,6 +14,9 @@ import {
   X,
 } from 'lucide-react';
 import AppShell from '../components/AppShell';
+import { Button } from '../components/Button';
+import ExportMenu from '../components/ExportMenu';
+import ImportModal from '../components/ImportModal';
 import ModalStokObat from '../components/ModalStokObat';
 import PaginationControls from '../components/PaginationControls';
 import apiClient from '../api/client';
@@ -143,6 +146,7 @@ export default function FarmasiPage() {
   const csvInputRef = useRef(null);
   const [importPreview, setImportPreview] = useState(null);
   const [importFileName, setImportFileName] = useState('');
+  const [showBulkImport, setShowBulkImport] = useState(false);
 
   const loadFarmasi = useCallback(async () => {
     setLoading(true);
@@ -552,6 +556,25 @@ export default function FarmasiPage() {
     setImportFileName('');
   };
 
+  const confirmBulkImport = async (rows) => {
+    const items = rows.map((row) => ({
+      id_item: Number(row.id_item),
+      nama_item: String(row.nama_item || '').trim(),
+      kategori: String(row.kategori || '').trim().toLowerCase(),
+      satuan: String(row.satuan || '').trim(),
+      jumlah: Number(row.jumlah),
+      stock_threshold: Number(row.stock_threshold),
+    }));
+    const { data } = await apiClient.post('/farmasi/import', {
+      items,
+      petugas: activePetugas,
+    });
+    setNotice(data.pushWarnings?.length
+      ? `${data.message} Web Push belum terkirim: ${data.pushWarnings.join(' ')}`
+      : data.message);
+    await Promise.all([reloadAll(), refreshNotifications()]);
+  };
+
   const importPreviewRef = useModalAccessibility({
     open: Boolean(importPreview),
     onClose: closeImportPreview,
@@ -688,10 +711,26 @@ export default function FarmasiPage() {
               : 'Pemantauan ketersediaan stok obat dan alat kesehatan.'}
           </p>
         </div>
-        <button type="button" className={FARMASI_BUTTON_OUTLINE} onClick={reloadAll} disabled={loading}>
-          <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
-          <span>Muat Ulang</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="button" className={FARMASI_BUTTON_OUTLINE} variant="outline" onClick={reloadAll} disabled={loading}>
+            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+            <span>Muat Ulang</span>
+          </Button>
+          <ExportMenu
+            title="Farmasi dan Logistik"
+            fileNamePrefix="laporan-farmasi-logistik"
+            rows={filteredItems}
+            columns={[
+              { key: 'id_item', label: 'Kode Item' },
+              { key: 'nama_item', label: 'Nama Obat/Alat' },
+              { key: 'kategori', label: 'Jenis' },
+              { key: 'satuan', label: 'Satuan' },
+              { key: 'jumlah', label: 'Jumlah Stok' },
+              { key: 'stock_threshold', label: 'Batas Stok Minimum' },
+            ]}
+            summary={{ 'Total jenis item': items.length, 'Stok kritis': criticalCount }}
+          />
+        </div>
       </div>
 
       {error && (
@@ -733,40 +772,49 @@ export default function FarmasiPage() {
       </p>
 
       <div className="my-4 flex w-fit max-w-full items-center gap-[3px] overflow-x-auto rounded-[10px] border border-slate-200 bg-[#f9faf7] p-1" role="tablist" aria-label="Tampilan data Farmasi">
-        <button
+        <Button
           type="button"
           role="tab"
           aria-selected={activeTab === 'inventory'}
           className={`inline-flex min-h-[34px] items-center gap-1.5 whitespace-nowrap rounded-[7px] px-3 text-[11px] font-semibold text-gray-500 hover:bg-[#eef3e6] hover:text-[#4d6b2a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d6b2a] ${
             activeTab === 'inventory' ? 'bg-[#4d6b2a] text-white shadow-sm hover:bg-[#4d6b2a] hover:text-white' : ''
           }`}
+          variant="outline"
+          size="sm"
+          isActive={activeTab === 'inventory'}
           onClick={() => setActiveTab('inventory')}
         >
           Persediaan
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
           role="tab"
           aria-selected={activeTab === 'transactions'}
           className={`inline-flex min-h-[34px] items-center gap-1.5 whitespace-nowrap rounded-[7px] px-3 text-[11px] font-semibold text-gray-500 hover:bg-[#eef3e6] hover:text-[#4d6b2a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d6b2a] ${
             activeTab === 'transactions' ? 'bg-[#4d6b2a] text-white shadow-sm hover:bg-[#4d6b2a] hover:text-white' : ''
           }`}
+          variant="outline"
+          size="sm"
+          isActive={activeTab === 'transactions'}
           onClick={() => setActiveTab('transactions')}
         >
           Riwayat Restok
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
           role="tab"
           aria-selected={activeTab === 'audit'}
           className={`inline-flex min-h-[34px] items-center gap-1.5 whitespace-nowrap rounded-[7px] px-3 text-[11px] font-semibold text-gray-500 hover:bg-[#eef3e6] hover:text-[#4d6b2a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d6b2a] ${
             activeTab === 'audit' ? 'bg-[#4d6b2a] text-white shadow-sm hover:bg-[#4d6b2a] hover:text-white' : ''
           }`}
+          variant="outline"
+          size="sm"
+          isActive={activeTab === 'audit'}
           onClick={() => setActiveTab('audit')}
         >
           <History size={14} />
           Riwayat Perubahan
-        </button>
+        </Button>
       </div>
 
       {activeTab === 'inventory' && (
@@ -792,17 +840,20 @@ export default function FarmasiPage() {
           </label>
           <div className="flex min-w-0 max-w-full flex-nowrap items-center gap-1.5 overflow-x-auto overscroll-x-contain pb-[3px] [-webkit-overflow-scrolling:touch]" role="group" aria-label="Filter stok farmasi">
             {INVENTORY_FILTERS.map((option) => (
-              <button
+              <Button
                 key={option.value}
                 type="button"
                 className={`min-h-[34px] shrink-0 rounded-full border px-3 text-[11px] font-semibold text-[#67705f] transition-colors hover:border-[#b9c9a7] hover:bg-[#f5f8f0] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d6b2a] disabled:cursor-not-allowed disabled:text-[#a4aa9a] ${
                   filter === option.value ? 'border-[#45651e] bg-[#45651e] text-white hover:bg-[#45651e] hover:text-white' : 'border-[#dfe5d6] bg-white'
                 }`}
+                variant="outline"
+                size="sm"
+                isActive={filter === option.value}
                 onClick={() => setFilter(option.value)}
                 aria-pressed={filter === option.value}
               >
                 {option.label}
-              </button>
+              </Button>
             ))}
           </div>
         </div>
@@ -811,18 +862,20 @@ export default function FarmasiPage() {
           <div className="flex min-w-0 flex-wrap items-center justify-start gap-2">
             {canEdit && (
               <>
-                <button
+                <Button
                   type="button"
                   className={FARMASI_BUTTON_PRIMARY}
+                  variant="primary"
                   onClick={openNewItemModal}
                   disabled={importing}
                 >
                   <PackagePlus size={14} />
                   <span>+ Tambah Obat</span>
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
                   className={FARMASI_BUTTON_OUTLINE}
+                  variant="outline"
                   onClick={openBuyModal}
                   disabled={items.length === 0 || importing}
                   title={items.length === 0 ? 'Tambahkan obat terlebih dahulu untuk melakukan restok.' : 'Tambah stok obat'}
@@ -830,28 +883,19 @@ export default function FarmasiPage() {
                 >
                   <ShoppingCart size={14} />
                   <span>Restok</span>
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
                   className={FARMASI_BUTTON_OUTLINE}
-                  onClick={() => csvInputRef.current?.click()}
+                  variant="outline"
+                  onClick={() => setShowBulkImport(true)}
                   disabled={importing}
                 >
                   <Upload size={14} />
-                  <span>{importing ? 'Memproses File...' : 'Unggah File Stok'}</span>
-                </button>
+                  <span>Impor Data</span>
+                </Button>
               </>
             )}
-            <button
-              type="button"
-              className={FARMASI_BUTTON_OUTLINE}
-              onClick={exportStockCsv}
-              disabled={loading || items.length === 0}
-              title={items.length === 0 ? 'Belum ada data stok untuk diunduh.' : 'Unduh data stok'}
-            >
-              <Download size={14} />
-              <span>Unduh Data Stok</span>
-            </button>
             {canEdit && (
               <input
                 ref={csvInputRef}
@@ -929,36 +973,42 @@ export default function FarmasiPage() {
                       {canEdit && (
                         <td>
                           <div className="inline-flex items-center gap-[5px]">
-                            <button
+                            <Button
                               type="button"
                               className="inline-flex h-[30px] w-[30px] items-center justify-center rounded-[7px] border border-[#dce3d3] bg-white text-[#536244] hover:border-[#b9c9a7] hover:bg-[#f4f7ef] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d6b2a] disabled:cursor-not-allowed disabled:opacity-45"
+                              variant="secondary"
+                              size="icon"
                               onClick={() => updateStock(item, Math.max(0, Number(item.jumlah) - 1))}
                               disabled={isSaving || Number(item.jumlah) <= 0}
                               aria-label={`Kurangi stok ${item.nama_item}`}
                               title="Kurangi satu"
                             >
                               <Minus size={14} />
-                            </button>
-                            <button
+                            </Button>
+                            <Button
                               type="button"
                               className="inline-flex h-[30px] w-[30px] items-center justify-center rounded-[7px] border border-[#dce3d3] bg-white text-[#536244] hover:border-[#b9c9a7] hover:bg-[#f4f7ef] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d6b2a] disabled:cursor-not-allowed disabled:opacity-45"
+                              variant="secondary"
+                              size="icon"
                               onClick={() => updateStock(item, Number(item.jumlah) + 1)}
                               disabled={isSaving}
                               aria-label={`Tambah stok ${item.nama_item}`}
                               title="Tambah satu"
                             >
                               <Plus size={14} />
-                            </button>
-                            <button
+                            </Button>
+                            <Button
                               type="button"
                               className="ml-0.5 inline-flex h-[30px] w-[30px] items-center justify-center rounded-[7px] border border-[#dce3d3] bg-white text-[#45651e] hover:border-[#b9c9a7] hover:bg-[#f4f7ef] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d6b2a] disabled:cursor-not-allowed disabled:opacity-45"
+                              variant="outline"
+                              size="icon"
                               onClick={() => startEdit(item)}
                               disabled={isSaving}
                               aria-label={`Edit stok ${item.nama_item}`}
                               title="Edit stok dan batas minimum"
                             >
                               <Pencil size={14} />
-                            </button>
+                            </Button>
                           </div>
                         </td>
                       )}
@@ -991,16 +1041,17 @@ export default function FarmasiPage() {
           </div>
           <div className="flex flex-wrap items-center justify-end gap-2.5">
             <span className="text-[10px] font-semibold text-[#7a8371]">{transactionTotal} transaksi</span>
-            <button
+            <Button
               type="button"
               className={FARMASI_BUTTON_OUTLINE}
+              variant="outline"
               onClick={exportRestockCsv}
               disabled={trxLoading || transactionExporting || transactionTotal === 0}
               title={transactionTotal === 0 ? 'Belum ada riwayat restok untuk diunduh.' : 'Unduh seluruh riwayat restok'}
             >
               <Download size={14} />
               <span>{transactionExporting ? 'Menyiapkan...' : 'Unduh Riwayat Restok'}</span>
-            </button>
+            </Button>
           </div>
         </div>
 
@@ -1056,15 +1107,17 @@ export default function FarmasiPage() {
                     </td>
                     {canEdit && (
                       <td>
-                        <button
+                        <Button
                           type="button"
                           className="inline-flex h-[30px] w-[30px] items-center justify-center rounded-[7px] border border-[#dce3d3] bg-white text-[#45651e] hover:border-[#b9c9a7] hover:bg-[#f4f7ef] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d6b2a]"
+                          variant="outline"
+                          size="icon"
                           onClick={() => startEditTrx(trx)}
                            aria-label={`Edit restok ${trx.id_transaksi}`}
                            title="Edit jumlah restok"
                         >
                           <Pencil size={14} />
-                        </button>
+                        </Button>
                       </td>
                     )}
                   </tr>
@@ -1142,15 +1195,16 @@ export default function FarmasiPage() {
                 maxLength={100}
               />
             </label>
-            <button
+            <Button
               type="button"
               className={FARMASI_BUTTON_OUTLINE}
+              variant="outline"
               onClick={() => loadAudit(auditPage)}
               disabled={auditLoading}
             >
               <RefreshCw size={14} className={auditLoading ? 'animate-spin' : ''} />
               Muat Ulang
-            </button>
+            </Button>
           </div>
 
           {auditError && (
@@ -1282,15 +1336,17 @@ export default function FarmasiPage() {
                 <span className="mb-1 block text-[9px] font-bold tracking-[0.1em] text-[#78816f]">PERIKSA DATA</span>
                 <h2 id="farmasi-import-preview-title" className="m-0 text-lg font-bold text-[#293320]">Pratinjau Unggah Stok</h2>
               </div>
-              <button
+              <Button
                 type="button"
                 className="inline-flex h-[30px] w-[30px] items-center justify-center rounded-md border border-[#c5ccb8] bg-white text-gray-600 hover:bg-[#f9faf7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d6b2a] disabled:cursor-not-allowed disabled:opacity-50"
+                variant="secondary"
+                size="icon"
                 onClick={closeImportPreview}
                 disabled={importing}
                 aria-label="Tutup pratinjau file stok"
               >
                 <X size={17} />
-              </button>
+              </Button>
             </div>
             <p className="mb-3 mt-0 text-[11.5px] leading-[1.4] text-gray-500">
               {importFileName} · {importPreview.length} baris. Jumlah Stok akan menjadi stok akhir.
@@ -1325,16 +1381,33 @@ export default function FarmasiPage() {
               <p className="mb-0 mt-2 text-[10.5px] leading-[1.45] text-[#78816f]">Menampilkan 10 baris pertama dari {importPreview.length} baris.</p>
             )}
             <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
-              <button type="button" className={FARMASI_BUTTON_OUTLINE} onClick={closeImportPreview} disabled={importing}>
+              <Button type="button" className={FARMASI_BUTTON_OUTLINE} variant="outline" onClick={closeImportPreview} disabled={importing}>
                 Batal
-              </button>
-              <button type="button" className={FARMASI_BUTTON_PRIMARY} onClick={confirmImport} disabled={importing}>
+              </Button>
+              <Button type="button" className={FARMASI_BUTTON_PRIMARY} variant="primary" onClick={confirmImport} disabled={importing}>
                 {importing ? 'Menyimpan...' : 'Simpan Data Stok'}
-              </button>
+              </Button>
             </div>
           </section>
         </div>
       )}
+
+      <ImportModal
+        open={showBulkImport && canEdit}
+        title="Impor Stok Farmasi"
+        templateColumns={['id_item', 'nama_item', 'kategori', 'satuan', 'jumlah', 'stock_threshold']}
+        requiredColumns={['id_item', 'nama_item', 'kategori', 'satuan', 'jumlah', 'stock_threshold']}
+        sampleRow={{
+          id_item: 1,
+          nama_item: 'Contoh Obat',
+          kategori: 'obat',
+          satuan: 'tablet',
+          jumlah: 100,
+          stock_threshold: 20,
+        }}
+        onClose={() => setShowBulkImport(false)}
+        onConfirmImport={confirmBulkImport}
+      />
 
     </AppShell>
   );

@@ -28,6 +28,9 @@ import {
 } from 'chart.js';
 import { Bar, Chart } from 'react-chartjs-2';
 import AppShell from '../components/AppShell';
+import { Button } from '../components/Button';
+import ExportMenu from '../components/ExportMenu';
+import ImportModal from '../components/ImportModal';
 import NotificationPermissionBanner from '../components/NotificationPermissionBanner';
 import apiClient from '../api/client';
 import { useAuth } from '../context/AuthContext';
@@ -356,6 +359,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
   const [importFileName, setImportFileName] = useState('');
   const [importError, setImportError] = useState('');
   const [importing, setImporting] = useState(false);
+  const [showBulkImport, setShowBulkImport] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [createModal, setCreateModal] = useState(false);
@@ -656,8 +660,9 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
     }
   };
 
-  const confirmImport = async () => {
-    if (!importRows.length) {
+  const confirmImport = async (rowsOverride?: DischargeImportRow[]) => {
+    const rowsToImport = rowsOverride || importRows;
+    if (!rowsToImport.length) {
       setImportError('Pilih file yang berisi minimal satu baris data valid.');
       return;
     }
@@ -671,7 +676,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
     }
     if (
       userRole === 'pelayanan_igd'
-      && importRows.some((row) => row.status_admin_bpjs !== 'PENDING' || row.status_farmasi !== 'PENDING')
+      && rowsToImport.some((row) => row.status_admin_bpjs !== 'PENDING' || row.status_farmasi !== 'PENDING')
     ) {
       setImportError('Role Pelayanan/IGD hanya dapat mengimpor status Admin/BPJS dan Farmasi bernilai PENDING.');
       return;
@@ -682,8 +687,8 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
     const failures: string[] = [];
     let importedCount = 0;
     try {
-      for (let index = 0; index < importRows.length; index += 1) {
-        const row = importRows[index];
+      for (let index = 0; index < rowsToImport.length; index += 1) {
+        const row = rowsToImport[index];
         let createdTargetId: number | null = null;
         try {
           const createResponse = await apiClient.post('/discharge/targets', {
@@ -922,9 +927,24 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
     ? 'Pagi (< 12:00)'
     : windowFilter === 'SIANG_SORE'
       ? 'Siang–sore (12:00–17:59)'
-      : windowFilter === 'MALAM'
+        : windowFilter === 'MALAM'
         ? 'Malam (≥ 18:00)'
         : 'Semua waktu';
+  const dischargeExportRows = useMemo(() => displayedTargets.map((row) => ({
+    episode_code: row.episode_code,
+    unit: row.nama_poli || '—',
+    status_keseluruhan: getOverallStatusLabel(row),
+    status_farmasi: getStatusLabel(row.status_farmasi),
+    status_admin_bpjs: getStatusLabel(row.status_admin_bpjs),
+    status_lab_penunjang: getStatusLabel(row.status_lab_penunjang),
+    admin_ready_at: row.admin_ready_at || '—',
+    actual_discharge_at: row.actual_discharge_at || '—',
+    hambatan_aktif: (row.barriers || []).filter((barrier) => barrier.status !== 'RESOLVED' && !isHiddenBarrierCategory(barrier.category)).length,
+  })), [displayedTargets]);
+  const confirmBulkImport = async (rows: DischargeImportRow[]) => {
+    await confirmImport(rows);
+    setShowBulkImport(false);
+  };
   const handleExportFile = async (format: ExportDischargeFormat) => {
     setExportMenuOpen(false);
     setExportingFormat(format);
@@ -997,100 +1017,53 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
               />
             </label>
             {roleConfig.canCreateTarget && (
-              <button type="button" className={PRIMARY_BTN_CLASS} onClick={openCreateModal}>
+              <Button type="button" className={PRIMARY_BTN_CLASS} variant="primary" onClick={openCreateModal}>
                 <Plus size={14} />
                 Target baru
-              </button>
+              </Button>
             )}
-            <button
+            <Button
               type="button"
               className={OUTLINE_BTN_CLASS}
+              variant="outline"
               onClick={handleDownloadImportTemplate}
               disabled={downloadingTemplate}
             >
               <Download size={14} />
               {downloadingTemplate ? 'Menyiapkan template...' : 'Unduh Template'}
-            </button>
-            {userRole !== 'manajemen' && (
-              <button type="button" className={OUTLINE_BTN_CLASS} onClick={openImportModal}>
+            </Button>
+            {['pelayanan_igd', 'admin_it'].includes(userRole) && (
+              <Button type="button" className={OUTLINE_BTN_CLASS} variant="outline" onClick={() => setShowBulkImport(true)}>
                 <FileSpreadsheet size={14} />
                 Impor Data
-              </button>
+              </Button>
             )}
-            <button type="button" className={OUTLINE_BTN_CLASS} onClick={loadData} disabled={loading}>
+            <Button type="button" className={OUTLINE_BTN_CLASS} variant="outline" onClick={loadData} disabled={loading}>
               <RefreshCw size={14} className={loading ? 'spin' : ''} />
               Muat ulang
-            </button>
-            <div className="relative" ref={exportMenuRef}>
-              <button
-                type="button"
-                className={OUTLINE_BTN_CLASS}
-                onClick={() => setExportMenuOpen((open) => !open)}
-                disabled={loading || Boolean(exportingFormat) || displayedTargets.length === 0}
-                aria-haspopup="menu"
-                aria-expanded={exportMenuOpen}
-              >
-                <Download size={14} />
-                {exportingFormat ? `Menyiapkan ${exportingFormat.toUpperCase()}...` : 'Unduh File'}
-                <ChevronDown size={14} className={`transition-transform ${exportMenuOpen ? 'rotate-180' : ''}`} />
-              </button>
-              {exportMenuOpen && (
-                <div
-                  role="menu"
-                  aria-label="Pilih format file unduhan"
-                  className="absolute left-0 sm:left-auto sm:right-0 z-30 mt-2 w-64 max-w-[calc(100vw-2rem)] rounded-2xl border border-slate-200 bg-white p-1.5 shadow-lg"
-                >
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => handleExportFile('pdf')}
-                    className="flex w-full items-start gap-2.5 rounded-xl px-3 py-2 text-left transition-colors hover:bg-slate-50"
-                  >
-                    <FileText size={16} className="mt-0.5 shrink-0 text-rose-600" />
-                    <span className="flex flex-col">
-                      <span className="text-xs font-semibold text-slate-900">PDF (.pdf)</span>
-                      <span className="text-[11px] text-slate-500">Ringkasan siap cetak</span>
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => handleExportFile('docx')}
-                    className="flex w-full items-start gap-2.5 rounded-xl px-3 py-2 text-left transition-colors hover:bg-slate-50"
-                  >
-                    <FileType size={16} className="mt-0.5 shrink-0 text-sky-600" />
-                    <span className="flex flex-col">
-                      <span className="text-xs font-semibold text-slate-900">Word (.docx)</span>
-                      <span className="text-[11px] text-slate-500">Dokumen laporan siap edit</span>
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => handleExportFile('xlsx')}
-                    className="flex w-full items-start gap-2.5 rounded-xl px-3 py-2 text-left transition-colors hover:bg-slate-50"
-                  >
-                    <FileSpreadsheet size={16} className="mt-0.5 shrink-0 text-emerald-700" />
-                    <span className="flex flex-col">
-                      <span className="text-xs font-semibold text-slate-900">Excel (.xlsx)</span>
-                      <span className="text-[11px] text-slate-500">3 lembar: Ringkasan, Pasien, Hambatan</span>
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => handleExportFile('csv')}
-                    className="flex w-full items-start gap-2.5 rounded-xl px-3 py-2 text-left transition-colors hover:bg-slate-50"
-                  >
-                    <Download size={16} className="mt-0.5 shrink-0 text-slate-600" />
-                    <span className="flex flex-col">
-                      <span className="text-xs font-semibold text-slate-900">CSV (.csv)</span>
-                      <span className="text-[11px] text-slate-500">Data tabel ringan (UTF-8)</span>
-                    </span>
-                  </button>
-                </div>
-              )}
-            </div>
+            </Button>
+            <ExportMenu
+              title="Pelacakan Pasien Pulang"
+              fileNamePrefix="laporan-pasien-pulang"
+              rows={dischargeExportRows}
+              disabled={loading}
+              columns={[
+                { key: 'episode_code', label: 'Kode Episode' },
+                { key: 'unit', label: 'Unit' },
+                { key: 'status_keseluruhan', label: 'Status Keseluruhan' },
+                { key: 'status_farmasi', label: 'Farmasi' },
+                { key: 'status_admin_bpjs', label: 'Admin/BPJS' },
+                { key: 'status_lab_penunjang', label: 'Lab/Penunjang' },
+                { key: 'admin_ready_at', label: 'Admin/BPJS Selesai' },
+                { key: 'actual_discharge_at', label: 'Jam Keluar Aktual' },
+                { key: 'hambatan_aktif', label: 'Hambatan Aktif' },
+              ]}
+              summary={{
+                'Tanggal rencana pulang': targetDate,
+                Unit: activeUnitLabel,
+                'Tanpa data identitas': 'Ya',
+              }}
+            />
           </div>
         </div>
 
@@ -1165,9 +1138,11 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
             </select>
           </label>
           {(unitFilter || windowFilter || statusFilter) && (
-            <button
+            <Button
               type="button"
               className={OUTLINE_BTN_CLASS}
+              variant="secondary"
+              size="sm"
               onClick={() => {
                 setUnitFilter('');
                 setWindowFilter('');
@@ -1175,7 +1150,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
               }}
             >
               Reset filter
-            </button>
+            </Button>
           )}
         </section>
 
@@ -1327,14 +1302,16 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                     displayedTargets.map((row) => (
                       <tr key={row.id_target} className="hover:bg-slate-50/70">
                         <td className="px-3 py-2.5 font-semibold">
-                          <button
+                          <Button
                             type="button"
                             className="border-0 bg-transparent p-0 font-mono text-xs font-bold text-[#4b5c2a] underline-offset-2 hover:underline"
+                            variant="outline"
+                            size="sm"
                             onClick={() => openDetail(row)}
                             aria-label={`Buka detail episode ${row.episode_code}`}
                           >
                             {row.episode_code}
-                          </button>
+                          </Button>
                         </td>
                         <td className="px-3 py-2.5 text-slate-700">{row.nama_poli || '—'}</td>
                         <td className="px-3 py-2.5">
@@ -1375,15 +1352,17 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                                   {formatDateTime(row.actual_discharge_at)}
                                 </span>
                               ) : canConfirmDischarge ? (
-                                <button
+                                <Button
                                   type="button"
                                   className="inline-flex items-center justify-center gap-1 rounded-lg bg-[#4b5c2a] px-2.5 py-1.5 text-[11px] font-semibold text-white whitespace-nowrap transition-colors hover:bg-[#3e4d23] disabled:opacity-60 disabled:cursor-not-allowed"
+                                  variant="primary"
+                                  size="sm"
                                   disabled={saving}
                                   onClick={() => handleConfirmDischarge(row)}
                                 >
                                   <CheckCircle2 size={13} />
                                   Konfirmasi Pasien Keluar
-                                </button>
+                                </Button>
                               ) : (
                                 <span className="whitespace-nowrap text-[11px] text-slate-400">Belum keluar</span>
                               )
@@ -1415,15 +1394,15 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                         </td>
                         <td className="px-3 py-2.5 print:hidden">
                           <div className="flex items-center gap-1.5">
-                            <button type="button" className={OUTLINE_BTN_SM_CLASS} onClick={() => openDetail(row)}>
+                            <Button type="button" className={OUTLINE_BTN_SM_CLASS} variant="outline" size="sm" onClick={() => openDetail(row)}>
                               <Eye size={13} />
                               Detail
-                            </button>
+                            </Button>
                             {roleConfig.barrierCategories.length > 0 && (
-                              <button type="button" className={OUTLINE_BTN_SM_CLASS} onClick={() => openBarrierModal(row)}>
+                              <Button type="button" className={OUTLINE_BTN_SM_CLASS} variant="outline" size="sm" onClick={() => openBarrierModal(row)}>
                                 <Plus size={13} />
                                 Hambatan
-                              </button>
+                              </Button>
                             )}
                           </div>
                         </td>
@@ -1454,14 +1433,16 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                   <article className="rounded-2xl border border-slate-200 bg-slate-50/50 p-4 space-y-3" key={`mobile-${row.id_target}`}>
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex flex-col gap-0.5 min-w-0">
-                        <button
+                        <Button
                           type="button"
                           className="self-start border-0 bg-transparent p-0 font-mono text-sm font-bold text-[#4b5c2a] underline-offset-2 hover:underline"
+                          variant="outline"
+                          size="sm"
                           onClick={() => openDetail(row)}
                           aria-label={`Buka detail episode ${row.episode_code}`}
                         >
                           {row.episode_code}
-                        </button>
+                        </Button>
                         <span className="text-xs text-slate-500">{row.nama_poli || 'Unit belum ditentukan'}</span>
                       </div>
                       <div className="flex flex-col items-end gap-1">
@@ -1520,25 +1501,27 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
                       {canConfirmDischarge && !row.actual_discharge_at && (
-                        <button
+                        <Button
                           type="button"
                           className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#4b5c2a] px-3 py-1.5 text-xs font-semibold text-white whitespace-nowrap transition-colors hover:bg-[#3e4d23] disabled:opacity-60 disabled:cursor-not-allowed"
+                          variant="primary"
+                          size="sm"
                           disabled={saving}
                           onClick={() => handleConfirmDischarge(row)}
                         >
                           <CheckCircle2 size={14} />
                           Konfirmasi Pasien Keluar
-                        </button>
+                        </Button>
                       )}
-                      <button type="button" className={`${OUTLINE_BTN_SM_CLASS} flex-1`} onClick={() => openDetail(row)}>
+                      <Button type="button" className={`${OUTLINE_BTN_SM_CLASS} flex-1`} variant="outline" size="sm" onClick={() => openDetail(row)}>
                         <Eye size={13} />
                         Detail
-                      </button>
+                      </Button>
                       {roleConfig.barrierCategories.length > 0 && (
-                        <button type="button" className={`${OUTLINE_BTN_SM_CLASS} flex-1`} onClick={() => openBarrierModal(row)}>
+                        <Button type="button" className={`${OUTLINE_BTN_SM_CLASS} flex-1`} variant="outline" size="sm" onClick={() => openBarrierModal(row)}>
                           <Plus size={13} />
                           Lapor Hambatan
-                        </button>
+                        </Button>
                       )}
                     </div>
                   </article>
@@ -1562,15 +1545,17 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                   <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">TARGET BARU</span>
                   <h2 id="discharge-create-title" className="text-lg font-bold text-slate-900">Buat target pulang</h2>
                 </div>
-                <button
+                <Button
                   type="button"
                   className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-900"
+                  variant="secondary"
+                  size="icon"
                   onClick={() => setCreateModal(false)}
                   disabled={saving}
                   aria-label="Tutup modal target baru"
                 >
                   <X size={18} />
-                </button>
+                </Button>
               </div>
               <form onSubmit={submitCreateTarget} className="space-y-3.5">
                 <div className="flex flex-col gap-1">
@@ -1639,17 +1624,36 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                   <small className="text-[11px] text-slate-500">Diisi berdasarkan instruksi dokter.</small>
                 </div>
                 <div className="flex items-center justify-end gap-2 pt-2">
-                  <button type="button" className={OUTLINE_BTN_CLASS} onClick={() => setCreateModal(false)} disabled={saving}>
+                  <Button type="button" className={OUTLINE_BTN_CLASS} variant="secondary" onClick={() => setCreateModal(false)} disabled={saving}>
                     Batal
-                  </button>
-                  <button type="submit" className={PRIMARY_BTN_CLASS} disabled={saving}>
+                  </Button>
+                  <Button type="submit" className={PRIMARY_BTN_CLASS} variant="primary" disabled={saving}>
                     {saving ? 'Menyimpan...' : 'Simpan target'}
-                  </button>
+                  </Button>
                 </div>
               </form>
             </div>
           </div>
         )}
+
+        <ImportModal
+          open={showBulkImport && ['pelayanan_igd', 'admin_it'].includes(userRole)}
+          title="Impor Target Pelacakan Pasien Pulang"
+          templateColumns={[...DISCHARGE_IMPORT_COLUMNS]}
+          requiredColumns={[...DISCHARGE_IMPORT_COLUMNS]}
+          sampleRow={{
+            episode_code: 'EP-CONTOH-001',
+            target_date: targetDate,
+            id_poli: '',
+            doctor_visit_at: '',
+            discharge_order_at: '',
+            status_admin_bpjs: 'PENDING',
+            status_farmasi: 'PENDING',
+            status_lab_penunjang: 'PENDING',
+          }}
+          onClose={() => setShowBulkImport(false)}
+          onConfirmImport={confirmBulkImport}
+        />
 
         {importModal && (
           <div
@@ -1671,15 +1675,17 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                   <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">IMPOR DATA</span>
                   <h2 id="discharge-import-title" className="text-lg font-bold text-slate-900">Impor target discharge</h2>
                 </div>
-                <button
+                <Button
                   type="button"
                   className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-900"
+                  variant="secondary"
+                  size="icon"
                   onClick={() => setImportModal(false)}
                   disabled={importing}
                   aria-label="Tutup modal impor"
                 >
                   <X size={18} />
-                </button>
+                </Button>
               </div>
 
               <div className="mb-4 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">
@@ -1752,22 +1758,24 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
               )}
 
               <div className="flex flex-wrap items-center justify-end gap-2">
-                <button
+                <Button
                   type="button"
                   className={OUTLINE_BTN_CLASS}
+                  variant="secondary"
                   onClick={() => setImportModal(false)}
                   disabled={importing}
                 >
                   Batal
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
                   className={PRIMARY_BTN_CLASS}
-                  onClick={confirmImport}
+                  variant="primary"
+                  onClick={() => confirmImport()}
                   disabled={importing || !importRows.length || !roleConfig.canCreateTarget || usingMock}
                 >
                   {importing ? 'Mengimpor...' : `Konfirmasi Impor (${importRows.length})`}
-                </button>
+                </Button>
               </div>
             </div>
           </div>
@@ -1787,15 +1795,17 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                   <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">LAPOR HAMBATAN</span>
                   <h2 id="discharge-barrier-title" className="text-lg font-bold text-slate-900">Pasien {barrierModal.episodeCode}</h2>
                 </div>
-                <button
+                <Button
                   type="button"
                   className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-900"
+                  variant="secondary"
+                  size="icon"
                   onClick={() => setBarrierModal(null)}
                   disabled={saving}
                   aria-label="Tutup modal"
                 >
                   <X size={18} />
-                </button>
+                </Button>
               </div>
               <form onSubmit={submitBarrier} className="space-y-3.5">
                 <div className="flex flex-col gap-1">
@@ -1825,10 +1835,10 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                   />
                 </div>
                 <div className="flex items-center justify-end gap-2 pt-2">
-                  <button type="button" className={OUTLINE_BTN_CLASS} onClick={() => setBarrierModal(null)} disabled={saving}>Batal</button>
-                  <button type="submit" className={PRIMARY_BTN_CLASS} disabled={saving}>
+                  <Button type="button" className={OUTLINE_BTN_CLASS} variant="secondary" onClick={() => setBarrierModal(null)} disabled={saving}>Batal</Button>
+                  <Button type="submit" className={PRIMARY_BTN_CLASS} variant="primary" disabled={saving}>
                     {saving ? 'Menyimpan...' : 'Simpan Hambatan'}
-                  </button>
+                  </Button>
                 </div>
               </form>
             </div>
@@ -1872,15 +1882,17 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                     {detailModal.target?.nama_poli || 'Unit belum ditentukan'} · target {targetDate}
                   </p>
                 </div>
-                <button
+                <Button
                   type="button"
                   className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-900"
+                  variant="secondary"
+                  size="icon"
                   onClick={() => setDetailModal(null)}
                   disabled={detailLoading}
                   aria-label="Tutup detail episode"
                 >
                   <X size={18} />
-                </button>
+                </Button>
               </div>
 
               {detailError && (
@@ -1958,14 +1970,16 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                                     : `Dilaporkan ${formatTimelineTime(barrier.reported_at || '')}`}
                                 </small>
                                 {!isResolved && canResolveBarrier(barrier) && (
-                                  <button
+                                  <Button
                                     type="button"
                                     className={OUTLINE_BTN_SM_CLASS}
+                                    variant="outline"
+                                    size="sm"
                                     onClick={() => resolveBarrier(barrier)}
                                     disabled={saving}
                                   >
                                     Tandai Selesai
-                                  </button>
+                                  </Button>
                                 )}
                               </div>
                             </li>
@@ -1976,29 +1990,32 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                   </div>
 
                   <div className="mt-5 flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 pt-3.5">
-                    <button
+                    <Button
                       type="button"
                       className={OUTLINE_BTN_CLASS}
+                      variant="secondary"
                       onClick={() => setDetailModal(null)}
                       disabled={detailLoading}
                     >
                       Tutup
-                    </button>
+                    </Button>
                     {canConfirmDischarge && detailModal.target && !detailModal.target.actual_discharge_at && (
-                      <button
+                      <Button
                         type="button"
                         className={PRIMARY_BTN_CLASS}
+                        variant="primary"
                         disabled={saving || detailLoading}
                         onClick={() => handleConfirmDischarge(detailModal.target)}
                       >
                         <CheckCircle2 size={14} />
                         Konfirmasi Pasien Keluar
-                      </button>
+                      </Button>
                     )}
                     {roleConfig.barrierCategories.length > 0 && detailModal.target && (
-                      <button
+                      <Button
                         type="button"
                         className={OUTLINE_BTN_CLASS}
+                        variant="outline"
                         onClick={() => {
                           const targetRow = detailModal.target;
                           setDetailModal(null);
@@ -2007,7 +2024,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                       >
                         <Plus size={14} />
                         Lapor Hambatan
-                      </button>
+                      </Button>
                     )}
                   </div>
                 </>

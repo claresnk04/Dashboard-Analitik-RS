@@ -25,6 +25,7 @@ import {
   needsPetugasSelection,
 } from '../utils/auth';
 import { getRoleDisplayLabel } from '../utils/dischargeLabels';
+import { Button } from './Button';
 
 type AppShellProps = {
   canEdit: boolean;
@@ -213,31 +214,36 @@ export default function AppShell({
                 </div>
                 <div className="account-dropdown-divider" />
                 {showPetugasSwitch && (
-                  <button
+                  <Button
                     type="button"
                     role="menuitem"
                     className="account-dropdown-item"
+                    variant="secondary"
+                    size="sm"
                     onClick={handleSwitchPetugas}
                   >
                     <ArrowLeftRight size={15} />
                     <span>Ganti Petugas Shift</span>
-                  </button>
+                  </Button>
                 )}
-                <button
+                <Button
                   type="button"
                   role="menuitem"
                   className="account-dropdown-item account-dropdown-item--danger"
+                  variant="danger"
+                  size="sm"
                   onClick={handleLogout}
                 >
                   <LogOut size={15} />
                   <span>Keluar / Logout</span>
-                </button>
+                </Button>
               </div>
             )}
 
-            <button
+            <Button
               type="button"
               className={`sidebar-user sidebar-user-trigger${desktopAccountOpen ? ' is-open' : ''}`}
+              variant="secondary"
               onClick={() => setDesktopAccountOpen((open) => !open)}
               aria-expanded={desktopAccountOpen}
               aria-haspopup="menu"
@@ -258,7 +264,7 @@ export default function AppShell({
                 className={`sidebar-user-chevron${desktopAccountOpen ? ' is-open' : ''}`}
                 aria-hidden="true"
               />
-            </button>
+            </Button>
           </div>
         </div>
       </aside>
@@ -277,10 +283,12 @@ export default function AppShell({
 
           <div className="pwa-header-actions">
             {showGlobalFilter && (
-              <button
+              <Button
                 type="button"
                 ref={mobileFilterButtonRef}
                 className="pwa-icon-btn pwa-filter-toggle"
+                variant="secondary"
+                size="icon"
                 onClick={() => {
                   setMobileAccountOpen(false);
                   setFilterOpen((open) => !open);
@@ -290,13 +298,15 @@ export default function AppShell({
                 title="Filter"
               >
                 <ListFilter size={18} strokeWidth={2} />
-              </button>
+              </Button>
             )}
 
             <div className="pwa-account-wrap" ref={mobileAccountRef}>
-              <button
+              <Button
                 type="button"
                 className="pwa-icon-btn pwa-profile-btn"
+                variant="secondary"
+                size="icon"
                 onClick={() => {
                   setFilterOpen(false);
                   setMobileAccountOpen((open) => !open);
@@ -307,7 +317,7 @@ export default function AppShell({
                 title="Akun & Shift"
               >
                 <User size={18} strokeWidth={2} />
-              </button>
+              </Button>
 
               {mobileAccountOpen && (
                 <div
@@ -323,32 +333,38 @@ export default function AppShell({
                   </div>
                   <div className="account-dropdown-divider" />
                   {showPetugasSwitch && (
-                    <button
+                    <Button
                       type="button"
                       role="menuitem"
                       className="account-dropdown-item"
+                      variant="secondary"
+                      size="sm"
                       onClick={handleSwitchPetugas}
                     >
                       <ArrowLeftRight size={15} />
                       <span>Ganti Petugas Shift</span>
-                    </button>
+                    </Button>
                   )}
-                  <button
+                  <Button
                     type="button"
                     role="menuitem"
                     className="account-dropdown-item account-dropdown-item--danger"
+                    variant="danger"
+                    size="sm"
                     onClick={handleLogout}
                   >
                     <LogOut size={15} />
                     <span>Keluar / Logout</span>
-                  </button>
+                  </Button>
                 </div>
               )}
             </div>
 
-            <button
+            <Button
               type="button"
               className="pwa-icon-btn pwa-bell-btn"
+              variant="outline"
+              size="icon"
               onClick={() => {
                 setMobileAccountOpen(false);
                 openModal();
@@ -362,7 +378,7 @@ export default function AppShell({
                   {unreadCount > 99 ? '99+' : unreadCount}
                 </span>
               )}
-            </button>
+            </Button>
           </div>
         </header>
 
@@ -373,21 +389,25 @@ export default function AppShell({
           </div>
           <div className="desktop-topbar-actions">
             {showGlobalFilter && (
-              <button
+              <Button
                 type="button"
                 ref={desktopFilterButtonRef}
                 className="desktop-filter-btn pwa-filter-toggle"
+                variant="secondary"
+                size="icon"
                 onClick={() => setFilterOpen((open) => !open)}
                 aria-label={filterOpen ? 'Tutup filter' : 'Buka filter'}
                 aria-expanded={filterOpen}
                 title="Filter"
               >
                 <ListFilter size={19} />
-              </button>
+              </Button>
             )}
-            <button
+            <Button
               type="button"
               className="desktop-notification-btn"
+              variant="outline"
+              size="icon"
               onClick={openModal}
               aria-label={`Notifikasi kritis (${unreadCount} belum dibaca)`}
               title="Notifikasi Kritis"
@@ -398,7 +418,7 @@ export default function AppShell({
                   {unreadCount > 99 ? '99+' : unreadCount}
                 </span>
               )}
-            </button>
+            </Button>
           </div>
         </header>
 
@@ -413,10 +433,13 @@ export default function AppShell({
             <div className="dashboard-filter-heading">Periode</div>
             <div className="dashboard-period-options">
               {DASHBOARD_PERIODS.map((option) => (
-                <button
+                <Button
                   key={option.value}
                   type="button"
                   className={period === option.value ? 'is-active' : ''}
+                  variant="outline"
+                  size="sm"
+                  isActive={period === option.value}
                   aria-pressed={period === option.value}
                   onClick={() => {
                     setPeriod(option.value);
@@ -424,7 +447,7 @@ export default function AppShell({
                   }}
                 >
                   {option.label}
-                </button>
+                </Button>
               ))}
             </div>
             {unitFilterContent}

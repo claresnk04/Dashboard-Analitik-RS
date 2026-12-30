@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Download, Smartphone, X } from 'lucide-react';
+import { Button } from './Button';
 
 const DISMISS_KEY = 'rs_pwa_install_dismissed';
 
@@ -91,15 +92,17 @@ export default function PwaInstallBanner() {
       role="region"
       aria-labelledby="pwa-install-title"
     >
-      <button
+      <Button
         type="button"
         className="icon-close-btn pwa-install-close"
+        variant="secondary"
+        size="icon"
         onClick={handleDismiss}
         disabled={installing}
         aria-label="Tutup ajakan instalasi aplikasi"
       >
         <X size={16} />
-      </button>
+      </Button>
 
       <div className="pwa-install-icon" aria-hidden="true">
         <Smartphone size={19} strokeWidth={2.1} />
@@ -112,15 +115,17 @@ export default function PwaInstallBanner() {
           Akses dashboard lebih cepat dari layar utama perangkat Anda.
         </p>
       </div>
-      <button
+      <Button
         type="button"
         className="pwa-install-action"
+        variant="primary"
+        size="sm"
         onClick={handleInstall}
         disabled={installing}
       >
         <Download size={14} />
         <span>{installing ? 'Memproses...' : 'Pasang aplikasi'}</span>
-      </button>
+      </Button>
     </section>
   );
 }

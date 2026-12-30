@@ -1,4 +1,5 @@
 import React from 'react';
+import { Button } from './Button';
 
 type ErrorBoundaryProps = {
   children: React.ReactNode;
@@ -36,9 +37,9 @@ export default class ErrorBoundary extends React.Component<ErrorBoundaryProps, E
               <p className="login-card-subtitle">
                 Maaf, halaman mengalami kendala. Silakan kembali ke halaman masuk.
               </p>
-              <button type="button" className="btn-primary" onClick={this.handleReload}>
+              <Button type="button" className="btn-primary" onClick={this.handleReload}>
                 Kembali ke Login
-              </button>
+              </Button>
             </div>
           </div>
         </div>

@@ -1,6 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertCircle, Download, FilePlus2, Pencil, RefreshCw, Search, X } from 'lucide-react';
 import AppShell from '../components/AppShell';
+import { Button } from '../components/Button';
+import ExportMenu from '../components/ExportMenu';
+import ImportModal from '../components/ImportModal';
 import PaginationControls from '../components/PaginationControls';
 import UnitFilterControl, { getUnitPoliIds } from '../components/UnitFilterControl';
 import useModalAccessibility from '../hooks/useModalAccessibility';
@@ -296,6 +299,7 @@ export default function PelayananPage() {
     rata_rata_tunggu_menit: '',
     jumlah_staf_jaga: '',
   });
+  const [showBulkImport, setShowBulkImport] = useState(false);
   const visitModalRef = useModalAccessibility({
     open: canEdit && showVisitModal,
     onClose: () => {
@@ -645,6 +649,30 @@ export default function PelayananPage() {
     }
   };
 
+  const confirmBulkImport = async (rows) => {
+    for (const row of rows) {
+      const payload = {
+        id_poli: Number(row.id_poli),
+        tanggal: String(row.tanggal || ''),
+        jumlah_pasien: Number(row.jumlah_pasien),
+        jumlah_staf_jaga: Number(row.jumlah_staf_jaga),
+        rata_rata_tunggu_menit: row.rata_rata_tunggu_menit === '' || row.rata_rata_tunggu_menit === undefined
+          ? null
+          : Number(row.rata_rata_tunggu_menit),
+      };
+      if (!Number.isInteger(payload.id_poli) || payload.id_poli <= 0 || !payload.tanggal
+        || !Number.isInteger(payload.jumlah_pasien) || payload.jumlah_pasien < 0
+        || !Number.isInteger(payload.jumlah_staf_jaga) || payload.jumlah_staf_jaga < 0
+        || (payload.rata_rata_tunggu_menit !== null
+          && (!Number.isFinite(payload.rata_rata_tunggu_menit) || payload.rata_rata_tunggu_menit < 0))) {
+        throw new Error('Kolom id_poli, tanggal, jumlah_pasien, jumlah_staf_jaga, dan waktu tunggu harus valid.');
+      }
+      await apiClient.post('/pelayanan', payload);
+    }
+    setError('');
+    await Promise.all([loadPelayanan(), loadHistory(), refreshNotifications()]);
+  };
+
   const selectedUnit = units.find((unit) => String(unit.id_poli) === visitForm.id_poli);
 
   return (
@@ -657,37 +685,49 @@ export default function PelayananPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <button type="button" className={PELAYANAN_BUTTON_OUTLINE} onClick={() => loadPelayanan()} disabled={loading}>
+          <Button type="button" className={PELAYANAN_BUTTON_OUTLINE} variant="outline" onClick={() => loadPelayanan()} disabled={loading}>
             <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
             <span>Muat Ulang</span>
-          </button>
-          <button
-            type="button"
-            className={PELAYANAN_BUTTON_OUTLINE}
-            onClick={exportPelayananCsv}
-            disabled={loading || itemsTotal === 0}
-            title={itemsTotal === 0 ? 'Belum ada data pelayanan untuk diunduh.' : 'Unduh seluruh data pelayanan'}
-          >
-            <Download size={14} />
-            <span>Unduh Data Pelayanan</span>
-          </button>
+          </Button>
+          <ExportMenu
+            title="Data Pelayanan dan IGD"
+            fileNamePrefix="laporan-pelayanan-igd"
+            rows={filteredItems}
+            columns={[
+              { key: 'tanggal', label: 'Tanggal' },
+              { key: 'id_poli', label: 'ID Poli' },
+              { key: 'nama_poli', label: 'Poli/Unit' },
+              { key: 'jenis_unit', label: 'Jenis Unit' },
+              { key: 'jumlah_pasien', label: 'Jumlah Pasien Agregat' },
+              { key: 'jumlah_staf_jaga', label: 'Staf Jaga' },
+              { key: 'rata_rata_tunggu_menit', label: 'Rata-rata Tunggu (menit)' },
+            ]}
+            summary={{ Periode: period, 'Tanpa data identitas': 'Ya' }}
+          />
           {canEdit && (
-            <button
+            <Button type="button" className={PELAYANAN_BUTTON_OUTLINE} variant="outline" onClick={() => setShowBulkImport(true)}>
+              <FilePlus2 size={14} />
+              <span>Impor Data</span>
+            </Button>
+          )}
+          {canEdit && (
+            <Button
               type="button"
               className={PELAYANAN_BUTTON_PRIMARY}
+              variant="primary"
               onClick={openNewVisit}
               disabled={units.length === 0 || unitsLoading}
             >
               <FilePlus2 size={14} />
               <span>+ Input Harian</span>
-            </button>
+            </Button>
           )}
         </div>
       </div>
 
       <div className="-mt-1 mb-4 flex w-fit max-w-full items-center gap-[3px] overflow-x-auto rounded-[10px] border border-[#dfe5d6] bg-[#f6f8f2] p-1" role="tablist" aria-label="Periode pelayanan">
         {DASHBOARD_PERIODS.map((option) => (
-          <button
+          <Button
             key={option.value}
             type="button"
             role="tab"
@@ -695,10 +735,13 @@ export default function PelayananPage() {
             className={`min-h-[34px] whitespace-nowrap rounded-[7px] border-0 bg-transparent px-3 text-[11px] font-semibold text-[#68715f] hover:bg-[#eef3e6] hover:text-[#355017] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d6b2a] ${
               period === option.value ? 'bg-[#4d6b2a] text-white shadow-sm hover:bg-[#4d6b2a] hover:text-white' : ''
             }`}
+            variant="outline"
+            size="sm"
+            isActive={period === option.value}
             onClick={() => setPeriod(option.value)}
           >
             {option.label}
-          </button>
+          </Button>
         ))}
       </div>
 
@@ -837,17 +880,20 @@ export default function PelayananPage() {
               { value: 'waspada', label: 'Waspada' },
               { value: 'aman', label: 'Aman' },
             ].map((option) => (
-              <button
+              <Button
                 key={option.value}
                 type="button"
                 className={`min-h-8 rounded-full border border-[#dfe5d6] bg-white px-2.5 text-[10.5px] font-semibold text-[#67705f] hover:border-[#b9c9a7] hover:bg-[#f5f8f0] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d6b2a] ${
                   statusFilter === option.value ? 'border-[#45651e] bg-[#45651e] text-white hover:bg-[#45651e] hover:text-white' : ''
                 }`}
+                variant="outline"
+                size="sm"
+                isActive={statusFilter === option.value}
                 onClick={() => setStatusFilter(option.value)}
                 aria-pressed={statusFilter === option.value}
               >
                 {option.label}
-              </button>
+              </Button>
             ))}
           </div>
         </div>
@@ -898,16 +944,18 @@ export default function PelayananPage() {
                       </td>
                       {canEdit && (
                         <td>
-                          <button
+                          <Button
                             type="button"
                             className="inline-flex h-[30px] w-[30px] items-center justify-center rounded-[7px] border border-[#dce3d3] bg-white text-[#45651e] hover:border-[#b9c9a7] hover:bg-[#f4f7ef] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d6b2a] disabled:cursor-not-allowed disabled:opacity-45"
+                            variant="outline"
+                            size="icon"
                             onClick={() => openEditVisit(unit.latestRecord)}
                             disabled={!unit.latestRecord}
                             aria-label={`Edit kunjungan ${unit.nama}`}
                             title="Edit kunjungan terbaru"
                           >
                             <Pencil size={14} />
-                          </button>
+                          </Button>
                         </td>
                       )}
                     </tr>
@@ -934,16 +982,17 @@ export default function PelayananPage() {
           </div>
           <div className="flex flex-wrap items-center justify-end gap-2.5">
             <span className="text-[10px] font-semibold text-[#7a8371]">{historyTotal} perubahan</span>
-            <button
+            <Button
               type="button"
               className={PELAYANAN_BUTTON_OUTLINE}
+              variant="outline"
               onClick={exportHistoryCsv}
               disabled={historyLoading || historyExporting || historyTotal === 0}
               title={historyTotal === 0 ? 'Belum ada riwayat perubahan untuk diunduh.' : 'Unduh seluruh riwayat perubahan'}
             >
               <Download size={14} />
               <span>{historyExporting ? 'Menyiapkan...' : 'Unduh Riwayat'}</span>
-            </button>
+            </Button>
           </div>
         </div>
         {historyError && (
@@ -999,16 +1048,18 @@ export default function PelayananPage() {
                     </td>
                     {canEdit && (
                       <td>
-                        <button
+                        <Button
                           type="button"
                           className="inline-flex h-[30px] w-[30px] items-center justify-center rounded-[7px] border border-[#dce3d3] bg-white text-[#45651e] hover:border-[#b9c9a7] hover:bg-[#f4f7ef] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d6b2a] disabled:cursor-not-allowed disabled:opacity-45"
+                          variant="outline"
+                          size="icon"
                           onClick={() => openEditVisit(getAuditEditRecord(audit))}
                           disabled={!getAuditEditRecord(audit)}
                           aria-label={`Edit catatan riwayat ${audit.id_audit}`}
                           title="Edit catatan ini"
                         >
                           <Pencil size={14} />
-                        </button>
+                        </Button>
                       </td>
                     )}
                   </tr>
@@ -1028,6 +1079,22 @@ export default function PelayananPage() {
           Riwayat mulai tercatat setelah fitur audit diaktifkan. Data sebelum itu tidak dapat dipulihkan.
         </p>
       </section>
+
+      <ImportModal
+        open={showBulkImport && canEdit}
+        title="Impor Data Pelayanan/IGD"
+        templateColumns={['id_poli', 'tanggal', 'jumlah_pasien', 'rata_rata_tunggu_menit', 'jumlah_staf_jaga']}
+        requiredColumns={['id_poli', 'tanggal', 'jumlah_pasien', 'jumlah_staf_jaga']}
+        sampleRow={{
+          id_poli: 1,
+          tanggal: getTodayDate(),
+          jumlah_pasien: 10,
+          rata_rata_tunggu_menit: 30,
+          jumlah_staf_jaga: 2,
+        }}
+        onClose={() => setShowBulkImport(false)}
+        onConfirmImport={confirmBulkImport}
+      />
 
       {canEdit && showVisitModal && (
         <div
@@ -1051,15 +1118,17 @@ export default function PelayananPage() {
                   {editingRecord ? 'Edit Kunjungan Harian' : 'Input Kunjungan Harian'}
                 </h2>
               </div>
-              <button
+              <Button
                 type="button"
                 className="inline-flex h-[30px] w-[30px] items-center justify-center rounded-md border border-[#c5ccb8] bg-white text-gray-600 hover:bg-[#f9faf7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d6b2a] disabled:cursor-not-allowed disabled:opacity-50"
+                variant="secondary"
+                size="icon"
                 onClick={() => setShowVisitModal(false)}
                 disabled={savingVisit}
                 aria-label="Tutup form kunjungan"
               >
                 <X size={17} />
-              </button>
+              </Button>
             </div>
             {error && (
               <div className="mb-3.5 mt-1.5 flex items-start gap-2 rounded-lg border border-[#edc2b7] bg-[#fdf0ed] px-3 py-2.5 text-[12.5px] leading-[1.4] text-[#9f3f36]" role="alert">
@@ -1160,17 +1229,18 @@ export default function PelayananPage() {
               </div>
 
               <div className="mt-1 flex flex-wrap items-center justify-end gap-2">
-                <button
+                <Button
                   type="button"
                   className={PELAYANAN_BUTTON_OUTLINE}
+                  variant="outline"
                   onClick={() => setShowVisitModal(false)}
                   disabled={savingVisit}
                 >
                   Batal
-                </button>
-                <button type="submit" className={PELAYANAN_BUTTON_PRIMARY} disabled={savingVisit}>
+                </Button>
+                <Button type="submit" className={PELAYANAN_BUTTON_PRIMARY} variant="primary" disabled={savingVisit}>
                   {savingVisit ? 'Menyimpan...' : 'Simpan'}
-                </button>
+                </Button>
               </div>
             </form>
           </section>

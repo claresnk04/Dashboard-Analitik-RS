@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { getPostLoginRoute, isValidEmail } from '../utils/auth';
+import { Button } from '../components/Button';
 
 export default function LoginPage() {
   const { login, isAuthenticated, isInitializing, user, petugasAktif, sessionNotice, clearSessionNotice } =
@@ -184,16 +185,18 @@ export default function LoginPage() {
                   aria-invalid={Boolean(fieldErrors.password)}
                   aria-describedby={fieldErrors.password ? 'password-error' : undefined}
                 />
-                <button
+                <Button
                   type="button"
                   className="password-toggle-btn"
+                  variant="secondary"
+                  size="icon"
                   onClick={() => setShowPassword((prev) => !prev)}
                   disabled={isSubmitting}
                   aria-label={showPassword ? 'Sembunyikan password' : 'Lihat password'}
                   title={showPassword ? 'Sembunyikan password' : 'Lihat password'}
                 >
                   {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                </button>
+                </Button>
               </div>
               {fieldErrors.password && (
                 <p id="password-error" className="field-error" role="alert">
@@ -209,9 +212,10 @@ export default function LoginPage() {
               </div>
             )}
 
-            <button
+            <Button
               type="submit"
               className="btn-primary"
+              variant="primary"
               disabled={isSubmitting}
               aria-busy={isSubmitting}
             >
@@ -226,7 +230,7 @@ export default function LoginPage() {
                   <ArrowRight size={16} aria-hidden="true" />
                 </>
               )}
-            </button>
+            </Button>
           </form>
         </section>
 

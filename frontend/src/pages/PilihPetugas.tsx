@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AlertCircle, ArrowRight, PlusSquare, User } from 'lucide-react';
+import { Button } from '../components/Button';
 import { useAuth } from '../context/AuthContext';
 import {
   getHomeRouteForRole,
@@ -105,15 +106,18 @@ export default function PilihPetugas() {
               {SHIFT_OPTIONS.map((item) => {
                 const active = shift === item;
                 return (
-                  <button
+                  <Button
                     key={item}
                     type="button"
                     aria-pressed={active}
+                    variant="outline"
+                    size="sm"
+                    isActive={active}
                     onClick={() => setShift(item)}
                     className={`shift-option-btn${active ? ' is-active' : ''}`}
                   >
                     {item}
-                  </button>
+                  </Button>
                 );
               })}
             </div>
@@ -123,15 +127,15 @@ export default function PilihPetugas() {
             <strong>Akses Aktif:</strong> {aksesLabel}
           </div>
 
-          <button type="submit" className="btn-primary shift-submit-btn">
+          <Button type="submit" className="btn-primary shift-submit-btn" variant="primary">
             <span>Mulai Tugas</span>
             <ArrowRight size={16} aria-hidden="true" />
-          </button>
+          </Button>
 
           <div className="shift-logout-wrap">
-            <button type="button" className="shift-logout-link" onClick={handleLogout}>
+            <Button type="button" className="shift-logout-link" variant="secondary" size="sm" onClick={handleLogout}>
               Logout
-            </button>
+            </Button>
           </div>
         </form>
       </div>

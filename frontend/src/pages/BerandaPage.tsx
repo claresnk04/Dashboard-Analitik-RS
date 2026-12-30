@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertCircle, Calendar, RefreshCw } from 'lucide-react';
 import AppShell from '../components/AppShell';
+import { Button } from '../components/Button';
+import ExportMenu from '../components/ExportMenu';
 import NotificationPermissionBanner from '../components/NotificationPermissionBanner';
 import PwaInstallBanner from '../components/PwaInstallBanner';
 import PatientTrendChart from '../components/PatientTrendChart';
@@ -108,6 +110,12 @@ export default function BerandaPage() {
 
   // Sinkronkan ringkasan alert dengan modal notifikasi bila ada perubahan
   const summaryAlerts = alerts.slice(0, 3);
+  const executiveExportRows = [{
+    periode: selectedPeriod || period,
+    total_pasien: ringkasan.total_pasien,
+    bor_persen: ringkasan.bor_persen,
+    waktu_tunggu_igd: ringkasan.waktu_tunggu_igd,
+  }];
 
   const unitFilterContent = (
     <div className="mt-3.5 border-t border-[#edf0e9] pt-3">
@@ -128,6 +136,21 @@ export default function BerandaPage() {
     <AppShell canEdit={canEdit} unitFilterContent={unitFilterContent}>
       <PwaInstallBanner />
 
+      <div className="mb-3 flex justify-end print:hidden">
+        <ExportMenu
+          title="Executive Summary Dashboard Analitik RS"
+          fileNamePrefix="executive-summary-dashboard"
+          rows={executiveExportRows}
+          columns={[
+            { key: 'periode', label: 'Periode' },
+            { key: 'total_pasien', label: 'Kunjungan' },
+            { key: 'bor_persen', label: 'BOR (%)' },
+            { key: 'waktu_tunggu_igd', label: 'Waktu Tunggu IGD (menit)' },
+          ]}
+          summary={{ Periode: selectedPeriod || period, 'Tanpa data identitas': 'Ya' }}
+        />
+      </div>
+
       {showNotifPrompt && (
         <NotificationPermissionBanner onClose={() => setShowNotifPrompt(false)} />
       )}
@@ -138,15 +161,17 @@ export default function BerandaPage() {
             <AlertCircle size={16} />
             <span>{error}</span>
           </div>
-          <button
+          <Button
             type="button"
             className="inline-flex items-center gap-[5px] border-0 bg-transparent text-xs font-bold text-[#9f3f36] underline hover:no-underline disabled:cursor-not-allowed disabled:opacity-60"
+            variant="secondary"
+            size="sm"
             onClick={loadBeranda}
             disabled={loading}
           >
             <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
             <span>Coba lagi</span>
-          </button>
+          </Button>
         </div>
       )}
 
@@ -187,9 +212,12 @@ export default function BerandaPage() {
               Grafik Pasien
             </h2>
             <div className="relative inline-flex" ref={periodControlRef}>
-              <button
+              <Button
                 type="button"
                 className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-[#f7f9f4] px-2.5 py-1.5 text-xs font-semibold text-gray-900 hover:border-[#4d6b2a] hover:bg-[#eef3e6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d6b2a]"
+                variant="outline"
+                size="sm"
+                isActive={periodMenuOpen}
                 onClick={() => setPeriodMenuOpen((isOpen) => !isOpen)}
                 title="Filter Periode"
                 aria-label={`Filter periode; saat ini ${selectedPeriod}`}
@@ -198,11 +226,11 @@ export default function BerandaPage() {
               >
                 <Calendar size={15} className="text-[#4d6b2a]" />
                 <span>{selectedPeriod}</span>
-              </button>
+              </Button>
               {periodMenuOpen && (
                 <div className="absolute right-0 top-[calc(100%+8px)] z-50 flex w-max items-center gap-1 rounded-xl border border-[#dfe5d6] bg-white p-1.5 shadow-[0_10px_24px_rgba(28,32,23,0.14)]" role="group" aria-label="Pilih periode grafik pasien">
                   {DASHBOARD_PERIODS.map((option) => (
-                    <button
+                    <Button
                       key={option.value}
                       type="button"
                       className={`min-h-8 whitespace-nowrap rounded-lg border-0 px-3 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d6b2a] ${
@@ -210,6 +238,9 @@ export default function BerandaPage() {
                           ? 'bg-[#4d6b2a] text-white hover:bg-[#4d6b2a] hover:text-white'
                           : 'bg-transparent text-gray-700 hover:bg-[#f1f4eb] hover:text-[#2d3b1e]'
                       }`}
+                      variant="outline"
+                      size="sm"
+                      isActive={period === option.value}
                       aria-pressed={period === option.value}
                       onClick={() => {
                         setPeriod(option.value);
@@ -217,7 +248,7 @@ export default function BerandaPage() {
                       }}
                     >
                       {option.label}
-                    </button>
+                    </Button>
                   ))}
                 </div>
               )}
@@ -229,9 +260,9 @@ export default function BerandaPage() {
         <section className="min-w-0 rounded-[10px] border border-slate-200 bg-white p-3.5 shadow-[0_2px_12px_rgba(17,24,39,0.05)]" aria-labelledby="alert-section-heading">
           <div className="mb-2.5 flex items-center justify-between gap-2">
             <h2 id="alert-section-heading" className="m-0 text-sm font-bold text-gray-900">Alert</h2>
-            <button type="button" className="border-0 bg-transparent px-1 py-0.5 text-xs font-semibold text-[#4d6b2a] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d6b2a]" onClick={openModal}>
+            <Button type="button" variant="outline" size="sm" onClick={openModal}>
               Lihat semua
-            </button>
+            </Button>
           </div>
 
           <div className="flex flex-col gap-2">

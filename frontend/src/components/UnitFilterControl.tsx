@@ -1,4 +1,5 @@
 import React from 'react';
+import { Button } from './Button';
 
 type UnitOption = {
   id_poli: number;
@@ -52,17 +53,20 @@ export default function UnitFilterControl({
       {UNIT_FILTERS.map((filter) => {
         const available = filter.value === 'semua' || getUnitPoliIds(units, filter.value) !== '';
         return (
-          <button
+          <Button
             key={filter.value}
             type="button"
             className={`unit-filter-pill${value === filter.value ? ' is-active' : ''}`}
+            variant="outline"
+            size="sm"
+            isActive={value === filter.value}
             onClick={() => onChange(filter.value)}
             aria-pressed={value === filter.value}
             disabled={!available}
             title={available ? undefined : 'Unit ini belum tersedia di database.'}
           >
             {filter.label}
-          </button>
+          </Button>
         );
       })}
     </div>

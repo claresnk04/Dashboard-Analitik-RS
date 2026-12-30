@@ -1,6 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { AlertCircle, BedDouble, Download, Minus, Pencil, Plus, RefreshCw, Search, X } from 'lucide-react';
+import { AlertCircle, BedDouble, Download, Minus, Pencil, Plus, RefreshCw, Search, Upload, X } from 'lucide-react';
 import AppShell from '../components/AppShell';
+import { Button } from '../components/Button';
+import ExportMenu from '../components/ExportMenu';
+import ImportModal from '../components/ImportModal';
 import PaginationControls from '../components/PaginationControls';
 import apiClient from '../api/client';
 import { useAuth } from '../context/AuthContext';
@@ -114,6 +117,7 @@ export default function TempatTidurPage() {
   const [roomSearch, setRoomSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('semua');
   const [scopeFilter, setScopeFilter] = useState('semua');
+  const [showBulkImport, setShowBulkImport] = useState(false);
   const bedModalRef = useModalAccessibility({
     open: Boolean(editingItem && canEditItem(editingItem)),
     onClose: () => {
@@ -319,6 +323,24 @@ export default function TempatTidurPage() {
     }
   };
 
+  const confirmBulkImport = async (rows) => {
+    for (const row of rows) {
+      const id = Number(row.id_tt);
+      const terisi = Number(row.terisi);
+      if (!Number.isInteger(id) || id <= 0 || !Number.isInteger(terisi) || terisi < 0) {
+        throw new Error('Kolom id_tt dan terisi harus berupa bilangan bulat yang valid.');
+      }
+      const item = items.find((entry) => Number(entry.id_tt) === id);
+      if (!item) throw new Error(`Tempat tidur dengan ID ${id} tidak ditemukan pada data yang dapat Anda akses.`);
+      if (terisi > Number(item.total_kapasitas)) {
+        throw new Error(`Keterisian ID ${id} tidak boleh melebihi kapasitas ${item.total_kapasitas}.`);
+      }
+      await apiClient.put(`/tempat-tidur/${id}`, { terisi });
+    }
+    setNotice(`${rows.length} data keterisian tempat tidur berhasil diimpor.`);
+    await Promise.all([loadTempatTidur(), loadBedHistory(), refreshNotifications()]);
+  };
+
   return (
     <AppShell canEdit={canEdit} showGlobalFilter={false}>
       <div className="mb-5 flex flex-wrap items-start justify-between gap-4 max-[480px]:mb-4 max-[480px]:gap-3">
@@ -328,10 +350,32 @@ export default function TempatTidurPage() {
             Ringkasan kapasitas IGD, ICU, dan bangsal rawat inap berdasarkan kategori.
           </p>
         </div>
-        <button type="button" className={BED_BUTTON_OUTLINE} onClick={() => loadTempatTidur()} disabled={loading}>
-          <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
-          <span>Muat Ulang</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="button" className={BED_BUTTON_OUTLINE} variant="outline" onClick={() => loadTempatTidur()} disabled={loading}>
+            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+            <span>Muat Ulang</span>
+          </Button>
+          {canEdit && (
+            <Button type="button" className={BED_BUTTON_OUTLINE} variant="outline" onClick={() => setShowBulkImport(true)}>
+              <Upload size={14} />
+              <span>Impor Data</span>
+            </Button>
+          )}
+          <ExportMenu
+            title="Rekap Tempat Tidur"
+            fileNamePrefix="laporan-tempat-tidur"
+            rows={visibleItems}
+            columns={[
+              { key: 'id_tt', label: 'ID Tempat Tidur' },
+              { key: 'kelas_ruang', label: 'Kelas/Ruang' },
+              { key: 'nama_poli', label: 'Unit' },
+              { key: 'total_kapasitas', label: 'Kapasitas' },
+              { key: 'terisi', label: 'Terisi' },
+              { key: 'bor_persen', label: 'BOR (%)' },
+            ]}
+            summary={{ Kategori: selectedScopeLabel, 'Tanpa data identitas': 'Ya' }}
+          />
+        </div>
       </div>
 
       {error && (
@@ -346,7 +390,7 @@ export default function TempatTidurPage() {
 
       <div className="mb-4 flex w-fit max-w-full items-center gap-[3px] overflow-x-auto rounded-[10px] border border-[#dfe5d6] bg-[#f6f8f2] p-1" role="tablist" aria-label="Kategori tempat tidur">
         {BED_SCOPE_OPTIONS.map((option) => (
-          <button
+          <Button
             key={option.value}
             type="button"
             role="tab"
@@ -354,10 +398,13 @@ export default function TempatTidurPage() {
             className={`min-h-[34px] whitespace-nowrap rounded-[7px] border-0 bg-transparent px-[13px] text-[11px] font-semibold text-[#68715f] hover:bg-[#eef3e6] hover:text-[#355017] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d6b2a] ${
               scopeFilter === option.value ? 'bg-[#4d6b2a] text-white shadow-sm hover:bg-[#4d6b2a] hover:text-white' : ''
             }`}
+            variant="outline"
+            size="sm"
+            isActive={scopeFilter === option.value}
             onClick={() => setScopeFilter(option.value)}
           >
             {option.label}
-          </button>
+          </Button>
         ))}
       </div>
 
@@ -424,17 +471,20 @@ export default function TempatTidurPage() {
               { value: 'waspada', label: 'Waspada' },
               { value: 'aman', label: 'Aman' },
             ].map((option) => (
-              <button
+              <Button
                 key={option.value}
                 type="button"
                 className={`min-h-8 rounded-full border border-[#dfe5d6] bg-white px-2.5 text-[10.5px] font-semibold text-[#67705f] hover:border-[#b9c9a7] hover:bg-[#f5f8f0] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d6b2a] ${
                   statusFilter === option.value ? 'border-[#45651e] bg-[#45651e] text-white hover:bg-[#45651e] hover:text-white' : ''
                 }`}
+                variant="outline"
+                size="sm"
+                isActive={statusFilter === option.value}
                 onClick={() => setStatusFilter(option.value)}
                 aria-pressed={statusFilter === option.value}
               >
                 {option.label}
-              </button>
+              </Button>
             ))}
           </div>
         </div>
@@ -494,33 +544,39 @@ export default function TempatTidurPage() {
                   </div>
                   {canEditItem(item) && (
                     <div className="mt-2.5 flex justify-end gap-[5px]">
-                      <button
+                      <Button
                         type="button"
                         className="inline-flex h-[30px] w-[30px] items-center justify-center rounded-[7px] border border-[#dce3d3] bg-white text-[#536244] hover:border-[#b9c9a7] hover:bg-[#f4f7ef] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d6b2a] disabled:cursor-not-allowed disabled:opacity-45"
+                        variant="secondary"
+                        size="icon"
                         onClick={() => saveOccupancy(item, Number(item.terisi) - 1)}
                         disabled={savingId === item.id_tt || Number(item.terisi) <= 0}
                         aria-label={`Kurangi keterisian ${item.kelas_ruang}`}
                       >
                         <Minus size={14} />
-                      </button>
-                      <button
+                      </Button>
+                      <Button
                         type="button"
                         className="inline-flex h-[30px] w-[30px] items-center justify-center rounded-[7px] border border-[#dce3d3] bg-white text-[#536244] hover:border-[#b9c9a7] hover:bg-[#f4f7ef] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d6b2a] disabled:cursor-not-allowed disabled:opacity-45"
+                        variant="secondary"
+                        size="icon"
                         onClick={() => saveOccupancy(item, Number(item.terisi) + 1)}
                         disabled={savingId === item.id_tt || Number(item.terisi) >= Number(item.total_kapasitas)}
                         aria-label={`Tambah keterisian ${item.kelas_ruang}`}
                       >
                         <Plus size={14} />
-                      </button>
-                      <button
+                      </Button>
+                      <Button
                         type="button"
                         className="ml-0.5 inline-flex h-[30px] w-[30px] items-center justify-center rounded-[7px] border border-[#dce3d3] bg-white text-[#45651e] hover:border-[#b9c9a7] hover:bg-[#f4f7ef] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d6b2a] disabled:cursor-not-allowed disabled:opacity-45"
+                        variant="outline"
+                        size="icon"
                         onClick={() => startEdit(item)}
                         disabled={savingId === item.id_tt}
                         aria-label={`Edit keterisian ${item.kelas_ruang}`}
                       >
                         <Pencil size={14} />
-                      </button>
+                      </Button>
                     </div>
                   )}
                 </article>
@@ -589,34 +645,40 @@ export default function TempatTidurPage() {
                         <td>
                           {canEditItem(item) && (
                             <div className="inline-flex items-center gap-[5px]">
-                              <button
+                              <Button
                                 type="button"
                                 className="inline-flex h-[30px] w-[30px] items-center justify-center rounded-[7px] border border-[#dce3d3] bg-white text-[#536244] hover:border-[#b9c9a7] hover:bg-[#f4f7ef] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d6b2a] disabled:cursor-not-allowed disabled:opacity-45"
+                                variant="secondary"
+                                size="icon"
                                 onClick={() => saveOccupancy(item, Number(item.terisi) - 1)}
                                 disabled={savingId === item.id_tt || Number(item.terisi) <= 0}
                                 aria-label={`Kurangi keterisian ${item.kelas_ruang}`}
                               >
                                 <Minus size={14} />
-                              </button>
-                              <button
+                              </Button>
+                              <Button
                                 type="button"
                                 className="inline-flex h-[30px] w-[30px] items-center justify-center rounded-[7px] border border-[#dce3d3] bg-white text-[#536244] hover:border-[#b9c9a7] hover:bg-[#f4f7ef] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d6b2a] disabled:cursor-not-allowed disabled:opacity-45"
+                                variant="secondary"
+                                size="icon"
                                 onClick={() => saveOccupancy(item, Number(item.terisi) + 1)}
                                 disabled={savingId === item.id_tt || Number(item.terisi) >= Number(item.total_kapasitas)}
                                 aria-label={`Tambah keterisian ${item.kelas_ruang}`}
                               >
                                 <Plus size={14} />
-                              </button>
-                              <button
+                              </Button>
+                              <Button
                                 type="button"
                                 className="ml-0.5 inline-flex h-[30px] w-[30px] items-center justify-center rounded-[7px] border border-[#dce3d3] bg-white text-[#45651e] hover:border-[#b9c9a7] hover:bg-[#f4f7ef] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d6b2a] disabled:cursor-not-allowed disabled:opacity-45"
+                                variant="outline"
+                                size="icon"
                                 onClick={() => startEdit(item)}
                                 disabled={savingId === item.id_tt}
                                 aria-label={`Edit keterisian ${item.kelas_ruang}`}
                                 title="Edit keterisian"
                               >
                                 <Pencil size={14} />
-                              </button>
+                              </Button>
                             </div>
                           )}
                         </td>
@@ -645,16 +707,17 @@ export default function TempatTidurPage() {
           </div>
           <div className="flex flex-wrap items-center justify-end gap-2.5">
             <span className="text-[10px] font-semibold text-[#7a8371]">{historyTotal} perubahan</span>
-            <button
+            <Button
               type="button"
               className={BED_BUTTON_OUTLINE}
+              variant="outline"
               onClick={exportBedHistoryCsv}
               disabled={historyLoading || historyExporting || historyTotal === 0}
               title={historyTotal === 0 ? 'Belum ada riwayat perubahan untuk diunduh.' : 'Unduh seluruh riwayat perubahan'}
             >
               <Download size={14} />
               <span>{historyExporting ? 'Menyiapkan...' : 'Unduh Riwayat'}</span>
-            </button>
+            </Button>
           </div>
         </div>
         {historyError && (
@@ -704,16 +767,18 @@ export default function TempatTidurPage() {
                       </td>
                       {canEdit && (
                         <td>
-                          <button
+                          <Button
                             type="button"
                             className="inline-flex h-[30px] w-[30px] items-center justify-center rounded-[7px] border border-[#dce3d3] bg-white text-[#45651e] hover:border-[#b9c9a7] hover:bg-[#f4f7ef] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d6b2a] disabled:cursor-not-allowed disabled:opacity-45"
+                            variant="outline"
+                            size="icon"
                             onClick={() => startEdit(getBedAuditEditItem(audit))}
                             disabled={!getBedAuditEditItem(audit)}
                             aria-label={`Edit riwayat tempat tidur ${audit.id_audit}`}
                             title="Edit catatan ini"
                           >
                             <Pencil size={14} />
-                          </button>
+                          </Button>
                         </td>
                       )}
                     </tr>
@@ -735,6 +800,16 @@ export default function TempatTidurPage() {
       </section>
 
       {notice && <div className="mb-3.5 mt-1.5 flex items-start gap-2 rounded-lg border border-[#b9d9bd] bg-[#edf7ee] px-3 py-2.5 text-[12.5px] leading-[1.4] text-[#367349]" role="status">{notice}</div>}
+
+      <ImportModal
+        open={showBulkImport && canEdit}
+        title="Impor Keterisian Tempat Tidur"
+        templateColumns={['id_tt', 'terisi']}
+        requiredColumns={['id_tt', 'terisi']}
+        sampleRow={{ id_tt: 1, terisi: 10 }}
+        onClose={() => setShowBulkImport(false)}
+        onConfirmImport={confirmBulkImport}
+      />
 
       {editingItem && canEditItem(editingItem) && (
         <div
@@ -758,15 +833,17 @@ export default function TempatTidurPage() {
                 <span className="mb-1 block text-[9px] font-bold tracking-[0.1em] text-[#78816f]">KOREKSI KAPASITAS</span>
                 <h2 id="bed-edit-title" className="m-0 text-lg font-bold text-[#293320]">Update Tempat Tidur</h2>
               </div>
-              <button
+              <Button
                 type="button"
                 className="inline-flex h-[30px] w-[30px] items-center justify-center rounded-md border border-[#c5ccb8] bg-white text-gray-600 hover:bg-[#f9faf7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d6b2a] disabled:cursor-not-allowed disabled:opacity-50"
+                variant="secondary"
+                size="icon"
                 onClick={() => setEditingItem(null)}
                 disabled={savingId === editingItem.id_tt}
                 aria-label="Tutup form tempat tidur"
               >
                 <X size={17} />
-              </button>
+              </Button>
             </div>
             <p className="my-3 mb-4 text-xs text-[#66705b]">
               {editingItem.kelas_ruang} · kapasitas {editingItem.total_kapasitas}
@@ -798,17 +875,18 @@ export default function TempatTidurPage() {
                 disabled={savingId === editingItem.id_tt}
               />
               <div className="mt-1 flex flex-wrap items-center justify-end gap-2">
-                <button
+                <Button
                   type="button"
                   className={BED_BUTTON_OUTLINE}
+                  variant="outline"
                   onClick={() => setEditingItem(null)}
                   disabled={savingId === editingItem.id_tt}
                 >
                   Batal
-                </button>
-                <button type="submit" className={BED_BUTTON_PRIMARY} disabled={savingId === editingItem.id_tt}>
+                </Button>
+                <Button type="submit" className={BED_BUTTON_PRIMARY} variant="primary" disabled={savingId === editingItem.id_tt}>
                   {savingId === editingItem.id_tt ? 'Menyimpan...' : 'Simpan'}
-                </button>
+                </Button>
               </div>
             </form>
           </section>

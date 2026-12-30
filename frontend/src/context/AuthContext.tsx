@@ -9,6 +9,7 @@ import {
   saveSession,
 } from '../utils/auth';
 import useModalAccessibility from '../hooks/useModalAccessibility';
+import { Button } from '../components/Button';
 
 type SessionResponse = {
   idle_timeout_seconds?: number;
@@ -270,9 +271,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             <p>
               Sesi akan logout dalam 1 menit karena tidak ada aktivitas.
             </p>
-            <button type="button" className="btn-primary" onClick={registerActivity}>
+            <Button type="button" className="btn-primary" onClick={registerActivity}>
               Tetap Di Sini
-            </button>
+            </Button>
           </section>
         </div>
       )}

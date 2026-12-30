@@ -1,5 +1,6 @@
 import React from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { Button } from './Button';
 
 type PaginationControlsProps = {
   page: number;
@@ -27,29 +28,33 @@ export default function PaginationControls({
         Menampilkan {firstItem}–{lastItem} dari {total}
       </span>
       <div className="pagination-buttons">
-        <button
+        <Button
           type="button"
           className="btn-outline pagination-button"
+          variant="outline"
+          size="sm"
           onClick={() => onPageChange(page - 1)}
           disabled={page <= 1}
           aria-label="Halaman sebelumnya"
         >
           <ChevronLeft size={14} />
           <span>Sebelumnya</span>
-        </button>
+        </Button>
         <span className="pagination-page" aria-current="page">
           Halaman {page} dari {pageCount}
         </span>
-        <button
+        <Button
           type="button"
           className="btn-outline pagination-button"
+          variant="outline"
+          size="sm"
           onClick={() => onPageChange(page + 1)}
           disabled={page >= pageCount}
           aria-label="Halaman berikutnya"
         >
           <span>Berikutnya</span>
           <ChevronRight size={14} />
-        </button>
+        </Button>
       </div>
     </nav>
   );

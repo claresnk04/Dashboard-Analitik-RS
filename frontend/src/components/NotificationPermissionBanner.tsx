@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { BellRing, X } from 'lucide-react';
+import { Button } from './Button';
 import {
   registerServiceWorker,
   setNotificationPromptStatus,
@@ -59,14 +60,16 @@ export default function NotificationPermissionBanner({ onClose }) {
       role="region"
       aria-labelledby="notif-permission-title"
     >
-      <button
+      <Button
         type="button"
         className="icon-close-btn notif-permission-close"
+        variant="secondary"
+        size="icon"
         onClick={handleBlock}
         aria-label="Tutup permintaan izin notifikasi"
       >
         <X size={16} />
-      </button>
+      </Button>
 
       <div className="notif-permission-body">
         <div className="notif-permission-header">
@@ -82,22 +85,26 @@ export default function NotificationPermissionBanner({ onClose }) {
       </div>
 
       <div className="notif-permission-actions">
-        <button
+        <Button
           type="button"
           className="btn-outline-card"
+          variant="secondary"
+          size="sm"
           onClick={handleBlock}
           disabled={requesting}
         >
           Blokir
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
           className="btn-solid-green"
+          variant="primary"
+          size="sm"
           onClick={handleAllow}
           disabled={requesting}
         >
           {requesting ? 'Memproses...' : 'Izinkan'}
-        </button>
+        </Button>
       </div>
       {error && <p className="notif-permission-error" role="alert">{error}</p>}
     </section>

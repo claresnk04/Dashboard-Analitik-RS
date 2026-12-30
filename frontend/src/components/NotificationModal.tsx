@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { X } from 'lucide-react';
+import { Button } from './Button';
 import useModalAccessibility from '../hooks/useModalAccessibility';
 import {
   formatRelativeTime,
@@ -72,46 +73,57 @@ export default function NotificationModal({
             </h2>
             <p className="notif-modal-subtitle">Web Push Alert &middot; Real-time</p>
           </div>
-          <button
+          <Button
             type="button"
             className="icon-close-btn"
+            variant="secondary"
+            size="icon"
             onClick={onClose}
             aria-label="Tutup notifikasi kritis"
           >
             <X size={18} />
-          </button>
+          </Button>
         </div>
 
         <div className="notif-modal-divider" />
 
         <div className="notif-tabs" role="tablist" aria-label="Filter tingkat notifikasi">
-          <button
+          <Button
             type="button"
             role="tab"
             aria-selected={activeTab === 'semua'}
             className={`notif-tab${activeTab === 'semua' ? ' is-active' : ''}`}
+            variant="outline"
+            size="sm"
+            isActive={activeTab === 'semua'}
             onClick={() => setActiveTab('semua')}
           >
             Semua ({counts.semua})
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
             role="tab"
             aria-selected={activeTab === 'kritis'}
             className={`notif-tab${activeTab === 'kritis' ? ' is-active' : ''}`}
+            variant="outline"
+            size="sm"
+            isActive={activeTab === 'kritis'}
             onClick={() => setActiveTab('kritis')}
           >
             Kritis ({counts.kritis})
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
             role="tab"
             aria-selected={activeTab === 'waspada'}
             className={`notif-tab${activeTab === 'waspada' ? ' is-active' : ''}`}
+            variant="outline"
+            size="sm"
+            isActive={activeTab === 'waspada'}
             onClick={() => setActiveTab('waspada')}
           >
             Waspada ({counts.waspada})
-          </button>
+          </Button>
         </div>
 
         <div className="notif-list">
@@ -153,13 +165,15 @@ export default function NotificationModal({
 
                   <div className="notif-item-bottom">
                     <p className="notif-item-detail">{detail || 'Perlu tindak lanjut unit terkait.'}</p>
-                    <button
+                    <Button
                       type="button"
                       className="btn-lihat"
+                      variant="outline"
+                      size="sm"
                       onClick={() => handleJump(item.kategori)}
                     >
                       Lihat
-                    </button>
+                    </Button>
                   </div>
                 </article>
               );
@@ -168,17 +182,19 @@ export default function NotificationModal({
         </div>
 
         <div className="notif-modal-footer">
-          <button
+          <Button
             type="button"
             className="btn-outline-card"
+            variant="outline"
+            size="sm"
             onClick={onMarkAllRead}
             disabled={markingRead || unreadCount === 0}
           >
             {markingRead ? 'Menyimpan...' : 'Tandai Dibaca'}
-          </button>
-          <button type="button" className="btn-solid-green" onClick={onClose}>
+          </Button>
+          <Button type="button" className="btn-solid-green" variant="primary" size="sm" onClick={onClose}>
             Tutup
-          </button>
+          </Button>
         </div>
       </div>
     </div>

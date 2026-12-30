@@ -1,5 +1,6 @@
 import React from 'react';
 import { AlertCircle, X } from 'lucide-react';
+import { Button } from './Button';
 import useModalAccessibility from '../hooks/useModalAccessibility';
 
 const MODAL_LABEL = 'mb-1.5 block text-[12.5px] font-semibold text-gray-900';
@@ -70,42 +71,50 @@ export default function ModalStokObat({
             <span className="mb-1 block text-[9px] font-bold tracking-[0.1em] text-[#78816f]">STOK &amp; TRANSAKSI</span>
             <h2 id="farmasi-stock-modal-title" className="m-0 text-lg font-bold text-[#293320]">{title}</h2>
           </div>
-          <button
+          <Button
             type="button"
             className="inline-flex h-[30px] w-[30px] items-center justify-center rounded-md border border-[#c5ccb8] bg-white text-gray-600 hover:bg-[#f9faf7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d6b2a] disabled:cursor-not-allowed disabled:opacity-50"
+            variant="secondary"
+            size="icon"
             onClick={onClose}
             disabled={isSaving}
             aria-label="Tutup modal stok dan transaksi"
           >
             <X size={17} />
-          </button>
+          </Button>
         </div>
 
         <div className="mb-4 mt-0.5 grid grid-cols-2 gap-1 rounded-[10px] border border-slate-200 bg-[#f9faf7] p-1" role="tablist" aria-label="Jenis perubahan farmasi">
-          <button
+          <Button
             type="button"
             role="tab"
             aria-selected={isAddTab}
             className={`flex min-h-[42px] flex-col items-center justify-center gap-px rounded-[7px] border-0 px-2.5 py-[7px] text-[11.5px] font-bold leading-tight text-gray-500 hover:bg-[#eef3e6] hover:text-[#4d6b2a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d6b2a] disabled:cursor-not-allowed disabled:opacity-65 ${
               isAddTab ? 'bg-[#4d6b2a] text-white shadow-sm hover:bg-[#4d6b2a] hover:text-white' : 'bg-transparent'
             }`}
+            variant="outline"
+            size="sm"
+            isActive={isAddTab}
             onClick={() => onChangeTab('add')}
             disabled={isSaving}
           >
             Edit
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
             role="tab"
             aria-selected={!isAddTab}
             className={`flex min-h-[42px] flex-col items-center justify-center gap-px rounded-[7px] border-0 px-2.5 py-[7px] text-[11.5px] font-bold leading-tight text-gray-500 hover:bg-[#eef3e6] hover:text-[#4d6b2a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d6b2a] disabled:cursor-not-allowed disabled:opacity-65 ${
               !isAddTab ? 'bg-[#4d6b2a] text-white shadow-sm hover:bg-[#4d6b2a] hover:text-white' : 'bg-transparent'
             }`}
+            variant="outline"
+            size="sm"
+            isActive={!isAddTab}
             onClick={() => onChangeTab('buy')}
             disabled={isSaving}
           >
             Restok
-          </button>
+          </Button>
         </div>
 
         {modalError && (
@@ -206,12 +215,12 @@ export default function ModalStokObat({
                Dicatat oleh: <strong>{activePetugas}</strong>
             </p>
             <div className="flex flex-wrap items-center justify-end gap-2">
-              <button type="button" className={MODAL_BUTTON_OUTLINE} onClick={onClose} disabled={isSaving}>
+              <Button type="button" className={MODAL_BUTTON_OUTLINE} variant="outline" onClick={onClose} disabled={isSaving}>
                 Batal
-              </button>
-              <button type="submit" className={MODAL_BUTTON_PRIMARY} disabled={isSaving}>
+              </Button>
+              <Button type="submit" className={MODAL_BUTTON_PRIMARY} variant="primary" disabled={isSaving}>
                 {isSaving ? 'Menyimpan...' : 'Simpan Obat / Alkes Baru'}
-              </button>
+              </Button>
             </div>
           </form>
         )}
@@ -260,12 +269,12 @@ export default function ModalStokObat({
               Diperbarui oleh: <strong>{activePetugas}</strong>
             </p>
             <div className="flex flex-wrap items-center justify-end gap-2">
-              <button type="button" className={MODAL_BUTTON_OUTLINE} onClick={onClose} disabled={isSaving}>
+              <Button type="button" className={MODAL_BUTTON_OUTLINE} variant="outline" onClick={onClose} disabled={isSaving}>
                 Batal
-              </button>
-              <button type="submit" className={MODAL_BUTTON_PRIMARY} disabled={isSaving}>
+              </Button>
+              <Button type="submit" className={MODAL_BUTTON_PRIMARY} variant="primary" disabled={isSaving}>
                 {isSaving ? 'Menyimpan...' : 'Simpan Perubahan'}
-              </button>
+              </Button>
             </div>
           </form>
         )}
@@ -332,12 +341,12 @@ export default function ModalStokObat({
               Dicatat sebagai: <strong>{activePetugas}</strong>
             </p>
             <div className="flex flex-wrap items-center justify-end gap-2">
-              <button type="button" className={MODAL_BUTTON_OUTLINE} onClick={onClose} disabled={isSaving}>
+              <Button type="button" className={MODAL_BUTTON_OUTLINE} variant="outline" onClick={onClose} disabled={isSaving}>
                 Batal
-              </button>
-              <button type="submit" className={MODAL_BUTTON_PRIMARY} disabled={isSaving}>
+              </Button>
+              <Button type="submit" className={MODAL_BUTTON_PRIMARY} variant="primary" disabled={isSaving}>
                 {isSaving ? 'Menyimpan...' : 'Simpan Restok'}
-              </button>
+              </Button>
             </div>
           </form>
         )}
@@ -379,12 +388,12 @@ export default function ModalStokObat({
               Selisih otomatis menyesuaikan stok utama. Diubah oleh: <strong>{activePetugas}</strong>
             </p>
             <div className="flex flex-wrap items-center justify-end gap-2">
-              <button type="button" className={MODAL_BUTTON_OUTLINE} onClick={onClose} disabled={isSaving}>
+              <Button type="button" className={MODAL_BUTTON_OUTLINE} variant="outline" onClick={onClose} disabled={isSaving}>
                 Batal
-              </button>
-              <button type="submit" className={MODAL_BUTTON_PRIMARY} disabled={isSaving}>
+              </Button>
+              <Button type="submit" className={MODAL_BUTTON_PRIMARY} variant="primary" disabled={isSaving}>
                 {isSaving ? 'Menyimpan...' : 'Simpan Edit'}
-              </button>
+              </Button>
             </div>
           </form>
         )}
