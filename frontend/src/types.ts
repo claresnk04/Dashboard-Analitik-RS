@@ -54,6 +54,8 @@ export type DischargeBarrier = {
   category: string;
   catatan?: string | null;
   reported_at?: string | null;
+  status?: 'ACTIVE' | 'RESOLVED';
+  resolved_at?: string | null;
 };
 
 export type DischargeTarget = {

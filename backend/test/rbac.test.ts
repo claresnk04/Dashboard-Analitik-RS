@@ -86,6 +86,13 @@ function getRouteRoles(file, method, routePath) {
 
 const routePolicies = [
   {
+    name: 'Hambatan discharge dapat diselesaikan role unit terkait',
+    file: 'dischargeRoutes.ts',
+    method: 'patch',
+    path: '/barriers/:barrierId/resolve',
+    allowed: ['farmasi', 'kasir', 'pelayanan_igd', 'admin_it'],
+  },
+  {
     name: 'Beranda dapat dibaca semua role operasional non-kasir',
     file: 'beranda.ts',
     method: 'get',

@@ -43,6 +43,7 @@ import {
 import type { ExportDischargeFormat } from '../utils/exportDischargeFiles';
 import { shouldShowNotificationPrompt } from '../utils/notifications';
 import type {
+  DischargeBarrier,
   DischargeDetail,
   DischargeParetoItem,
   DischargeSummary,
@@ -155,7 +156,13 @@ const MOCK_TARGETS: DischargeTarget[] = [
     status_lab_penunjang: 'READY',
     status_transportasi: 'NA',
     actual_discharge_at: null,
-    barriers: [{ id_barrier: 1, category: 'PHARMACY_MEDS', catatan: 'Menunggu racikan obat pulang' }],
+    barriers: [{
+      id_barrier: 1,
+      category: 'PHARMACY_MEDS',
+      catatan: 'Menunggu racikan obat pulang',
+      status: 'ACTIVE',
+      reported_at: new Date().toISOString(),
+    }],
   },
   {
     id_target: 2,
@@ -167,7 +174,13 @@ const MOCK_TARGETS: DischargeTarget[] = [
     status_lab_penunjang: 'READY',
     status_transportasi: 'NA',
     actual_discharge_at: null,
-    barriers: [{ id_barrier: 2, category: 'INSURANCE_AUTH', catatan: 'Verifikasi SEP belum selesai' }],
+    barriers: [{
+      id_barrier: 2,
+      category: 'INSURANCE_AUTH',
+      catatan: 'Verifikasi SEP belum selesai',
+      status: 'ACTIVE',
+      reported_at: new Date().toISOString(),
+    }],
   },
   {
     id_target: 3,
@@ -296,6 +309,16 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
   const userRole = user?.role || 'manajemen';
   const roleConfig = ROLE_CONFIG[userRole] || ROLE_CONFIG.manajemen;
   const canEdit = roleConfig.canEdit;
+  const canResolveBarrier = (barrier: DischargeBarrier): boolean => {
+    if (barrier.status === 'RESOLVED') return false;
+    if (userRole === 'admin_it') return true;
+    if (userRole === 'farmasi') return barrier.category === 'PHARMACY_MEDS';
+    if (userRole === 'kasir') return barrier.category === 'INSURANCE_AUTH';
+    if (userRole === 'pelayanan_igd') {
+      return !['PHARMACY_MEDS', 'INSURANCE_AUTH'].includes(barrier.category);
+    }
+    return false;
+  };
   const [targetDate, setTargetDate] = useState(getJakartaDate(1));
   const [unitFilter, setUnitFilter] = useState('');
   const [windowFilter, setWindowFilter] = useState('');
@@ -592,6 +615,8 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
         id_barrier: Date.now(),
         ...payload,
         reported_at: new Date().toISOString(),
+        status: 'ACTIVE' as const,
+        resolved_at: null,
       };
       if (!usingMock) {
         const { data } = await apiClient.post(
@@ -610,6 +635,45 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
       setBarrierModal(null);
     } catch (err) {
       setError(err.response?.data?.message || err.response?.data?.error || 'Gagal melaporkan hambatan.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const resolveBarrier = async (barrier: DischargeBarrier) => {
+    if (!canResolveBarrier(barrier) || !detailModal?.target) return;
+    const targetId = detailModal.target.id_target;
+    setSaving(true);
+    setError('');
+    try {
+      const { data } = await apiClient.patch<{ data: DischargeBarrier }>(
+        `/discharge/barriers/${barrier.id_barrier}/resolve`
+      );
+      const resolvedBarrier = data?.data;
+      if (resolvedBarrier?.status !== 'RESOLVED' || !resolvedBarrier.resolved_at) {
+        throw new Error('Respons penyelesaian hambatan tidak valid.');
+      }
+
+      setDetailModal((current) => current && ({
+        ...current,
+        barriers: current.barriers.map((item) => (
+          item.id_barrier === barrier.id_barrier ? { ...item, ...resolvedBarrier } : item
+        )),
+      }));
+      setTargets((current) => current.map((row) => (
+        row.id_target === targetId
+          ? {
+            ...row,
+            barriers: (row.barriers || []).map((item) => (
+              item.id_barrier === barrier.id_barrier ? { ...item, ...resolvedBarrier } : item
+            )),
+          }
+          : row
+      )));
+      setLastUpdated(new Date().toISOString());
+      setNotice('Hambatan berhasil ditandai selesai.');
+    } catch (err) {
+      setError(err.response?.data?.message || err.response?.data?.error || 'Gagal menyelesaikan hambatan.');
     } finally {
       setSaving(false);
     }
@@ -1596,23 +1660,44 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                       <p className="text-xs text-slate-500">Belum ada hambatan yang dilaporkan.</p>
                     ) : (
                       <ul className="space-y-2">
-                        {detailModal.barriers.map((barrier) => (
-                          <li
-                            key={barrier.id_barrier}
-                            className="grid grid-cols-1 gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs sm:grid-cols-[minmax(130px,0.8fr)_minmax(0,1.4fr)_auto] sm:items-center"
-                          >
-                            <div className="flex flex-col gap-0.5">
-                              <strong className="text-rose-700">{getBarrierLabel(barrier.category)}</strong>
-                            </div>
-                            <span className="break-words text-slate-800">{barrier.catatan || 'Tanpa catatan'}</span>
-                            <div className="flex flex-row sm:flex-col items-center sm:items-end gap-1.5">
-                              <span className="inline-flex items-center rounded-full border border-rose-200 bg-white px-2 py-0.5 text-[10px] font-semibold text-rose-700">
-                                Aktif
-                              </span>
-                              <small className="whitespace-nowrap text-[11px] text-slate-500">{formatDateTime(barrier.reported_at)} WIB</small>
-                            </div>
-                          </li>
-                        ))}
+                        {detailModal.barriers.map((barrier) => {
+                          const isResolved = barrier.status === 'RESOLVED';
+                          return (
+                            <li
+                              key={barrier.id_barrier}
+                              className="grid grid-cols-1 gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs sm:grid-cols-[minmax(130px,0.8fr)_minmax(0,1.4fr)_auto] sm:items-center"
+                            >
+                              <div className="flex flex-col gap-0.5">
+                                <strong className="text-rose-700">{getBarrierLabel(barrier.category)}</strong>
+                              </div>
+                              <span className="break-words text-slate-800">{barrier.catatan || 'Tanpa catatan'}</span>
+                              <div className="flex flex-wrap items-center gap-1.5 sm:flex-col sm:items-end">
+                                <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+                                  isResolved
+                                    ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                                    : 'border-rose-200 bg-white text-rose-700'
+                                }`}>
+                                  {isResolved ? 'Selesai' : 'Aktif'}
+                                </span>
+                                <small className="whitespace-nowrap text-[11px] text-slate-500">
+                                  {isResolved
+                                    ? `Diselesaikan ${formatTimelineTime(barrier.resolved_at || '')}`
+                                    : `Dilaporkan ${formatTimelineTime(barrier.reported_at || '')}`}
+                                </small>
+                                {!isResolved && canResolveBarrier(barrier) && (
+                                  <button
+                                    type="button"
+                                    className={OUTLINE_BTN_SM_CLASS}
+                                    onClick={() => resolveBarrier(barrier)}
+                                    disabled={saving}
+                                  >
+                                    Tandai Selesai
+                                  </button>
+                                )}
+                              </div>
+                            </li>
+                          );
+                        })}
                       </ul>
                     )}
                   </div>

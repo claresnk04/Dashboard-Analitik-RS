@@ -51,4 +51,12 @@ test('migration Farmasi memiliki tabel audit dan trigger perubahan', () => {
   assert.match(migration, /AFTER INSERT OR UPDATE OR DELETE/);
 });
 
+test('migration 015 menambahkan status dan waktu selesai pada barrier discharge', () => {
+  const migrationPath = path.join(MIGRATIONS_DIR, '015_add_discharge_barrier_status.sql');
+  const migration = fs.readFileSync(migrationPath, 'utf8');
+  assert.match(migration, /ADD COLUMN IF NOT EXISTS status VARCHAR\(20\) NOT NULL DEFAULT 'ACTIVE'/);
+  assert.match(migration, /CHECK \(status IN \('ACTIVE', 'RESOLVED'\)\)/);
+  assert.match(migration, /ADD COLUMN IF NOT EXISTS resolved_at TIMESTAMPTZ NULL/);
+});
+
 export {};

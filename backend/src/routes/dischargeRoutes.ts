@@ -4,6 +4,7 @@ const db = require('../config/db');
 const { authenticateToken, authorizeRoles } = require('../middleware/auth');
 const { sendCriticalPushNotification } = require('../services/push-notifications');
 const { buildDischargeTimeline } = require('../services/discharge-timeline');
+const { canResolveDischargeBarrier } = require('../services/discharge-barrier');
 
 const DISCHARGE_PUSH_ROLES = ['farmasi', 'kasir'];
 
@@ -108,7 +109,6 @@ const ROLE_FIELD_WHITELIST = {
     'actual_discharge_at',
   ],
 };
-
 // Semua endpoint wajib login
 router.use(authenticateToken);
 
@@ -203,7 +203,7 @@ router.get(
       }
 
       const [barriers] = await db.query(
-        `SELECT id_barrier, category, catatan, reported_by, reported_at
+        `SELECT id_barrier, category, catatan, reported_by, reported_at, status, resolved_at
          FROM public.discharge_barriers
          WHERE id_target = $1
          ORDER BY reported_at DESC, id_barrier DESC`,
@@ -502,6 +502,67 @@ router.post(
         return res.status(404).json({ error: 'Target discharge tidak ditemukan.' });
       }
       next(err);
+    }
+  }
+);
+
+// 4a. PATCH /api/discharge/barriers/:barrierId/resolve
+router.patch(
+  '/barriers/:barrierId/resolve',
+  authorizeRoles('farmasi', 'kasir', 'pelayanan_igd', 'admin_it'),
+  async (req, res, next) => {
+    try {
+      const barrierId = Number(req.params.barrierId);
+      if (!Number.isInteger(barrierId) || barrierId <= 0) {
+        return res.status(400).json({ error: 'ID hambatan tidak valid.' });
+      }
+
+      const [barrierRows] = await db.query(
+        `SELECT id_barrier, category, status, resolved_at
+         FROM public.discharge_barriers
+         WHERE id_barrier = $1`,
+        [barrierId]
+      );
+      if (barrierRows.length === 0) {
+        return res.status(404).json({ error: 'Hambatan discharge tidak ditemukan.' });
+      }
+
+      const barrier = barrierRows[0];
+      if (!canResolveDischargeBarrier(req.user.role, barrier.category)) {
+        return res.status(403).json({
+          error: `Role '${req.user.role}' tidak diizinkan menyelesaikan hambatan kategori ${barrier.category}.`,
+        });
+      }
+      if (barrier.status === 'RESOLVED') {
+        return res.json({ data: barrier });
+      }
+
+      const [updatedRows] = await db.query(
+        `UPDATE public.discharge_barriers
+         SET status = 'RESOLVED', resolved_at = NOW()
+         WHERE id_barrier = $1 AND status = 'ACTIVE'
+         RETURNING id_barrier, category, status, resolved_at`,
+        [barrierId]
+      );
+      if (updatedRows.length > 0) {
+        return res.json({ data: updatedRows[0] });
+      }
+
+      const [latestRows] = await db.query(
+        `SELECT id_barrier, category, status, resolved_at
+         FROM public.discharge_barriers
+         WHERE id_barrier = $1`,
+        [barrierId]
+      );
+      if (latestRows.length === 0) {
+        return res.status(404).json({ error: 'Hambatan discharge tidak ditemukan.' });
+      }
+      if (latestRows[0].status === 'RESOLVED') {
+        return res.json({ data: latestRows[0] });
+      }
+      return res.status(409).json({ error: 'Status hambatan tidak dapat diselesaikan.' });
+    } catch (err) {
+      return next(err);
     }
   }
 );

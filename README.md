@@ -94,6 +94,7 @@ Endpoint yang direncanakan:
 | `POST /api/discharge/targets` | Pelayanan, Admin IT |
 | `PATCH /api/discharge/targets/:id/checklist` | Pelayanan, Farmasi, Admin IT |
 | `POST /api/discharge/targets/:id/barriers` | Pelayanan, Farmasi, Admin IT |
+| `PATCH /api/discharge/barriers/:barrierId/resolve` | Farmasi, Kasir, Pelayanan, Admin IT (sesuai kategori hambatan) |
 | `GET /api/discharge/kpi` | Manajemen, Pelayanan, Admin IT |
 | `GET /api/discharge/barriers/pareto` | Manajemen, Pelayanan, Farmasi, Admin IT |
 
