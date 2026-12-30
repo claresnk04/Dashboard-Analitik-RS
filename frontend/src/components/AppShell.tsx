@@ -193,7 +193,7 @@ export default function AppShell({
           {canViewDischarge && (
             <NavLink to="/discharge-tracker" className={({ isActive }) => `desktop-nav-link${isActive ? ' is-active' : ''}`}>
               <ClipboardCheck size={18} />
-              <span>Discharge Tracker</span>
+              <span>Pelacakan Pasien Pulang</span>
             </NavLink>
           )}
         </nav>
@@ -449,7 +449,7 @@ export default function AppShell({
               className={`mode-badge ${canEdit ? 'mode-badge--edit' : 'mode-badge--readonly'}`}
             >
               {canEdit ? <Pencil size={11} /> : <Eye size={11} />}
-              {canEdit ? 'Mode Edit' : 'Read-Only'}
+              {canEdit ? 'Mode Edit' : 'Hanya Lihat'}
             </span>
           </div>
         </div>
@@ -503,7 +503,7 @@ export default function AppShell({
               className={({ isActive }) => `pwa-nav-item${isActive ? ' is-active' : ''}`}
             >
               <ClipboardCheck size={18} strokeWidth={1.9} />
-              <span>Discharge</span>
+              <span>Pasien Pulang</span>
             </NavLink>
           )}
         </nav>

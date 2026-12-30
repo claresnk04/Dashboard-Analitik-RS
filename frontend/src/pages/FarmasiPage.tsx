@@ -197,7 +197,7 @@ export default function FarmasiPage() {
       setAuditError(
         !err.response
           ? 'Gagal terhubung ke server, coba lagi.'
-          : err.response.data?.message || 'Gagal memuat audit Farmasi.'
+          : err.response.data?.message || 'Gagal memuat riwayat perubahan Farmasi.'
       );
     } finally {
       setAuditLoading(false);
@@ -640,7 +640,7 @@ export default function FarmasiPage() {
       if (err.response?.status === 401) return;
       setError(
         !err.response
-          ? 'Gagal terhubung ke server saat menyiapkan export.'
+          ? 'Gagal terhubung ke server saat menyiapkan file ekspor.'
           : err.response.data?.message || 'Gagal mengunduh riwayat restok.'
       );
     } finally {
@@ -748,7 +748,7 @@ export default function FarmasiPage() {
           onClick={() => setActiveTab('audit')}
         >
           <History size={14} />
-          Audit Farmasi
+          Riwayat Perubahan
         </button>
       </div>
 
@@ -862,7 +862,7 @@ export default function FarmasiPage() {
                 <th>Stok</th>
                 <th>Batas Stok Minimum</th>
                 <th>Status</th>
-                <th>Audit Terakhir</th>
+                <th>Diubah Terakhir</th>
                 {canEdit && <th>Aksi</th>}
               </tr>
             </thead>
@@ -963,7 +963,7 @@ export default function FarmasiPage() {
       <section className="pwa-section-card pharmacy-inventory-section">
         <div className="pwa-section-header">
           <div>
-            <span className="section-eyebrow">RIWAYAT &amp; AUDIT TRAIL</span>
+            <span className="section-eyebrow">RIWAYAT PERUBAHAN</span>
             <h2 className="pwa-section-title">
               <History size={15} style={{ verticalAlign: '-2px', marginRight: 6 }} />
               Riwayat Restok
@@ -1067,16 +1067,16 @@ export default function FarmasiPage() {
         <section className="pwa-section-card pharmacy-inventory-section">
           <div className="pwa-section-header">
             <div>
-              <span className="section-eyebrow">IMMUTABLE AUDIT TRAIL</span>
+              <span className="section-eyebrow">RIWAYAT PERUBAHAN PERMANEN</span>
               <h2 className="pwa-section-title">
                 <History size={15} style={{ verticalAlign: '-2px', marginRight: 6 }} />
-                Audit Farmasi
+                Riwayat Perubahan Farmasi
               </h2>
             </div>
             <span className="table-count">{auditTotal} perubahan</span>
           </div>
 
-          <div className="farmasi-audit-filters" aria-label="Filter audit Farmasi">
+          <div className="farmasi-audit-filters" aria-label="Filter riwayat perubahan Farmasi">
             <label>
               <span>Sumber</span>
               <select
@@ -1145,18 +1145,18 @@ export default function FarmasiPage() {
                   <th>Sumber</th>
                   <th>Item</th>
                   <th>Aksi</th>
-                  <th>Actor</th>
+                  <th>Petugas</th>
                   <th>Perubahan</th>
                 </tr>
               </thead>
               <tbody>
                 {auditLoading ? (
                   <tr>
-                    <td colSpan={6} className="table-state">Memuat audit Farmasi...</td>
+                    <td colSpan={6} className="table-state">Memuat riwayat perubahan Farmasi...</td>
                   </tr>
                 ) : auditRows.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="table-state">Belum ada audit yang sesuai filter.</td>
+                    <td colSpan={6} className="table-state">Belum ada riwayat perubahan yang sesuai filter.</td>
                   </tr>
                 ) : (
                   auditRows.map((audit) => {

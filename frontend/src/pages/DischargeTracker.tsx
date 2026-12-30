@@ -29,6 +29,12 @@ import NotificationPermissionBanner from '../components/NotificationPermissionBa
 import apiClient from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import useModalAccessibility from '../hooks/useModalAccessibility';
+import {
+  getBarrierLabel,
+  getDischargeFieldLabel,
+  getRoleDisplayLabel,
+  getStatusLabel,
+} from '../utils/dischargeLabels';
 import { shouldShowNotificationPrompt } from '../utils/notifications';
 import type {
   DischargeAudit,
@@ -57,20 +63,20 @@ const CHECKLIST_FIELDS = [
   { key: 'status_transportasi', label: 'Transportasi' },
 ] as const;
 const MILESTONE_FIELDS = [
-  { key: 'doctor_visit_at', label: 'Visite dokter' },
-  { key: 'discharge_order_at', label: 'Order pulang' },
-  { key: 'actual_discharge_at', label: 'Jam keluar' },
+  { key: 'doctor_visit_at', label: 'Visite Dokter' },
+  { key: 'discharge_order_at', label: 'Instruksi Pulang' },
+  { key: 'actual_discharge_at', label: 'Jam Keluar Aktual' },
 ] as const;
 const BARRIER_CATEGORIES = [
-  { value: 'CLINICAL_PENDING', label: 'Menunggu Klinis' },
-  { value: 'PHARMACY_MEDS', label: 'Obat/Farmasi' },
-  { value: 'INSURANCE_AUTH', label: 'Otorisasi BPJS/Asuransi' },
-  { value: 'TRANSPORT_PRIVATE', label: 'Transportasi Pribadi' },
-  { value: 'TRANSPORT_AMBULANCE', label: 'Ambulans' },
-  { value: 'FACILITY_BED_PENDING', label: 'Kesiapan Ruang/Bed' },
-  { value: 'PATIENT_NONCOMPLIANCE', label: 'Keluarga/Pasien' },
-  { value: 'STAFF_COORDINATION', label: 'Koordinasi Staf' },
-  { value: 'OTHER', label: 'Lainnya' },
+  { value: 'CLINICAL_PENDING', label: getBarrierLabel('CLINICAL_PENDING') },
+  { value: 'PHARMACY_MEDS', label: getBarrierLabel('PHARMACY_MEDS') },
+  { value: 'INSURANCE_AUTH', label: getBarrierLabel('INSURANCE_AUTH') },
+  { value: 'TRANSPORT_PRIVATE', label: getBarrierLabel('TRANSPORT_PRIVATE') },
+  { value: 'TRANSPORT_AMBULANCE', label: getBarrierLabel('TRANSPORT_AMBULANCE') },
+  { value: 'FACILITY_BED_PENDING', label: getBarrierLabel('FACILITY_BED_PENDING') },
+  { value: 'PATIENT_NONCOMPLIANCE', label: getBarrierLabel('PATIENT_NONCOMPLIANCE') },
+  { value: 'STAFF_COORDINATION', label: getBarrierLabel('STAFF_COORDINATION') },
+  { value: 'OTHER', label: getBarrierLabel('OTHER') },
 ];
 const STATUS_CLASS = {
   READY: 'inline-flex items-center justify-center rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 whitespace-nowrap',
@@ -92,7 +98,7 @@ const ROLE_CONFIG = {
       ...MILESTONE_FIELDS.map((field) => field.key),
     ],
     barrierCategories: BARRIER_CATEGORIES,
-    helper: 'Akses penuh checklist dan seluruh kategori hambatan.',
+    helper: 'Akses penuh daftar periksa kesiapan dan seluruh kategori hambatan.',
   },
   pelayanan_igd: {
     label: 'Pelayanan IGD',
@@ -108,7 +114,7 @@ const ROLE_CONFIG = {
     barrierCategories: BARRIER_CATEGORIES.filter(
       (item) => !['PHARMACY_MEDS', 'INSURANCE_AUTH'].includes(item.value)
     ),
-    helper: 'Mengelola milestone klinis/operasional dan hambatan non-farmasi/non-kasir.',
+    helper: 'Mengelola jadwal visite/pulang, lab, transportasi, dan hambatan selain obat & admin/BPJS.',
   },
   farmasi: {
     label: 'Farmasi',
@@ -124,7 +130,7 @@ const ROLE_CONFIG = {
     canCreateTarget: false,
     editableFields: ['status_admin_bpjs'],
     barrierCategories: BARRIER_CATEGORIES.filter((item) => item.value === 'INSURANCE_AUTH'),
-    helper: 'Hanya dapat memperbarui status Admin/BPJS dan melaporkan hambatan otorisasi.',
+    helper: 'Hanya dapat memperbarui status Admin/BPJS dan melaporkan hambatan administrasi/asuransi.',
   },
   manajemen: {
     label: 'Manajemen',
@@ -132,7 +138,7 @@ const ROLE_CONFIG = {
     canCreateTarget: false,
     editableFields: [],
     barrierCategories: [],
-    helper: 'Mode read-only untuk memantau KPI, grafik, dan detail episode.',
+    helper: 'Mode hanya lihat untuk memantau ringkasan, grafik, dan detail pasien.',
   },
 };
 const MOCK_TARGETS: DischargeTarget[] = [
@@ -223,10 +229,6 @@ function toJakartaTimestamp(value) {
   return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString();
 }
 
-function getBarrierLabel(category) {
-  return BARRIER_CATEGORIES.find((item) => item.value === category)?.label || category || 'Lainnya';
-}
-
 function getInitialsStatus(value) {
   return STATUS_CLASS[value] || STATUS_CLASS.PENDING;
 }
@@ -247,7 +249,7 @@ function getReadinessMeta(row) {
   }
   if (completed === statuses.length) {
     return {
-      label: 'Siap pulang',
+      label: 'Siap Pulang',
       className: 'inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 whitespace-nowrap',
       icon: CheckCircle2,
       completed,
@@ -269,8 +271,8 @@ function escapeCsvValue(value) {
 }
 
 function getAuditDescription(item: DischargeAudit) {
-  if (item.action === 'INSERT') return 'Episode discharge dibuat';
-  if (item.action === 'DELETE') return 'Episode discharge dihapus';
+  if (item.action === 'INSERT') return 'Rencana pulang dibuat';
+  if (item.action === 'DELETE') return 'Rencana pulang dihapus';
   const oldData = item.old_data || {};
   const newData = item.new_data || {};
   const changedFields = [
@@ -281,10 +283,12 @@ function getAuditDescription(item: DischargeAudit) {
     'doctor_visit_at',
     'discharge_order_at',
     'actual_discharge_at',
-  ].filter((field) => oldData[field] !== newData[field]);
+  ]
+    .filter((field) => oldData[field] !== newData[field])
+    .map(getDischargeFieldLabel);
   return changedFields.length
     ? `Perubahan: ${changedFields.join(', ')}`
-    : 'Perubahan data episode';
+    : 'Perubahan data pasien';
 }
 
 export default function DischargeTracker({ useMockFallback = true }: { useMockFallback?: boolean }) {
@@ -415,9 +419,9 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
     } catch (err) {
       if (useMockFallback) {
         applyMockData();
-        setNotice('API Discharge belum tersedia. Tampilan menggunakan data mock sementara.');
+        setNotice('Data server belum tersedia. Tampilan sementara memakai data contoh.');
       } else {
-        setError(err.response?.data?.message || 'Gagal memuat data Discharge Tracker.');
+        setError(err.response?.data?.message || 'Gagal memuat data Pelacakan Pasien Pulang.');
       }
     } finally {
       setLoading(false);
@@ -447,9 +451,9 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
           : row
       )));
       setLastUpdated(new Date().toISOString());
-      setNotice(usingMock ? 'Perubahan disimpan di mode mock.' : 'Status checklist berhasil diperbarui.');
+      setNotice(usingMock ? 'Perubahan disimpan sementara (data contoh).' : 'Status kesiapan berhasil diperbarui.');
     } catch (err) {
-      setError(err.response?.data?.message || err.response?.data?.error || 'Gagal memperbarui checklist.');
+      setError(err.response?.data?.message || err.response?.data?.error || 'Gagal memperbarui status kesiapan.');
     } finally {
       setSaving(false);
     }
@@ -502,7 +506,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
       }
       setTargets((current) => [createdTarget, ...current]);
       setLastUpdated(new Date().toISOString());
-      setNotice(usingMock ? 'Target ditambahkan di mode mock.' : 'Target pulang berhasil dibuat.');
+      setNotice(usingMock ? 'Target ditambahkan sementara (data contoh).' : 'Target pulang berhasil dibuat.');
       setCreateModal(false);
     } catch (err) {
       setError(err.response?.data?.message || err.response?.data?.error || 'Gagal membuat target pulang.');
@@ -540,7 +544,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
           : row
       )));
       setLastUpdated(new Date().toISOString());
-      setNotice(usingMock ? 'Hambatan ditambahkan di mode mock.' : 'Hambatan berhasil dilaporkan.');
+      setNotice(usingMock ? 'Hambatan ditambahkan sementara (data contoh).' : 'Hambatan berhasil dilaporkan.');
       setBarrierModal(null);
     } catch (err) {
       setError(err.response?.data?.message || err.response?.data?.error || 'Gagal melaporkan hambatan.');
@@ -655,7 +659,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
   const availableCategories = roleConfig.barrierCategories;
   const readinessSummary = useMemo(() => targets.reduce((summaryValue, row) => {
     const readiness = getReadinessMeta(row);
-    if (readiness.label === 'Siap pulang') summaryValue.ready += 1;
+    if (readiness.label === 'Siap Pulang') summaryValue.ready += 1;
     if (readiness.label === 'Terhambat') summaryValue.blocked += 1;
     if (readiness.label === 'Menunggu') summaryValue.pending += 1;
     return summaryValue;
@@ -680,7 +684,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
       },
       {
         key: 'order',
-        label: 'Order pulang diterbitkan',
+        label: 'Instruksi pulang diterbitkan',
         timestamp: target.discharge_order_at,
         type: target.discharge_order_at ? 'event' : 'pending',
         badge: target.discharge_order_at ? undefined : 'Belum tercatat',
@@ -690,11 +694,11 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
         label: getAuditDescription(item),
         timestamp: item.changed_at,
         type: 'audit' as const,
-        meta: item.changed_by_role ? `Role: ${item.changed_by_role}` : '',
+        meta: item.changed_by_role ? `Oleh: ${getRoleDisplayLabel(item.changed_by_role)}` : '',
       })),
       {
         key: 'actual',
-        label: 'Aktual jam keluar',
+        label: 'Jam keluar aktual',
         timestamp: target.actual_discharge_at,
         type: target.actual_discharge_at ? 'event' : 'pending',
         badge: target.actual_discharge_at ? undefined : 'Belum keluar',
@@ -747,21 +751,21 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
     <AppShell canEdit={canEdit} showGlobalFilter={false}>
       <div className="flex flex-col gap-3.5 min-w-0">
         <header className="hidden print:block mb-3.5 pb-2.5 border-b-2 border-slate-900" aria-hidden="true">
-          <h1 className="m-0 mb-1 text-lg font-bold text-slate-900">Laporan Discharge Readiness &amp; Barrier Tracker</h1>
+          <h1 className="m-0 mb-1 text-lg font-bold text-slate-900">Laporan Pelacakan Pasien Pulang</h1>
           <p className="m-0.5 text-[11px] text-slate-600">
-            Target tanggal: <strong>{targetDate}</strong> · Unit: <strong>{activeUnitLabel}</strong> · Jendela: <strong>{activeWindowLabel}</strong>
+            Tanggal rencana pulang: <strong>{targetDate}</strong> · Unit: <strong>{activeUnitLabel}</strong> · Waktu pulang: <strong>{activeWindowLabel}</strong>
           </p>
           <p className="m-0.5 text-[11px] text-slate-600">
-            Dicetak: <strong>{printedAtLabel} WIB</strong> · Last update: <strong>{formatDateTime(lastUpdated)} WIB</strong> · Total: <strong>{targets.length} episode</strong> · Non-PII
+            Dicetak: <strong>{printedAtLabel} WIB</strong> · Diperbarui: <strong>{formatDateTime(lastUpdated)} WIB</strong> · Total: <strong>{targets.length} pasien</strong> · Tanpa data identitas pasien
           </p>
         </header>
 
         <div className="flex flex-wrap items-end justify-between gap-3 print:hidden">
           <div className="min-w-0">
             <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">PELAYANAN OPERASIONAL</span>
-            <h2 className="mt-0.5 text-xl font-bold text-slate-900">Discharge Readiness &amp; Barrier Tracker</h2>
+            <h2 className="mt-0.5 text-xl font-bold text-slate-900">Pelacakan Pasien Pulang</h2>
             <p className="mt-1 text-xs text-slate-500">
-              Pantau kesiapan episode pulang menggunakan kode pseudonim tanpa data identitas pasien.
+              Pantau kesiapan pasien pulang menggunakan kode samaran tanpa nama atau nomor rekam medis.
             </p>
           </div>
           <div className="flex flex-wrap items-end gap-2 print:hidden">
@@ -786,7 +790,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
             </button>
             <button type="button" className={OUTLINE_BTN_CLASS} onClick={exportCsv} disabled={loading || targets.length === 0}>
               <Download size={14} />
-              Export CSV
+              Unduh CSV
             </button>
             <button
               type="button"
@@ -802,7 +806,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
 
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-slate-500 print:hidden">
           <span>
-            Last update: <strong className="text-slate-800">{formatDateTime(lastUpdated)}</strong> WIB
+            Diperbarui: <strong className="text-slate-800">{formatDateTime(lastUpdated)}</strong> WIB
           </span>
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
@@ -813,7 +817,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                 ? 'border-amber-200 bg-amber-50 text-amber-700'
                 : 'border-emerald-200 bg-emerald-50 text-emerald-700'
             }`}>
-              {usingMock ? 'Mode Mock' : 'Data API'}
+              {usingMock ? 'Data Contoh' : 'Data Langsung'}
             </span>
           </div>
         </div>
@@ -898,31 +902,31 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
           <article className={`${CARD_CLASS} flex flex-col gap-1 p-4 print:shadow-none print:break-inside-avoid`}>
             <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Siap Pulang</span>
             <strong className="text-2xl font-bold text-emerald-700">{loading ? '—' : readinessSummary.ready.toLocaleString('id-ID')}</strong>
-            <span className="text-[11px] text-slate-500">Semua checklist selesai</span>
+            <span className="text-[11px] text-slate-500">Semua langkah selesai</span>
           </article>
           <article className={`${CARD_CLASS} flex flex-col gap-1 p-4 print:shadow-none print:break-inside-avoid`}>
             <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Terhambat</span>
             <strong className="text-2xl font-bold text-rose-700">{loading ? '—' : readinessSummary.blocked.toLocaleString('id-ID')}</strong>
-            <span className="text-[11px] text-slate-500">Perlu intervensi segera</span>
+            <span className="text-[11px] text-slate-500">Perlu tindak lanjut segera</span>
           </article>
           <article className={`${CARD_CLASS} flex flex-col gap-1 p-4 print:shadow-none print:break-inside-avoid`}>
             <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Menunggu</span>
             <strong className="text-2xl font-bold text-amber-700">{loading ? '—' : readinessSummary.pending.toLocaleString('id-ID')}</strong>
-            <span className="text-[11px] text-slate-500">Checklist belum lengkap</span>
+            <span className="text-[11px] text-slate-500">Kesiapan belum lengkap</span>
           </article>
           <article className={`${CARD_CLASS} flex flex-col gap-1 p-4 print:shadow-none print:break-inside-avoid`}>
             <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Sudah Keluar</span>
             <strong className="text-2xl font-bold text-slate-900">{loading ? '—' : Number(summary?.total_discharged ?? 0).toLocaleString('id-ID')}</strong>
-            <span className="text-[11px] text-slate-500">Memiliki waktu aktual keluar</span>
+            <span className="text-[11px] text-slate-500">Sudah tercatat jam keluar</span>
           </article>
           <article className={`${CARD_CLASS} flex flex-col gap-1 p-4 print:shadow-none print:break-inside-avoid`}>
-            <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Median Turnaround</span>
+            <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Rata-rata Durasi</span>
             <strong className="text-2xl font-bold text-slate-900">
               {loading || summary?.median_turnaround_minutes === null || summary?.median_turnaround_minutes === undefined
                 ? '—'
                 : `${Number(summary.median_turnaround_minutes).toLocaleString('id-ID')} mnt`}
             </strong>
-            <span className="text-[11px] text-slate-500">Order pulang sampai keluar</span>
+            <span className="text-[11px] text-slate-500">Instruksi pulang sampai keluar</span>
           </article>
         </section>
 
@@ -930,7 +934,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
           <article className={`${CARD_CLASS} print:shadow-none print:break-inside-avoid`}>
             <div className="mb-3 flex items-center justify-between">
               <div>
-                <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">TIME BUCKET</span>
+                <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">WAKTU PULANG</span>
                 <h2 className="text-xl font-bold text-slate-900">Jendela Waktu Pulang</h2>
               </div>
             </div>
@@ -953,8 +957,8 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
           <article className={`${CARD_CLASS} print:shadow-none print:break-inside-avoid`}>
             <div className="mb-3 flex items-center justify-between">
               <div>
-                <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">PARETO</span>
-                <h2 className="text-xl font-bold text-slate-900">Hambatan Pemulangan</h2>
+                <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">ANALISIS HAMBATAN</span>
+                <h2 className="text-xl font-bold text-slate-900">Hambatan Terbanyak</h2>
               </div>
             </div>
             {pareto.length === 0 ? (
@@ -982,15 +986,15 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
         <section className={`${CARD_CLASS} print:shadow-none print:break-inside-avoid`}>
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div>
-              <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">CHECKLIST</span>
+              <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">DAFTAR PASIEN</span>
               <h2 className="text-xl font-bold text-slate-900">Kesiapan Pulang</h2>
             </div>
             <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">
-              {targets.length} episode · {roleConfig.label}
+              {targets.length} pasien · {roleConfig.label}
             </span>
           </div>
           <div className="mb-3 flex flex-wrap items-center gap-3 overflow-x-auto whitespace-nowrap text-xs text-slate-600" aria-label="Legenda status kesiapan">
-            <span className="inline-flex items-center gap-1.5"><i className="inline-block h-2.5 w-2.5 rounded-full bg-emerald-500" /> Siap pulang</span>
+            <span className="inline-flex items-center gap-1.5"><i className="inline-block h-2.5 w-2.5 rounded-full bg-emerald-500" /> Siap Pulang</span>
             <span className="inline-flex items-center gap-1.5"><i className="inline-block h-2.5 w-2.5 rounded-full bg-amber-500" /> Menunggu</span>
             <span className="inline-flex items-center gap-1.5"><i className="inline-block h-2.5 w-2.5 rounded-full bg-rose-500" /> Terhambat</span>
           </div>
@@ -999,7 +1003,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
               <table className="w-full min-w-[980px] border-collapse text-left text-xs print:min-w-0 print:text-[9.5px]">
                 <thead>
                   <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase tracking-wide text-slate-600">
-                    <th className="px-3 py-2.5">Kode Episode</th>
+                    <th className="px-3 py-2.5">Kode Pasien</th>
                     <th className="px-3 py-2.5">Unit/Poli</th>
                     <th className="px-3 py-2.5">Kesiapan</th>
                     {CHECKLIST_FIELDS.map((field) => <th key={field.key} className="px-3 py-2.5">{field.label}</th>)}
@@ -1010,9 +1014,9 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {loading ? (
-                    <tr><td colSpan={12} className="px-3 py-8 text-center text-slate-500">Memuat data discharge...</td></tr>
+                    <tr><td colSpan={12} className="px-3 py-8 text-center text-slate-500">Memuat data pasien pulang...</td></tr>
                   ) : targets.length === 0 ? (
-                    <tr><td colSpan={12} className="px-3 py-8 text-center text-slate-500">Belum ada target pulang pada tanggal ini.</td></tr>
+                    <tr><td colSpan={12} className="px-3 py-8 text-center text-slate-500">Belum ada pasien rencana pulang pada tanggal ini.</td></tr>
                   ) : (
                     targets.map((row) => (
                       <tr key={row.id_target} className="hover:bg-slate-50/70">
@@ -1041,10 +1045,12 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                                 disabled={saving}
                                 onChange={(event) => handleStatusChange(row.id_target, field.key, event.target.value)}
                               >
-                                {STATUS_OPTIONS.map((status) => <option key={status} value={status}>{status}</option>)}
+                                {STATUS_OPTIONS.map((status) => (
+                                  <option key={status} value={status}>{getStatusLabel(status)}</option>
+                                ))}
                               </select>
                             ) : (
-                              <span className={getInitialsStatus(row[field.key])}>{row[field.key] || 'PENDING'}</span>
+                              <span className={getInitialsStatus(row[field.key])}>{getStatusLabel(row[field.key] || 'PENDING')}</span>
                             )}
                           </td>
                         ))}
@@ -1082,7 +1088,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                             {roleConfig.barrierCategories.length > 0 && (
                               <button type="button" className={OUTLINE_BTN_SM_CLASS} onClick={() => openBarrierModal(row)}>
                                 <Plus size={13} />
-                                Barrier
+                                Hambatan
                               </button>
                             )}
                           </div>
@@ -1096,16 +1102,16 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
           </div>
           <div className="block md:hidden print:hidden space-y-3">
             {loading ? (
-              <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-6 text-center text-xs text-slate-500">Memuat data discharge...</div>
+              <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-6 text-center text-xs text-slate-500">Memuat data pasien pulang...</div>
             ) : targets.length === 0 ? (
-              <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-6 text-center text-xs text-slate-500">Belum ada target pulang pada tanggal ini.</div>
+              <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-6 text-center text-xs text-slate-500">Belum ada pasien rencana pulang pada tanggal ini.</div>
             ) : (
               targets.map((row) => {
                 const readiness = getReadinessMeta(row);
                 const ReadinessIcon = readiness.icon;
                 const progressColor = readiness.label === 'Terhambat'
                   ? 'bg-rose-500'
-                  : readiness.label === 'Siap pulang'
+                  : readiness.label === 'Siap Pulang'
                     ? 'bg-emerald-500'
                     : 'bg-amber-500';
                 return (
@@ -1134,7 +1140,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                           style={{ width: `${(readiness.completed / readiness.total) * 100}%` }}
                         />
                       </div>
-                      <span className="whitespace-nowrap">{readiness.completed}/{readiness.total} checklist</span>
+                      <span className="whitespace-nowrap">{readiness.completed}/{readiness.total} selesai</span>
                     </div>
                     <div className="grid grid-cols-2 gap-2">
                       {CHECKLIST_FIELDS.map((field) => (
@@ -1148,10 +1154,12 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                               onChange={(event) => handleStatusChange(row.id_target, field.key, event.target.value)}
                               aria-label={`${field.label} ${row.episode_code}`}
                             >
-                              {STATUS_OPTIONS.map((status) => <option key={status} value={status}>{status}</option>)}
+                              {STATUS_OPTIONS.map((status) => (
+                                <option key={status} value={status}>{getStatusLabel(status)}</option>
+                              ))}
                             </select>
                           ) : (
-                            <strong className={`${getInitialsStatus(row[field.key])} self-start`}>{row[field.key] || 'PENDING'}</strong>
+                            <strong className={`${getInitialsStatus(row[field.key])} self-start`}>{getStatusLabel(row[field.key] || 'PENDING')}</strong>
                           )}
                         </div>
                       ))}
@@ -1172,7 +1180,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                       {roleConfig.barrierCategories.length > 0 && (
                         <button type="button" className={`${OUTLINE_BTN_SM_CLASS} flex-1`} onClick={() => openBarrierModal(row)}>
                           <Plus size={13} />
-                          Lapor barrier
+                          Lapor Hambatan
                         </button>
                       )}
                     </div>
@@ -1209,7 +1217,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
               </div>
               <form onSubmit={submitCreateTarget} className="space-y-3.5">
                 <div className="flex flex-col gap-1">
-                  <label htmlFor="discharge-episode-code" className="text-xs font-semibold text-slate-700">Kode episode</label>
+                  <label htmlFor="discharge-episode-code" className="text-xs font-semibold text-slate-700">Kode pasien (samaran)</label>
                   <input
                     id="discharge-episode-code"
                     className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus:border-[#4b5c2a] focus:ring-2 focus:ring-[#4b5c2a]/15"
@@ -1223,7 +1231,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                     disabled={saving}
                     required
                   />
-                  <small className="text-[11px] text-slate-500">Gunakan kode pseudonim; jangan masukkan nama atau No. RM.</small>
+                  <small className="text-[11px] text-slate-500">Gunakan kode samaran; jangan masukkan nama atau nomor rekam medis.</small>
                 </div>
                 <div className="flex flex-col gap-1">
                   <label htmlFor="discharge-target-unit" className="text-xs font-semibold text-slate-700">Unit/Poli</label>
@@ -1282,7 +1290,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
               <div className="mb-4 flex items-start justify-between gap-3">
                 <div>
                   <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">LAPOR HAMBATAN</span>
-                  <h2 id="discharge-barrier-title" className="text-lg font-bold text-slate-900">Episode {barrierModal.episodeCode}</h2>
+                  <h2 id="discharge-barrier-title" className="text-lg font-bold text-slate-900">Pasien {barrierModal.episodeCode}</h2>
                 </div>
                 <button
                   type="button"
@@ -1351,7 +1359,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
             >
               <div className="mb-4 flex items-start justify-between gap-3">
                 <div>
-                  <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">DETAIL EPISODE</span>
+                  <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">DETAIL PASIEN</span>
                   <div className="mt-0.5 flex flex-wrap items-center gap-2">
                     <h2 id="discharge-detail-title" className="m-0 text-xl font-bold text-slate-900">{detailModal.target?.episode_code}</h2>
                     {detailReadiness && (
@@ -1390,16 +1398,16 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                       <div key={field.key} className="flex min-w-0 flex-col gap-1.5 rounded-xl border border-slate-200 bg-slate-50 p-2.5">
                         <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">{field.label}</span>
                         <strong className={`${getInitialsStatus(detailModal.target?.[field.key])} self-start`}>
-                          {detailModal.target?.[field.key] || 'PENDING'}
+                          {getStatusLabel(detailModal.target?.[field.key] || 'PENDING')}
                         </strong>
                       </div>
                     ))}
                   </div>
 
                   <div className="border-t border-slate-200 pt-3.5">
-                    <h3 className="mb-2.5 text-sm font-bold text-slate-900">Lini Masa</h3>
+                    <h3 className="mb-2.5 text-sm font-bold text-slate-900">Lini Masa &amp; Riwayat Perubahan</h3>
                     {detailTimeline.length === 0 ? (
-                      <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-xs text-slate-500">Belum ada timestamp atau audit untuk episode ini.</div>
+                      <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-xs text-slate-500">Belum ada waktu tercatat atau riwayat perubahan untuk pasien ini.</div>
                     ) : (
                       <ol className="relative flex flex-col gap-3.5 pl-5 before:absolute before:bottom-2 before:left-[5px] before:top-2 before:w-px before:bg-slate-200">
                         {detailTimeline.map((item) => {
@@ -1446,7 +1454,6 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                           >
                             <div className="flex flex-col gap-0.5">
                               <strong className="text-rose-700">{getBarrierLabel(barrier.category)}</strong>
-                              <code className="text-[10px] text-slate-600">{barrier.category}</code>
                             </div>
                             <span className="break-words text-slate-800">{barrier.catatan || 'Tanpa catatan'}</span>
                             <div className="flex flex-row sm:flex-col items-center sm:items-end gap-1.5">

@@ -566,7 +566,7 @@ export default function PelayananPage() {
       if (err.response?.status === 401) return;
       setError(
         !err.response
-          ? 'Gagal terhubung ke server saat menyiapkan export.'
+          ? 'Gagal terhubung ke server saat menyiapkan file ekspor.'
           : err.response.data?.message || 'Gagal mengunduh data pelayanan.'
       );
     }
@@ -632,7 +632,7 @@ export default function PelayananPage() {
       if (err.response?.status === 401) return;
       setHistoryError(
         !err.response
-          ? 'Gagal terhubung ke server saat menyiapkan export.'
+          ? 'Gagal terhubung ke server saat menyiapkan file ekspor.'
           : err.response.data?.message || 'Gagal mengunduh riwayat pelayanan.'
       );
     } finally {
@@ -919,7 +919,7 @@ export default function PelayananPage() {
       <section className="pwa-section-card pelayanan-history-section">
         <div className="pwa-section-header">
           <div>
-            <span className="section-eyebrow">AUDIT DATA</span>
+            <span className="section-eyebrow">RIWAYAT PERUBAHAN</span>
             <h2 className="pwa-section-title">Riwayat Perubahan Pelayanan</h2>
           </div>
           <div className="pelayanan-history-actions">

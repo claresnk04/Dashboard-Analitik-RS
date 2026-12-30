@@ -306,7 +306,7 @@ export default function TempatTidurPage() {
       if (err.response?.status === 401) return;
       setHistoryError(
         !err.response
-          ? 'Gagal terhubung ke server saat menyiapkan export.'
+          ? 'Gagal terhubung ke server saat menyiapkan file ekspor.'
           : err.response.data?.message || 'Gagal mengunduh riwayat tempat tidur.'
       );
     } finally {
@@ -536,7 +536,7 @@ export default function TempatTidurPage() {
                 <th>Tersedia</th>
                 <th>BOR</th>
                 <th>Status</th>
-                <th>Audit Pembaruan</th>
+                <th>Terakhir Diubah</th>
                 {showActionColumn && <th>Aksi</th>}
               </tr>
             </thead>
@@ -628,7 +628,7 @@ export default function TempatTidurPage() {
       <section className="pwa-section-card beds-history-section">
         <div className="pwa-section-header">
           <div>
-            <span className="section-eyebrow">AUDIT DATA</span>
+            <span className="section-eyebrow">RIWAYAT PERUBAHAN</span>
             <h2 className="pwa-section-title">Riwayat Perubahan Tempat Tidur</h2>
           </div>
           <div className="beds-history-actions">
@@ -718,7 +718,7 @@ export default function TempatTidurPage() {
           onPageChange={loadBedHistory}
         />
         <p className="feature-hint beds-history-note">
-          Riwayat mulai tercatat setelah fitur audit diaktifkan.
+          Riwayat mulai tercatat setelah fitur riwayat perubahan diaktifkan.
         </p>
       </section>
 

@@ -1,5 +1,9 @@
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import {
+  getBarrierLabel as getDefaultBarrierLabel,
+  getStatusLabel,
+} from './dischargeLabels';
 import type {
   DischargeParetoItem,
   DischargeStatus,
@@ -67,7 +71,7 @@ function getReadinessLabel(row: DischargeTarget): string {
     row.status_transportasi,
   ];
   if (statuses.some((status) => status === 'BLOCKED')) return 'Terhambat';
-  if (statuses.every((status) => status === 'READY' || status === 'NA')) return 'Siap pulang';
+  if (statuses.every((status) => status === 'READY' || status === 'NA')) return 'Siap Pulang';
   return 'Menunggu';
 }
 
@@ -80,7 +84,7 @@ export function exportDischargePdf({
   readinessSummary,
   targets,
   pareto,
-  getBarrierLabel = (category) => category,
+  getBarrierLabel = getDefaultBarrierLabel,
 }: ExportDischargePdfInput): string {
   const doc = new jsPDF({
     orientation: 'landscape',
@@ -98,18 +102,18 @@ export function exportDischargePdf({
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(15);
   doc.setTextColor(17, 24, 39);
-  doc.text('Laporan Discharge Readiness & Barrier Tracker', marginX, 15);
+  doc.text('Laporan Pelacakan Pasien Pulang', marginX, 15);
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(9.5);
   doc.setTextColor(...TEXT_MUTED_RGB);
   doc.text(
-    `Periode / Target tanggal: ${safeDate}  |  Unit: ${unitLabel}  |  Jendela pulang: ${windowLabel}`,
+    `Tanggal Rencana Pulang: ${safeDate}  |  Unit: ${unitLabel}  |  Waktu Pulang: ${windowLabel}`,
     marginX,
     21
   );
   doc.text(
-    `Last Update: ${formatJakartaDateTime(lastUpdated)} WIB  |  Diunduh: ${formatJakartaDateTime(new Date().toISOString())} WIB  |  Data non-PII`,
+    `Diperbarui: ${formatJakartaDateTime(lastUpdated)} WIB  |  Diunduh: ${formatJakartaDateTime(new Date().toISOString())} WIB  |  Tanpa Data Identitas Pasien`,
     marginX,
     26
   );
@@ -133,12 +137,12 @@ export function exportDischargePdf({
     startY: 38,
     margin: { left: marginX, right: marginX },
     head: [[
-      'Target Pulang',
+      'Rencana Pulang',
       'Siap Pulang',
       'Terhambat',
       'Menunggu',
       'Sudah Keluar',
-      'Median Turnaround',
+      'Rata-rata Durasi Proses',
     ]],
     body: [[
       Number(summary?.total_targets ?? targets.length).toLocaleString('id-ID'),
@@ -170,7 +174,7 @@ export function exportDischargePdf({
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(10.5);
   doc.setTextColor(17, 24, 39);
-  doc.text('Ringkasan Hambatan (Pareto)', marginX, nextY);
+  doc.text('Ringkasan Hambatan Terbanyak', marginX, nextY);
 
   if (pareto.length === 0) {
     doc.setFont('helvetica', 'normal');
@@ -182,10 +186,9 @@ export function exportDischargePdf({
     autoTable(doc, {
       startY: nextY + 2,
       margin: { left: marginX, right: marginX },
-      head: [['Kategori Hambatan', 'Kode', 'Frekuensi', 'Persentase (%)', 'Kumulatif (%)']],
+      head: [['Kategori Hambatan', 'Jumlah', 'Persentase (%)', 'Kumulatif (%)']],
       body: pareto.map((item) => [
         getBarrierLabel(item.category),
-        item.category,
         Number(item.count || 0).toLocaleString('id-ID'),
         `${Number(item.percentage || 0).toFixed(1)}%`,
         `${Number(item.cumulative_percentage || 0).toFixed(1)}%`,
@@ -201,9 +204,9 @@ export function exportDischargePdf({
         textColor: [17, 24, 39],
       },
       columnStyles: {
+        1: { halign: 'right' },
         2: { halign: 'right' },
         3: { halign: 'right' },
-        4: { halign: 'right' },
       },
     });
     nextY = (doc.lastAutoTable?.finalY ?? nextY) + 8;
@@ -218,17 +221,17 @@ export function exportDischargePdf({
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(10.5);
   doc.setTextColor(17, 24, 39);
-  doc.text(`Daftar Episode Pulang (${targets.length})`, marginX, nextY);
+  doc.text(`Daftar Pasien Rencana Pulang (${targets.length})`, marginX, nextY);
 
   autoTable(doc, {
     startY: nextY + 2,
     margin: { left: marginX, right: marginX, bottom: 14 },
     head: [[
-      'Episode',
+      'Kode Pasien',
       'Status',
-      'Visite',
-      'Order',
-      'Jam Keluar',
+      'Visite Dokter',
+      'Instruksi Pulang',
+      'Jam Keluar Aktual',
       'Farmasi',
       'Admin/BPJS',
     ]],
@@ -239,10 +242,10 @@ export function exportDischargePdf({
         formatJakartaDateTime(row.doctor_visit_at),
         formatJakartaDateTime(row.discharge_order_at),
         row.actual_discharge_at ? formatJakartaDateTime(row.actual_discharge_at) : 'Belum keluar',
-        row.status_farmasi || 'PENDING',
-        row.status_admin_bpjs || 'PENDING',
+        getStatusLabel(row.status_farmasi || 'PENDING'),
+        getStatusLabel(row.status_admin_bpjs || 'PENDING'),
       ])
-      : [['Tidak ada target pulang pada periode ini.', '—', '—', '—', '—', '—', '—']],
+      : [['Tidak ada pasien rencana pulang pada tanggal ini.', '—', '—', '—', '—', '—', '—']],
     theme: 'grid',
     headStyles: {
       fillColor: BRAND_RGB,
@@ -276,7 +279,7 @@ export function exportDischargePdf({
     doc.setFontSize(8);
     doc.setTextColor(...TEXT_MUTED_RGB);
     doc.text(
-      'Dashboard Analitik RS — Ringkasan Discharge Tracker (tanpa PII)',
+      'Dashboard Analitik RS — Laporan Pelacakan Pasien Pulang (tanpa data identitas pasien)',
       marginX,
       pageHeight - 6
     );
