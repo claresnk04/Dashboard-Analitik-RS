@@ -309,6 +309,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
   }, [userRole]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [exportingPdf, setExportingPdf] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [createModal, setCreateModal] = useState(false);
@@ -712,8 +713,28 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
       : windowFilter === 'MALAM'
         ? 'Malam (≥ 18:00)'
         : 'Semua waktu';
-  const handlePrintPdf = () => {
-    window.print();
+  const handleExportPdf = async () => {
+    setExportingPdf(true);
+    setError('');
+    try {
+      const { exportDischargePdf } = await import('../utils/exportDischargePdf');
+      const fileName = exportDischargePdf({
+        targetDate,
+        lastUpdated,
+        unitLabel: activeUnitLabel,
+        windowLabel: activeWindowLabel,
+        summary,
+        readinessSummary,
+        targets,
+        pareto,
+        getBarrierLabel,
+      });
+      setNotice(`PDF berhasil diunduh: ${fileName}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal membuat file PDF di browser.');
+    } finally {
+      setExportingPdf(false);
+    }
   };
   const detailReadiness = detailModal?.target ? getReadinessMeta(detailModal.target) : null;
   const printedAtLabel = formatDateTime(new Date().toISOString());
@@ -762,9 +783,14 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
               <Download size={14} />
               Export CSV
             </button>
-            <button type="button" className="btn-outline" onClick={handlePrintPdf} disabled={loading}>
+            <button
+              type="button"
+              className="btn-outline"
+              onClick={handleExportPdf}
+              disabled={loading || exportingPdf || targets.length === 0}
+            >
               <Printer size={14} />
-              Ekspor PDF
+              {exportingPdf ? 'Membuat PDF...' : 'Ekspor PDF'}
             </button>
           </div>
         </div>
