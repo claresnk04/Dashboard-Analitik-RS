@@ -14,6 +14,19 @@ export type NotificationCounts = {
 };
 
 export const NOTIF_PROMPT_KEY = 'rs_notif_prompt_status';
+export const PUSH_SUBSCRIPTION_ROLES = ['manajemen', 'farmasi', 'kasir'] as const;
+
+export function shouldShowNotificationPrompt(role?: string | null): boolean {
+  if (!role || !PUSH_SUBSCRIPTION_ROLES.includes(role as (typeof PUSH_SUBSCRIPTION_ROLES)[number])) {
+    return false;
+  }
+  const status = getNotificationPromptStatus();
+  if (['granted', 'denied', 'dismissed', 'unsupported'].includes(status)) return false;
+  if (typeof window !== 'undefined' && 'Notification' in window) {
+    return Notification.permission !== 'denied';
+  }
+  return true;
+}
 
 export const ALERT_CATEGORY_META = {
   bor: { label: 'TEMPAT TIDUR', route: '/tempat-tidur' },

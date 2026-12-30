@@ -2,6 +2,25 @@ const express = require('express');
 const router = express.Router();
 const db = require('../config/db');
 const { authenticateToken, authorizeRoles } = require('../middleware/auth');
+const { sendCriticalPushNotification } = require('../services/push-notifications');
+
+const DISCHARGE_PUSH_ROLES = ['farmasi', 'kasir'];
+
+function notifyDischargePlan(episodeCode: string) {
+  // Payload non-PII: hanya episode_code (tanpa nama/No. RM/nominal).
+  // Sengaja tidak di-await agar kegagalan/latensi push tidak menghambat respons API.
+  sendCriticalPushNotification(
+    {
+      title: 'Rencana Pulang Baru',
+      body: `Episode ${episodeCode} ditandai rencana pulang. Mohon tindak lanjut Farmasi & Kasir.`,
+      url: '/discharge-tracker',
+      tag: 'rs-discharge-plan',
+    },
+    DISCHARGE_PUSH_ROLES
+  ).catch((err) => {
+    console.error('Gagal mengirim Web Push discharge:', err?.message || err);
+  });
+}
 
 // Helper: tanggal besok di Asia/Jakarta (YYYY-MM-DD)
 function getTomorrowJakarta() {
@@ -69,8 +88,8 @@ const BARRIER_CATEGORIES = [
 // Whitelist field PATCH per role
 const ROLE_FIELD_WHITELIST = {
   farmasi: ['status_farmasi'],
+  kasir: ['status_admin_bpjs'],
   pelayanan_igd: [
-    'status_admin_bpjs',
     'status_lab_penunjang',
     'status_transportasi',
     'doctor_visit_at',
@@ -94,7 +113,7 @@ router.use(authenticateToken);
 // 1. GET /api/discharge/targets?date=YYYY-MM-DD
 router.get(
   '/targets',
-  authorizeRoles('manajemen', 'pelayanan_igd', 'farmasi', 'admin_it'),
+  authorizeRoles('manajemen', 'pelayanan_igd', 'farmasi', 'kasir', 'admin_it'),
   async (req, res, next) => {
     try {
       const targetDate = req.query.date ? String(req.query.date) : getTomorrowJakarta();
@@ -162,7 +181,7 @@ router.get(
 // 2. GET /api/discharge/targets/:id (detail + audit timeline)
 router.get(
   '/targets/:id',
-  authorizeRoles('manajemen', 'pelayanan_igd', 'farmasi', 'admin_it'),
+  authorizeRoles('manajemen', 'pelayanan_igd', 'farmasi', 'kasir', 'admin_it'),
   async (req, res, next) => {
     try {
       const targetId = Number(req.params.id);
@@ -247,7 +266,7 @@ router.post(
        }
 
       const userId = req.user.id_user || req.user.id;
-      const { rows } = await db.query(
+      const [rows] = await db.query(
         `INSERT INTO public.discharge_targets
            (episode_code, target_date, id_poli, doctor_visit_at, created_by, updated_by)
          VALUES ($1, $2, $3, $4, $5, $5)
@@ -255,7 +274,12 @@ router.post(
          [episode_code.trim(), finalDate, id_poli ? Number(id_poli) : null, doctor_visit_at || null, userId]
       );
 
-      res.status(201).json({ data: rows[0] });
+      const created = rows[0];
+      if (created?.doctor_visit_at || created?.discharge_order_at) {
+        notifyDischargePlan(created.episode_code);
+      }
+
+      res.status(201).json({ data: created });
     } catch (err) {
       if (err.code === '23505') {
         return res.status(409).json({
@@ -270,7 +294,7 @@ router.post(
 // 3. PATCH /api/discharge/targets/:id/checklist (Whitelist ketat per role)
 router.patch(
   '/targets/:id/checklist',
-  authorizeRoles('pelayanan_igd', 'farmasi', 'admin_it'),
+  authorizeRoles('pelayanan_igd', 'farmasi', 'kasir', 'admin_it'),
   async (req, res, next) => {
     try {
       const targetId = Number(req.params.id);
@@ -310,23 +334,36 @@ router.patch(
          }
        }
 
+      const updatesMilestone = payloadKeys.includes('doctor_visit_at')
+        || payloadKeys.includes('discharge_order_at');
+      let previousMilestone = null;
+      if (updatesMilestone) {
+        const [existingRows] = await db.query(
+          `SELECT doctor_visit_at, discharge_order_at
+           FROM public.discharge_targets
+           WHERE id_target = $1`,
+          [targetId]
+        );
+        previousMilestone = existingRows[0] || null;
+      }
+
       const setClauses = [];
       const values = [];
       payloadKeys.forEach((field, idx) => {
-        setClauses.push(`${field} = $${idx + 1}`);
+        setClauses.push(`${field} = ${idx + 1}`);
         values.push(req.body[field]);
       });
 
       const userId = req.user.id_user || req.user.id;
       values.push(userId);
-      setClauses.push(`updated_by = $${values.length}`);
+      setClauses.push(`updated_by = ${values.length}`);
       setClauses.push(`updated_at = NOW()`);
 
       values.push(targetId);
-      const { rows } = await db.query(
+      const [rows] = await db.query(
         `UPDATE public.discharge_targets
          SET ${setClauses.join(', ')}
-         WHERE id_target = $${values.length}
+         WHERE id_target = ${values.length}
          RETURNING *`,
         values
       );
@@ -335,7 +372,18 @@ router.patch(
         return res.status(404).json({ error: 'Target discharge tidak ditemukan.' });
       }
 
-      res.json({ data: rows[0] });
+      const updated = rows[0];
+      const hasNewDoctorVisit = payloadKeys.includes('doctor_visit_at')
+        && !previousMilestone?.doctor_visit_at
+        && Boolean(updated.doctor_visit_at);
+      const hasNewDischargeOrder = payloadKeys.includes('discharge_order_at')
+        && !previousMilestone?.discharge_order_at
+        && Boolean(updated.discharge_order_at);
+      if (hasNewDoctorVisit || hasNewDischargeOrder) {
+        notifyDischargePlan(updated.episode_code);
+      }
+
+      res.json({ data: updated });
     } catch (err) {
       next(err);
     }
@@ -345,7 +393,7 @@ router.patch(
 // 4. POST /api/discharge/targets/:id/barriers
 router.post(
   '/targets/:id/barriers',
-  authorizeRoles('pelayanan_igd', 'farmasi', 'admin_it'),
+  authorizeRoles('pelayanan_igd', 'farmasi', 'kasir', 'admin_it'),
   async (req, res, next) => {
     try {
       const targetId = Number(req.params.id);
@@ -362,8 +410,18 @@ router.post(
        if (req.user.role === 'farmasi' && category !== 'PHARMACY_MEDS') {
         return res.status(403).json({
           error: "Role 'farmasi' hanya diizinkan melaporkan kategori PHARMACY_MEDS.",
-         });
-       }
+        });
+      }
+      if (req.user.role === 'kasir' && category !== 'INSURANCE_AUTH') {
+        return res.status(403).json({
+          error: "Role 'kasir' hanya diizinkan melaporkan kategori INSURANCE_AUTH.",
+        });
+      }
+      if (req.user.role === 'pelayanan_igd' && ['PHARMACY_MEDS', 'INSURANCE_AUTH'].includes(category)) {
+        return res.status(403).json({
+          error: "Role 'pelayanan_igd' tidak diizinkan melaporkan kategori PHARMACY_MEDS atau INSURANCE_AUTH.",
+        });
+      }
        if (
          catatan !== undefined
          && catatan !== null
@@ -393,7 +451,7 @@ router.post(
 // 5. GET /api/discharge/kpi?from=YYYY-MM-DD&to=YYYY-MM-DD
 router.get(
   '/kpi',
-  authorizeRoles('manajemen', 'pelayanan_igd', 'admin_it'),
+  authorizeRoles('manajemen', 'pelayanan_igd', 'farmasi', 'kasir', 'admin_it'),
   async (req, res, next) => {
     try {
        const fromDate = req.query.from ? String(req.query.from) : getTodayJakarta();
@@ -507,7 +565,7 @@ router.get(
 // 6. GET /api/discharge/barriers/pareto?from=YYYY-MM-DD&to=YYYY-MM-DD
 router.get(
   '/barriers/pareto',
-  authorizeRoles('manajemen', 'pelayanan_igd', 'farmasi', 'admin_it'),
+  authorizeRoles('manajemen', 'pelayanan_igd', 'farmasi', 'kasir', 'admin_it'),
   async (req, res, next) => {
      try {
        const { from, to } = req.query;

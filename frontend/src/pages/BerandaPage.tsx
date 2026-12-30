@@ -10,7 +10,7 @@ import { useAuth } from '../context/AuthContext';
 import { useNotifications } from '../context/NotificationContext';
 import { DASHBOARD_PERIODS, useDashboard } from '../context/DashboardContext';
 import {
-  getNotificationPromptStatus,
+  shouldShowNotificationPrompt,
   splitAlertMessage,
 } from '../utils/notifications';
 
@@ -32,15 +32,13 @@ export default function BerandaPage() {
   const [periodMenuOpen, setPeriodMenuOpen] = useState(false);
   const periodControlRef = useRef(null);
 
-  const [showNotifPrompt, setShowNotifPrompt] = useState(() => {
-    if (user?.role !== 'manajemen') return false;
-    const status = getNotificationPromptStatus();
-    if (['granted', 'denied', 'dismissed', 'unsupported'].includes(status)) return false;
-    if (typeof window !== 'undefined' && 'Notification' in window) {
-      return Notification.permission !== 'denied';
-    }
-    return true;
-  });
+  const [showNotifPrompt, setShowNotifPrompt] = useState(() => (
+    shouldShowNotificationPrompt(user?.role)
+  ));
+
+  useEffect(() => {
+    setShowNotifPrompt(shouldShowNotificationPrompt(user?.role));
+  }, [user?.role]);
 
   const [ringkasan, setRingkasan] = useState({
     total_pasien: 0,

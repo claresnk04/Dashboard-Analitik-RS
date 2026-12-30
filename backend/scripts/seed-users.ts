@@ -45,6 +45,12 @@ const DEMO_USERS = [
     password: requiredEnv('SEED_ADMIN_PASSWORD'),
     role: 'admin_it',
   },
+  {
+    nama: 'Kasir RS',
+    email: 'kasir@rumahsakit.go.id',
+    password: requiredEnv('SEED_KASIR_PASSWORD'),
+    role: 'kasir',
+  },
 ];
 
 async function seedUsers() {

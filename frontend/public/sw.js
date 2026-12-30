@@ -24,7 +24,7 @@ self.addEventListener('push', (event) => {
   event.waitUntil(
     self.registration.showNotification(payload.title, {
       body: payload.body,
-      tag: 'rs-critical-alert',
+      tag: payload.tag || (payload.url === '/discharge-tracker' ? 'rs-discharge-plan' : 'rs-critical-alert'),
       data: { url: payload.url || '/beranda' },
     })
   );

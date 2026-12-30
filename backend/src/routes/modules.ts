@@ -177,7 +177,7 @@ router.get('/notifikasi', authorizeRoles('manajemen', 'farmasi', 'pelayanan_igd'
   }
 });
 
-router.get('/notifikasi/push-key', authorizeRoles('manajemen'), (_req, res) => {
+router.get('/notifikasi/push-key', authorizeRoles('manajemen', 'farmasi', 'kasir'), (_req, res) => {
   const vapidPublicKey = getPublicKey();
   if (!vapidPublicKey) {
     return res.status(503).json({
@@ -187,7 +187,7 @@ router.get('/notifikasi/push-key', authorizeRoles('manajemen'), (_req, res) => {
   return res.json({ public_key: vapidPublicKey });
 });
 
-router.post('/notifikasi/subscription', authorizeRoles('manajemen'), async (req, res) => {
+router.post('/notifikasi/subscription', authorizeRoles('manajemen', 'farmasi', 'kasir'), async (req, res) => {
   const endpoint = req.body?.endpoint;
   const p256dh = req.body?.keys?.p256dh;
   const auth = req.body?.keys?.auth;
@@ -233,7 +233,7 @@ router.post('/notifikasi/subscription', authorizeRoles('manajemen'), async (req,
   }
 });
 
-router.delete('/notifikasi/subscription', authorizeRoles('manajemen'), async (req, res) => {
+router.delete('/notifikasi/subscription', authorizeRoles('manajemen', 'farmasi', 'kasir'), async (req, res) => {
   const endpoint = req.body?.endpoint;
   if (typeof endpoint !== 'string' || !endpoint) {
     return res.status(400).json({ message: 'Endpoint Web Push tidak valid.' });

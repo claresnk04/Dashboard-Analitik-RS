@@ -17,20 +17,35 @@ function getPublicKey() {
   return publicKey || null;
 }
 
-async function sendCriticalPushNotification(payload) {
+async function sendCriticalPushNotification(
+  payload,
+  targetRoles: string[] = ['manajemen']
+) {
   if (!publicKey || !privateKey) {
     console.warn('Web Push belum dikirim: konfigurasi VAPID belum tersedia.');
     return { sent: 0, failed: 0, warning: 'Konfigurasi VAPID belum tersedia.' };
+  }
+
+  const normalizedRoles = Array.isArray(targetRoles)
+    ? [...new Set(targetRoles.filter((role) => typeof role === 'string' && role.trim() !== ''))]
+    : [];
+  if (normalizedRoles.length === 0) {
+    return { sent: 0, failed: 0, warning: 'Role penerima Web Push belum ditentukan.' };
   }
 
   const [subscriptions] = await db.execute(
     `SELECT ps.id_subscription, ps.endpoint, ps.p256dh, ps.auth
      FROM push_subscriptions ps
      INNER JOIN users u ON u.id_user = ps.id_user
-     WHERE u.role = 'manajemen'`
+     WHERE u.role = ANY(?::text[])`,
+    [normalizedRoles]
   );
   if (subscriptions.length === 0) {
-    return { sent: 0, failed: 0, warning: 'Belum ada perangkat manajemen yang berlangganan.' };
+    return {
+      sent: 0,
+      failed: 0,
+      warning: `Belum ada perangkat (${normalizedRoles.join(', ')}) yang berlangganan.`,
+    };
   }
 
   let sent = 0;

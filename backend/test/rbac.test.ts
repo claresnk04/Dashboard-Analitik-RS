@@ -14,6 +14,7 @@ const {
 
 const ROOT = path.resolve(__dirname, '..');
 const ALL_ROLES = [...VALID_ROLES];
+const NON_KASIR_ROLES = ['manajemen', 'farmasi', 'pelayanan_igd', 'admin_it'];
 
 function runAuthorization(allowedRoles, role) {
   let statusCode = null;
@@ -85,18 +86,18 @@ function getRouteRoles(file, method, routePath) {
 
 const routePolicies = [
   {
-    name: 'Beranda dapat dibaca semua role',
+    name: 'Beranda dapat dibaca semua role operasional non-kasir',
     file: 'beranda.ts',
     method: 'get',
     path: '/',
-    allowed: ALL_ROLES,
+    allowed: NON_KASIR_ROLES,
   },
   {
-    name: 'Daftar unit dapat dibaca semua role',
+    name: 'Daftar unit dapat dibaca semua role operasional non-kasir',
     file: 'modules.ts',
     method: 'get',
     path: '/pelayanan/units',
-    allowed: ALL_ROLES,
+    allowed: NON_KASIR_ROLES,
   },
   {
     name: 'Pelayanan dapat dibaca role non-farmasi',
@@ -173,28 +174,28 @@ const routePolicies = [
     file: 'modules.ts',
     method: 'get',
     path: '/farmasi',
-    allowed: ALL_ROLES,
+    allowed: NON_KASIR_ROLES,
   },
   {
     name: 'Riwayat transaksi Farmasi dapat dibaca semua role terkait',
     file: 'farmasi.ts',
     method: 'get',
     path: '/transaksi',
-    allowed: ALL_ROLES,
+    allowed: NON_KASIR_ROLES,
   },
   {
     name: 'Export riwayat transaksi Farmasi dapat dibaca semua role terkait',
     file: 'farmasi.ts',
     method: 'get',
     path: '/transaksi/export',
-    allowed: ALL_ROLES,
+    allowed: NON_KASIR_ROLES,
   },
   {
     name: 'Audit Farmasi dapat dibaca semua role terkait',
     file: 'farmasi.ts',
     method: 'get',
     path: '/audit',
-    allowed: ALL_ROLES,
+    allowed: NON_KASIR_ROLES,
   },
   {
     name: 'Master Farmasi hanya dapat diedit farmasi/admin IT',
@@ -216,6 +217,76 @@ const routePolicies = [
     method: 'post',
     path: '/farmasi/import',
     allowed: ['farmasi', 'admin_it'],
+  },
+  {
+    name: 'Push key dapat diakses manajemen, farmasi, dan kasir',
+    file: 'modules.ts',
+    method: 'get',
+    path: '/notifikasi/push-key',
+    allowed: ['manajemen', 'farmasi', 'kasir'],
+  },
+  {
+    name: 'Daftar push subscription dapat diakses manajemen, farmasi, dan kasir',
+    file: 'modules.ts',
+    method: 'post',
+    path: '/notifikasi/subscription',
+    allowed: ['manajemen', 'farmasi', 'kasir'],
+  },
+  {
+    name: 'Hapus push subscription dapat diakses manajemen, farmasi, dan kasir',
+    file: 'modules.ts',
+    method: 'delete',
+    path: '/notifikasi/subscription',
+    allowed: ['manajemen', 'farmasi', 'kasir'],
+  },
+  {
+    name: 'Discharge targets dapat dibaca semua role',
+    file: 'dischargeRoutes.ts',
+    method: 'get',
+    path: '/targets',
+    allowed: ['manajemen', 'pelayanan_igd', 'farmasi', 'kasir', 'admin_it'],
+  },
+  {
+    name: 'Discharge target detail dapat dibaca semua role',
+    file: 'dischargeRoutes.ts',
+    method: 'get',
+    path: '/targets/:id',
+    allowed: ['manajemen', 'pelayanan_igd', 'farmasi', 'kasir', 'admin_it'],
+  },
+  {
+    name: 'Discharge target baru hanya dapat dibuat pelayanan_igd/admin_it',
+    file: 'dischargeRoutes.ts',
+    method: 'post',
+    path: '/targets',
+    allowed: ['pelayanan_igd', 'admin_it'],
+  },
+  {
+    name: 'Discharge checklist hanya dapat diubah role operasional',
+    file: 'dischargeRoutes.ts',
+    method: 'patch',
+    path: '/targets/:id/checklist',
+    allowed: ['pelayanan_igd', 'farmasi', 'kasir', 'admin_it'],
+  },
+  {
+    name: 'Discharge barrier hanya dapat dilaporkan role operasional',
+    file: 'dischargeRoutes.ts',
+    method: 'post',
+    path: '/targets/:id/barriers',
+    allowed: ['pelayanan_igd', 'farmasi', 'kasir', 'admin_it'],
+  },
+  {
+    name: 'Discharge KPI dapat dibaca semua role',
+    file: 'dischargeRoutes.ts',
+    method: 'get',
+    path: '/kpi',
+    allowed: ['manajemen', 'pelayanan_igd', 'farmasi', 'kasir', 'admin_it'],
+  },
+  {
+    name: 'Discharge barrier pareto dapat dibaca semua role',
+    file: 'dischargeRoutes.ts',
+    method: 'get',
+    path: '/barriers/pareto',
+    allowed: ['manajemen', 'pelayanan_igd', 'farmasi', 'kasir', 'admin_it'],
   },
 ];
 
@@ -346,6 +417,19 @@ test('Session backend menyimpan hash token dan mendukung pencabutan sesi', () =>
   assert.match(migration, /last_activity TIMESTAMP NOT NULL/);
   assert.match(migration, /expires_at TIMESTAMP NOT NULL/);
   assert.match(migration, /revoked_at TIMESTAMP NULL/);
+});
+
+test('Discharge Tracker membatasi whitelist field dan kategori barrier per role', () => {
+  const source = fs.readFileSync(path.join(ROOT, 'src', 'routes', 'dischargeRoutes.ts'), 'utf8');
+  assert.ok(VALID_ROLES.includes('kasir'));
+  assert.match(source, /farmasi:\s*\[\s*'status_farmasi'\s*\]/);
+  assert.match(source, /kasir:\s*\[\s*'status_admin_bpjs'\s*\]/);
+  const igdWhitelistMatch = source.match(/pelayanan_igd:\s*\[([\s\S]*?)\]/);
+  assert.ok(igdWhitelistMatch);
+  assert.doesNotMatch(igdWhitelistMatch[1], /status_admin_bpjs/);
+  assert.doesNotMatch(igdWhitelistMatch[1], /status_farmasi/);
+  assert.match(source, /req\.user\.role === 'kasir' && category !== 'INSURANCE_AUTH'/);
+  assert.match(source, /req\.user\.role === 'pelayanan_igd' && \['PHARMACY_MEDS', 'INSURANCE_AUTH'\]\.includes\(category\)/);
 });
 
 export {};

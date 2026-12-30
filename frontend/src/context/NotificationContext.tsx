@@ -19,7 +19,8 @@ type NotificationContextValue = {
 const NotificationContext = createContext<NotificationContextValue | null>(null);
 
 export function NotificationProvider({ children }: { children: React.ReactNode }) {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
+  const canViewCriticalAlerts = Boolean(isAuthenticated && user?.role !== 'kasir');
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [items, setItems] = useState<NotificationItem[]>([]);
@@ -30,7 +31,7 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
   const [markingRead, setMarkingRead] = useState(false);
 
   const refreshNotifications = useCallback(async () => {
-    if (!isAuthenticated) {
+    if (!canViewCriticalAlerts) {
       setItems([]);
       setCounts({ semua: 0, kritis: 0, waspada: 0 });
       setUnreadCount(0);
@@ -54,7 +55,7 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
     } finally {
       setLoading(false);
     }
-  }, [isAuthenticated]);
+  }, [canViewCriticalAlerts]);
 
   useEffect(() => {
     refreshNotifications();
@@ -103,7 +104,7 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
   return (
     <NotificationContext.Provider value={value}>
       {children}
-      {isAuthenticated && (
+      {canViewCriticalAlerts && (
         <NotificationModal
           isOpen={isModalOpen}
           onClose={closeModal}

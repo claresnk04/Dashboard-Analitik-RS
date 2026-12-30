@@ -24,9 +24,11 @@ import {
 } from 'chart.js';
 import { Bar, Chart } from 'react-chartjs-2';
 import AppShell from '../components/AppShell';
+import NotificationPermissionBanner from '../components/NotificationPermissionBanner';
 import apiClient from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import useModalAccessibility from '../hooks/useModalAccessibility';
+import { shouldShowNotificationPrompt } from '../utils/notifications';
 import type {
   DischargeAudit,
   DischargeDetail,
@@ -295,6 +297,15 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
   const [summary, setSummary] = useState<DischargeSummary | null>(null);
   const [lastUpdated, setLastUpdated] = useState('');
   const [usingMock, setUsingMock] = useState(false);
+  const [showNotifPrompt, setShowNotifPrompt] = useState(() => (
+    ['farmasi', 'kasir'].includes(userRole) && shouldShowNotificationPrompt(userRole)
+  ));
+
+  useEffect(() => {
+    setShowNotifPrompt(
+      ['farmasi', 'kasir'].includes(userRole) && shouldShowNotificationPrompt(userRole)
+    );
+  }, [userRole]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -754,6 +765,10 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
             </button>
           )}
         </section>
+
+        {showNotifPrompt && (
+          <NotificationPermissionBanner onClose={() => setShowNotifPrompt(false)} />
+        )}
 
         {error && (
           <div className="alert-box alert-box--danger" role="alert">
