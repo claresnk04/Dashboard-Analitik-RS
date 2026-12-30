@@ -63,7 +63,7 @@ export const DISCHARGE_FIELD_LABELS: Record<string, string> = {
 
 export const ROLE_DISPLAY_LABELS: Record<string, string> = {
   admin_it: 'Admin IT',
-  pelayanan_igd: 'Pelayanan & IGD',
+  pelayanan_igd: 'Perawat / Pelayanan',
   farmasi: 'Farmasi',
   kasir: 'Kasir',
   manajemen: 'Manajemen',

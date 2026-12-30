@@ -24,6 +24,7 @@ import {
   getStoredPetugasShift,
   needsPetugasSelection,
 } from '../utils/auth';
+import { getRoleDisplayLabel } from '../utils/dischargeLabels';
 
 type AppShellProps = {
   canEdit: boolean;
@@ -439,7 +440,7 @@ export default function AppShell({
                 </>
               ) : (
                 <>
-                  {user?.nama} &middot; <code>{user?.role}</code>
+                  {user?.nama} &middot; <span>{getRoleDisplayLabel(user?.role)}</span>
                 </>
               )}
             </span>

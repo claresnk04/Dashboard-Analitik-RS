@@ -106,7 +106,7 @@ const ROLE_CONFIG = {
     helper: 'Akses penuh daftar periksa kesiapan dan seluruh kategori hambatan.',
   },
   pelayanan_igd: {
-    label: 'Pelayanan IGD',
+    label: 'Perawat / Pelayanan',
     canEdit: true,
     canCreateTarget: true,
     editableFields: [
@@ -337,6 +337,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
     episode_code: '',
     id_poli: '',
     doctor_visit_at: '',
+    discharge_order_at: '',
   });
   const [barrierModal, setBarrierModal] = useState<{ targetId: number; episodeCode: string } | null>(null);
   const [detailModal, setDetailModal] = useState<DischargeDetail | null>(null);
@@ -522,7 +523,12 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
 
   const openCreateModal = () => {
     if (!roleConfig.canCreateTarget) return;
-    setCreateForm({ episode_code: '', id_poli: unitFilter || '', doctor_visit_at: '' });
+    setCreateForm({
+      episode_code: '',
+      id_poli: unitFilter || '',
+      doctor_visit_at: '',
+      discharge_order_at: '',
+    });
     setCreateModal(true);
   };
 
@@ -538,15 +544,18 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
     setSaving(true);
     setError('');
     try {
+      const doctorVisitAt = toJakartaTimestamp(createForm.doctor_visit_at);
+      const dischargeOrderAt = toJakartaTimestamp(createForm.discharge_order_at);
       const payload = {
         episode_code: episodeCode,
         target_date: targetDate,
         id_poli: createForm.id_poli ? Number(createForm.id_poli) : null,
-        doctor_visit_at: toJakartaTimestamp(createForm.doctor_visit_at),
+        doctor_visit_at: doctorVisitAt,
       };
       let createdTarget: DischargeTarget = {
         id_target: Date.now(),
         ...payload,
+        discharge_order_at: dischargeOrderAt,
         nama_poli: unitOptions.find((item) => String(item.id_poli) === createForm.id_poli)?.nama_poli || null,
         status_admin_bpjs: 'PENDING',
         status_farmasi: 'PENDING',
@@ -557,6 +566,13 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
       if (!usingMock) {
         const { data } = await apiClient.post('/discharge/targets', payload);
         createdTarget = { ...createdTarget, ...(data?.data || {}) };
+        if (dischargeOrderAt && createdTarget.id_target) {
+          const patchRes = await apiClient.patch(
+            `/discharge/targets/${createdTarget.id_target}/checklist`,
+            { discharge_order_at: dischargeOrderAt }
+          );
+          createdTarget = { ...createdTarget, ...(patchRes.data?.data || { discharge_order_at: dischargeOrderAt }) };
+        }
       }
       setTargets((current) => [createdTarget, ...current]);
       setLastUpdated(new Date().toISOString());
@@ -1403,7 +1419,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                   </select>
                 </div>
                 <div className="flex flex-col gap-1">
-                  <label htmlFor="discharge-doctor-visit" className="text-xs font-semibold text-slate-700">Jam visite dokter (opsional)</label>
+                  <label htmlFor="discharge-doctor-visit" className="text-xs font-semibold text-slate-700">Jam Visite (opsional)</label>
                   <input
                     id="discharge-doctor-visit"
                     className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus:border-[#4b5c2a] focus:ring-2 focus:ring-[#4b5c2a]/15"
@@ -1415,6 +1431,22 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                     }))}
                     disabled={saving}
                   />
+                  <small className="text-[11px] text-slate-500">Diisi oleh perawat sesuai instruksi dokter.</small>
+                </div>
+                <div className="flex flex-col gap-1">
+                  <label htmlFor="discharge-order-time" className="text-xs font-semibold text-slate-700">Instruksi Pulang (opsional)</label>
+                  <input
+                    id="discharge-order-time"
+                    className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus:border-[#4b5c2a] focus:ring-2 focus:ring-[#4b5c2a]/15"
+                    type="datetime-local"
+                    value={createForm.discharge_order_at}
+                    onChange={(event) => setCreateForm((current) => ({
+                      ...current,
+                      discharge_order_at: event.target.value,
+                    }))}
+                    disabled={saving}
+                  />
+                  <small className="text-[11px] text-slate-500">Diisi berdasarkan instruksi dokter.</small>
                 </div>
                 <div className="flex items-center justify-end gap-2 pt-2">
                   <button type="button" className={OUTLINE_BTN_CLASS} onClick={() => setCreateModal(false)} disabled={saving}>
