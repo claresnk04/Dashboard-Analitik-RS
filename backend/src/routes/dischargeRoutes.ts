@@ -351,20 +351,29 @@ router.patch(
       const setClauses = [];
       const values = [];
       payloadKeys.forEach((field, idx) => {
-        setClauses.push(`${field} = ${idx + 1}`);
+        setClauses.push(`${field} = $${idx + 1}`);
         values.push(req.body[field]);
       });
 
+      // admin_ready_at selalu diisi oleh backend, bukan dikirim dari frontend.
+      if (payloadKeys.includes('status_admin_bpjs')) {
+        if (req.body.status_admin_bpjs === 'READY') {
+          setClauses.push(`admin_ready_at = COALESCE(admin_ready_at, NOW())`);
+        } else {
+          setClauses.push(`admin_ready_at = NULL`);
+        }
+      }
+
       const userId = req.user.id_user || req.user.id;
       values.push(userId);
-      setClauses.push(`updated_by = ${values.length}`);
+      setClauses.push(`updated_by = $${values.length}`);
       setClauses.push(`updated_at = NOW()`);
 
       values.push(targetId);
       const [rows] = await db.query(
         `UPDATE public.discharge_targets
          SET ${setClauses.join(', ')}
-         WHERE id_target = ${values.length}
+         WHERE id_target = $${values.length}
          RETURNING *`,
         values
       );

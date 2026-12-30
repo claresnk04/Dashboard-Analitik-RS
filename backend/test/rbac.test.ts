@@ -437,6 +437,19 @@ test('Discharge Tracker membatasi whitelist field dan kategori barrier per role'
   );
   assert.match(migration013, /discharge_barriers_category_check/);
   assert.match(migration013, /'LAB_PENDING'/);
+  const migration014 = fs.readFileSync(
+    path.join(ROOT, '..', 'docs', 'database', 'migrations', '014_add_admin_ready_at.sql'),
+    'utf8'
+  );
+  assert.match(migration014, /ADD COLUMN IF NOT EXISTS admin_ready_at TIMESTAMPTZ/i);
+  const whitelistMatch = source.match(/const ROLE_FIELD_WHITELIST = \{([\s\S]*?)\r?\n\};/);
+  assert.ok(whitelistMatch);
+  assert.doesNotMatch(whitelistMatch[1], /admin_ready_at/);
+  assert.match(source, /admin_ready_at = COALESCE\(admin_ready_at, NOW\(\)\)/);
+  assert.match(source, /admin_ready_at = NULL/);
+  assert.match(source, /\$\{field\} = \$\$\{idx \+ 1\}/);
+  assert.match(source, /updated_by = \$\$\{values\.length\}/);
+  assert.match(source, /WHERE id_target = \$\$\{values\.length\}/);
 });
 
 export {};

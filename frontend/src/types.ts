@@ -67,6 +67,7 @@ export type DischargeTarget = {
   status_transportasi: DischargeStatus;
   doctor_visit_at?: string | null;
   discharge_order_at?: string | null;
+  admin_ready_at?: string | null;
   actual_discharge_at?: string | null;
   created_at?: string | null;
   barriers: DischargeBarrier[];
