@@ -73,11 +73,15 @@ const BARRIER_CATEGORIES = [
   { value: 'OTHER', label: 'Lainnya' },
 ];
 const STATUS_CLASS = {
-  READY: 'discharge-status discharge-status--ready',
-  PENDING: 'discharge-status discharge-status--pending',
-  BLOCKED: 'discharge-status discharge-status--blocked',
-  NA: 'discharge-status discharge-status--na',
+  READY: 'inline-flex items-center justify-center rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 whitespace-nowrap',
+  PENDING: 'inline-flex items-center justify-center rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-700 whitespace-nowrap',
+  BLOCKED: 'inline-flex items-center justify-center rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-[11px] font-semibold text-rose-700 whitespace-nowrap',
+  NA: 'inline-flex items-center justify-center rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600 whitespace-nowrap',
 };
+const PRIMARY_BTN_CLASS = 'inline-flex items-center justify-center gap-1.5 bg-[#4b5c2a] text-white hover:bg-[#3e4d23] px-3.5 py-2 rounded-xl text-sm font-semibold whitespace-nowrap transition-colors disabled:opacity-60 disabled:cursor-not-allowed';
+const OUTLINE_BTN_CLASS = 'inline-flex items-center justify-center gap-1.5 border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 px-3.5 py-2 rounded-xl text-sm font-medium whitespace-nowrap transition-colors disabled:opacity-60 disabled:cursor-not-allowed';
+const OUTLINE_BTN_SM_CLASS = 'inline-flex items-center justify-center gap-1 border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 px-2.5 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors disabled:opacity-60 disabled:cursor-not-allowed';
+const CARD_CLASS = 'bg-white rounded-2xl border border-slate-200 p-5 shadow-sm';
 const ROLE_CONFIG = {
   admin_it: {
     label: 'Admin IT',
@@ -235,7 +239,7 @@ function getReadinessMeta(row) {
   if (hasBlocked) {
     return {
       label: 'Terhambat',
-      className: 'discharge-readiness discharge-readiness--blocked',
+      className: 'inline-flex items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-xs font-semibold text-rose-700 whitespace-nowrap',
       icon: CircleAlert,
       completed,
       total: statuses.length,
@@ -244,7 +248,7 @@ function getReadinessMeta(row) {
   if (completed === statuses.length) {
     return {
       label: 'Siap pulang',
-      className: 'discharge-readiness discharge-readiness--ready',
+      className: 'inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 whitespace-nowrap',
       icon: CheckCircle2,
       completed,
       total: statuses.length,
@@ -252,7 +256,7 @@ function getReadinessMeta(row) {
   }
   return {
     label: 'Menunggu',
-    className: 'discharge-readiness discharge-readiness--pending',
+    className: 'inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 whitespace-nowrap',
     icon: Clock3,
     completed,
     total: statuses.length,
@@ -741,51 +745,52 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
 
   return (
     <AppShell canEdit={canEdit} showGlobalFilter={false}>
-      <div className="discharge-page">
-        <header className="discharge-print-header hidden print:block" aria-hidden="true">
-          <h1>Laporan Discharge Readiness &amp; Barrier Tracker</h1>
-          <p>
+      <div className="flex flex-col gap-3.5 min-w-0">
+        <header className="hidden print:block mb-3.5 pb-2.5 border-b-2 border-slate-900" aria-hidden="true">
+          <h1 className="m-0 mb-1 text-lg font-bold text-slate-900">Laporan Discharge Readiness &amp; Barrier Tracker</h1>
+          <p className="m-0.5 text-[11px] text-slate-600">
             Target tanggal: <strong>{targetDate}</strong> · Unit: <strong>{activeUnitLabel}</strong> · Jendela: <strong>{activeWindowLabel}</strong>
           </p>
-          <p>
+          <p className="m-0.5 text-[11px] text-slate-600">
             Dicetak: <strong>{printedAtLabel} WIB</strong> · Last update: <strong>{formatDateTime(lastUpdated)} WIB</strong> · Total: <strong>{targets.length} episode</strong> · Non-PII
           </p>
         </header>
 
-        <div className="page-header discharge-page-header print:hidden">
-          <div>
-            <span className="section-eyebrow">PELAYANAN OPERASIONAL</span>
-            <h2 className="page-title">Discharge Readiness &amp; Barrier Tracker</h2>
-            <p className="page-subtitle">
+        <div className="flex flex-wrap items-end justify-between gap-3 print:hidden">
+          <div className="min-w-0">
+            <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">PELAYANAN OPERASIONAL</span>
+            <h2 className="mt-0.5 text-xl font-bold text-slate-900">Discharge Readiness &amp; Barrier Tracker</h2>
+            <p className="mt-1 text-xs text-slate-500">
               Pantau kesiapan episode pulang menggunakan kode pseudonim tanpa data identitas pasien.
             </p>
           </div>
-          <div className="discharge-header-actions print:hidden">
-            <label className="discharge-date-control">
+          <div className="flex flex-wrap items-end gap-2 print:hidden">
+            <label className="flex flex-col gap-1 text-[11px] font-semibold text-slate-600 flex-1 sm:flex-initial">
               <span>Target tanggal</span>
               <input
                 type="date"
+                className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none focus:border-[#4b5c2a] focus:ring-2 focus:ring-[#4b5c2a]/15"
                 value={targetDate}
                 onChange={(event) => setTargetDate(event.target.value)}
               />
             </label>
             {roleConfig.canCreateTarget && (
-              <button type="button" className="btn-primary discharge-create-button" onClick={openCreateModal}>
+              <button type="button" className={PRIMARY_BTN_CLASS} onClick={openCreateModal}>
                 <Plus size={14} />
                 Target baru
               </button>
             )}
-            <button type="button" className="btn-outline" onClick={loadData} disabled={loading}>
+            <button type="button" className={OUTLINE_BTN_CLASS} onClick={loadData} disabled={loading}>
               <RefreshCw size={14} className={loading ? 'spin' : ''} />
               Muat ulang
             </button>
-            <button type="button" className="btn-outline" onClick={exportCsv} disabled={loading || targets.length === 0}>
+            <button type="button" className={OUTLINE_BTN_CLASS} onClick={exportCsv} disabled={loading || targets.length === 0}>
               <Download size={14} />
               Export CSV
             </button>
             <button
               type="button"
-              className="btn-outline"
+              className={OUTLINE_BTN_CLASS}
               onClick={handleExportPdf}
               disabled={loading || exportingPdf || targets.length === 0}
             >
@@ -795,35 +800,56 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
           </div>
         </div>
 
-        <div className="discharge-meta-row print:hidden">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-slate-500 print:hidden">
           <span>
-            Last update: <strong>{formatDateTime(lastUpdated)}</strong> WIB
+            Last update: <strong className="text-slate-800">{formatDateTime(lastUpdated)}</strong> WIB
           </span>
-          <div className="discharge-meta-actions">
-            <span className="discharge-role-badge">{roleConfig.label}</span>
-            <span className={`discharge-mode-badge${usingMock ? ' is-mock' : ''}`}>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
+              {roleConfig.label}
+            </span>
+            <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
+              usingMock
+                ? 'border-amber-200 bg-amber-50 text-amber-700'
+                : 'border-emerald-200 bg-emerald-50 text-emerald-700'
+            }`}>
               {usingMock ? 'Mode Mock' : 'Data API'}
             </span>
           </div>
         </div>
-        <div className={`discharge-role-helper print:hidden${!canEdit ? ' is-read-only' : ''}`} role="note">
-          <Eye size={14} />
+        <div
+          className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-xs print:hidden ${
+            !canEdit
+              ? 'border-slate-200 bg-slate-50 text-slate-600'
+              : 'border-[#4b5c2a]/20 bg-[#eef3e6] text-[#3f5922]'
+          }`}
+          role="note"
+        >
+          <Eye size={14} className="shrink-0" />
           <span>{roleConfig.helper}</span>
         </div>
 
-        <section className="discharge-filter-bar print:hidden" aria-label="Filter discharge">
-          <label>
+        <section className="flex flex-wrap items-end gap-3 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm print:hidden" aria-label="Filter discharge">
+          <label className="flex min-w-[160px] flex-1 sm:flex-initial flex-col gap-1 text-[11px] font-semibold text-slate-600">
             <span>Unit/Poli</span>
-            <select value={unitFilter} onChange={(event) => setUnitFilter(event.target.value)}>
+            <select
+              className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none focus:border-[#4b5c2a] focus:ring-2 focus:ring-[#4b5c2a]/15"
+              value={unitFilter}
+              onChange={(event) => setUnitFilter(event.target.value)}
+            >
               <option value="">Semua unit</option>
               {unitOptions.map((unit) => (
                 <option key={unit.id_poli} value={unit.id_poli}>{unit.nama_poli}</option>
               ))}
             </select>
           </label>
-          <label>
+          <label className="flex min-w-[180px] flex-1 sm:flex-initial flex-col gap-1 text-[11px] font-semibold text-slate-600">
             <span>Jendela waktu pulang</span>
-            <select value={windowFilter} onChange={(event) => setWindowFilter(event.target.value)}>
+            <select
+              className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none focus:border-[#4b5c2a] focus:ring-2 focus:ring-[#4b5c2a]/15"
+              value={windowFilter}
+              onChange={(event) => setWindowFilter(event.target.value)}
+            >
               <option value="">Semua waktu</option>
               <option value="PAGI">Pagi · &lt; 12:00</option>
               <option value="SIANG_SORE">Siang–sore · 12:00–17:59</option>
@@ -833,7 +859,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
           {(unitFilter || windowFilter) && (
             <button
               type="button"
-              className="btn-outline discharge-filter-reset"
+              className={OUTLINE_BTN_CLASS}
               onClick={() => {
                 setUnitFilter('');
                 setWindowFilter('');
@@ -851,67 +877,67 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
         )}
 
         {error && (
-          <div className="alert-box alert-box--danger" role="alert">
-            <AlertCircle size={16} />
+          <div className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700" role="alert">
+            <AlertCircle size={16} className="shrink-0" />
             <span>{error}</span>
           </div>
         )}
         {notice && (
-          <div className="alert-box discharge-alert--notice" role="status">
-            <ClipboardCheck size={16} />
+          <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-medium text-emerald-700" role="status">
+            <ClipboardCheck size={16} className="shrink-0" />
             <span>{notice}</span>
           </div>
         )}
 
-        <section className="kpi-grid discharge-kpi-grid print:break-inside-avoid" aria-label="Ringkasan discharge">
-          <article className="kpi-card">
-            <span className="kpi-label">Target Pulang</span>
-            <strong className="kpi-value">{loading ? '—' : Number(summary?.total_targets ?? targets.length).toLocaleString('id-ID')}</strong>
-            <span className="kpi-helper">Episode pada tanggal terpilih</span>
+        <section className="grid grid-cols-1 gap-3 min-[421px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-6 print:grid-cols-6 print:break-inside-avoid" aria-label="Ringkasan discharge">
+          <article className={`${CARD_CLASS} flex flex-col gap-1 p-4 print:shadow-none print:break-inside-avoid`}>
+            <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Target Pulang</span>
+            <strong className="text-2xl font-bold text-slate-900">{loading ? '—' : Number(summary?.total_targets ?? targets.length).toLocaleString('id-ID')}</strong>
+            <span className="text-[11px] text-slate-500">Episode pada tanggal terpilih</span>
           </article>
-          <article className="kpi-card">
-            <span className="kpi-label">Siap Pulang</span>
-            <strong className="kpi-value discharge-kpi-value--success">{loading ? '—' : readinessSummary.ready.toLocaleString('id-ID')}</strong>
-            <span className="kpi-helper">Semua checklist selesai</span>
+          <article className={`${CARD_CLASS} flex flex-col gap-1 p-4 print:shadow-none print:break-inside-avoid`}>
+            <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Siap Pulang</span>
+            <strong className="text-2xl font-bold text-emerald-700">{loading ? '—' : readinessSummary.ready.toLocaleString('id-ID')}</strong>
+            <span className="text-[11px] text-slate-500">Semua checklist selesai</span>
           </article>
-          <article className="kpi-card">
-            <span className="kpi-label">Terhambat</span>
-            <strong className="kpi-value discharge-kpi-value--danger">{loading ? '—' : readinessSummary.blocked.toLocaleString('id-ID')}</strong>
-            <span className="kpi-helper">Perlu intervensi segera</span>
+          <article className={`${CARD_CLASS} flex flex-col gap-1 p-4 print:shadow-none print:break-inside-avoid`}>
+            <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Terhambat</span>
+            <strong className="text-2xl font-bold text-rose-700">{loading ? '—' : readinessSummary.blocked.toLocaleString('id-ID')}</strong>
+            <span className="text-[11px] text-slate-500">Perlu intervensi segera</span>
           </article>
-          <article className="kpi-card">
-            <span className="kpi-label">Menunggu</span>
-            <strong className="kpi-value discharge-kpi-value--warning">{loading ? '—' : readinessSummary.pending.toLocaleString('id-ID')}</strong>
-            <span className="kpi-helper">Checklist belum lengkap</span>
+          <article className={`${CARD_CLASS} flex flex-col gap-1 p-4 print:shadow-none print:break-inside-avoid`}>
+            <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Menunggu</span>
+            <strong className="text-2xl font-bold text-amber-700">{loading ? '—' : readinessSummary.pending.toLocaleString('id-ID')}</strong>
+            <span className="text-[11px] text-slate-500">Checklist belum lengkap</span>
           </article>
-          <article className="kpi-card">
-            <span className="kpi-label">Sudah Keluar</span>
-            <strong className="kpi-value">{loading ? '—' : Number(summary?.total_discharged ?? 0).toLocaleString('id-ID')}</strong>
-            <span className="kpi-helper">Memiliki waktu aktual keluar</span>
+          <article className={`${CARD_CLASS} flex flex-col gap-1 p-4 print:shadow-none print:break-inside-avoid`}>
+            <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Sudah Keluar</span>
+            <strong className="text-2xl font-bold text-slate-900">{loading ? '—' : Number(summary?.total_discharged ?? 0).toLocaleString('id-ID')}</strong>
+            <span className="text-[11px] text-slate-500">Memiliki waktu aktual keluar</span>
           </article>
-          <article className="kpi-card">
-            <span className="kpi-label">Median Turnaround</span>
-            <strong className="kpi-value">
+          <article className={`${CARD_CLASS} flex flex-col gap-1 p-4 print:shadow-none print:break-inside-avoid`}>
+            <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Median Turnaround</span>
+            <strong className="text-2xl font-bold text-slate-900">
               {loading || summary?.median_turnaround_minutes === null || summary?.median_turnaround_minutes === undefined
                 ? '—'
                 : `${Number(summary.median_turnaround_minutes).toLocaleString('id-ID')} mnt`}
             </strong>
-            <span className="kpi-helper">Order pulang sampai keluar</span>
+            <span className="text-[11px] text-slate-500">Order pulang sampai keluar</span>
           </article>
         </section>
 
-        <section className="discharge-chart-grid print:break-inside-avoid" aria-label="Analitik discharge">
-          <article className="pwa-section-card discharge-chart-card print:break-inside-avoid">
-            <div className="pwa-section-header">
+        <section className="grid grid-cols-1 gap-3.5 md:grid-cols-2 print:grid-cols-2 print:break-inside-avoid" aria-label="Analitik discharge">
+          <article className={`${CARD_CLASS} print:shadow-none print:break-inside-avoid`}>
+            <div className="mb-3 flex items-center justify-between">
               <div>
-                <span className="section-eyebrow">TIME BUCKET</span>
-                <h2 className="pwa-section-title">Jendela Waktu Pulang</h2>
+                <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">TIME BUCKET</span>
+                <h2 className="text-xl font-bold text-slate-900">Jendela Waktu Pulang</h2>
               </div>
             </div>
             {windows.length === 0 ? (
-              <div className="chart-empty">Belum ada data waktu pulang.</div>
+              <div className="flex h-[220px] items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50 text-xs text-slate-500">Belum ada data waktu pulang.</div>
             ) : (
-              <div className="discharge-chart-frame">
+              <div className="relative h-[220px] w-full">
                 <Bar
                   data={windowChartData}
                   options={{
@@ -924,17 +950,17 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
               </div>
             )}
           </article>
-          <article className="pwa-section-card discharge-chart-card print:break-inside-avoid">
-            <div className="pwa-section-header">
+          <article className={`${CARD_CLASS} print:shadow-none print:break-inside-avoid`}>
+            <div className="mb-3 flex items-center justify-between">
               <div>
-                <span className="section-eyebrow">PARETO</span>
-                <h2 className="pwa-section-title">Hambatan Pemulangan</h2>
+                <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">PARETO</span>
+                <h2 className="text-xl font-bold text-slate-900">Hambatan Pemulangan</h2>
               </div>
             </div>
             {pareto.length === 0 ? (
-              <div className="chart-empty">Belum ada data hambatan.</div>
+              <div className="flex h-[220px] items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50 text-xs text-slate-500">Belum ada data hambatan.</div>
             ) : (
-              <div className="discharge-chart-frame">
+              <div className="relative h-[220px] w-full">
                 <Chart
                   type="bar"
                   data={paretoChartData}
@@ -953,165 +979,170 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
           </article>
         </section>
 
-        <section className="pwa-section-card discharge-table-card">
-          <div className="pwa-section-header discharge-table-header">
+        <section className={`${CARD_CLASS} print:shadow-none print:break-inside-avoid`}>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div>
-              <span className="section-eyebrow">CHECKLIST</span>
-              <h2 className="pwa-section-title">Kesiapan Pulang</h2>
+              <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">CHECKLIST</span>
+              <h2 className="text-xl font-bold text-slate-900">Kesiapan Pulang</h2>
             </div>
-            <span className="table-count">
+            <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">
               {targets.length} episode · {roleConfig.label}
             </span>
           </div>
-          <div className="discharge-readiness-legend" aria-label="Legenda status kesiapan">
-            <span><i className="discharge-legend-dot discharge-legend-dot--ready" /> Siap pulang</span>
-            <span><i className="discharge-legend-dot discharge-legend-dot--pending" /> Menunggu</span>
-            <span><i className="discharge-legend-dot discharge-legend-dot--blocked" /> Terhambat</span>
+          <div className="mb-3 flex flex-wrap items-center gap-3 overflow-x-auto whitespace-nowrap text-xs text-slate-600" aria-label="Legenda status kesiapan">
+            <span className="inline-flex items-center gap-1.5"><i className="inline-block h-2.5 w-2.5 rounded-full bg-emerald-500" /> Siap pulang</span>
+            <span className="inline-flex items-center gap-1.5"><i className="inline-block h-2.5 w-2.5 rounded-full bg-amber-500" /> Menunggu</span>
+            <span className="inline-flex items-center gap-1.5"><i className="inline-block h-2.5 w-2.5 rounded-full bg-rose-500" /> Terhambat</span>
           </div>
-          <div className="discharge-desktop-table">
-          <div className="table-wrap">
-            <table className="data-table discharge-table">
-              <thead>
-                <tr>
-                  <th>Kode Episode</th>
-                  <th>Unit/Poli</th>
-                  <th>Kesiapan</th>
-                  {CHECKLIST_FIELDS.map((field) => <th key={field.key}>{field.label}</th>)}
-                  {MILESTONE_FIELDS.map((field) => <th key={field.key}>{field.label}</th>)}
-                  <th>Hambatan</th>
-                  <th className="print:hidden">Aksi</th>
-                </tr>
-              </thead>
-              <tbody>
-                {loading ? (
-                  <tr><td colSpan={12} className="table-state">Memuat data discharge...</td></tr>
-                ) : targets.length === 0 ? (
-                  <tr><td colSpan={12} className="table-state">Belum ada target pulang pada tanggal ini.</td></tr>
-                ) : (
-                  targets.map((row) => (
-                    <tr key={row.id_target}>
-                      <td className="table-primary-cell discharge-episode-code">
-                        <button
-                          type="button"
-                          className="discharge-episode-button"
-                          onClick={() => openDetail(row)}
-                          aria-label={`Buka detail episode ${row.episode_code}`}
-                        >
-                          {row.episode_code}
-                        </button>
-                      </td>
-                      <td>{row.nama_poli || '—'}</td>
-                      <td>
-                        <span className={getReadinessMeta(row).className}>
-                          {getReadinessMeta(row).label}
-                        </span>
-                      </td>
-                      {CHECKLIST_FIELDS.map((field) => (
-                        <td key={field.key}>
-                          {canEditField(field.key) ? (
-                            <select
-                              className={getInitialsStatus(row[field.key])}
-                              value={row[field.key] || 'PENDING'}
-                              disabled={saving}
-                              onChange={(event) => handleStatusChange(row.id_target, field.key, event.target.value)}
-                            >
-                              {STATUS_OPTIONS.map((status) => <option key={status} value={status}>{status}</option>)}
-                            </select>
-                          ) : (
-                            <span className={getInitialsStatus(row[field.key])}>{row[field.key] || 'PENDING'}</span>
-                          )}
-                        </td>
-                      ))}
-                      {MILESTONE_FIELDS.map((field) => (
-                        <td key={field.key}>
-                          {canEditField(field.key) ? (
-                            <input
-                              type="datetime-local"
-                              className="discharge-datetime-input"
-                              value={toDateTimeLocal(row[field.key])}
-                              disabled={saving}
-                              aria-label={`${field.label} ${row.episode_code}`}
-                              onChange={(event) => handleStatusChange(row.id_target, field.key, event.target.value)}
-                            />
-                          ) : (
-                            <span className="discharge-readonly-time">
-                              {formatDateTime(row[field.key])}
-                            </span>
-                          )}
-                        </td>
-                      ))}
-                      <td>
-                        {row.barriers?.length ? (
-                          <span className="discharge-barrier-summary">
-                            {row.barriers.length} · {getBarrierLabel(row.barriers[0].category)}
-                          </span>
-                        ) : '—'}
-                      </td>
-                      <td className="print:hidden">
-                        <div className="discharge-row-actions">
-                        <button type="button" className="btn-outline btn-small" onClick={() => openDetail(row)}>
-                          <Eye size={13} />
-                          Detail
-                        </button>
-                        {roleConfig.barrierCategories.length > 0 && (
-                          <button type="button" className="btn-outline btn-small" onClick={() => openBarrierModal(row)}>
-                            <Plus size={13} />
-                            Barrier
+          <div className="hidden md:block print:block">
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[980px] border-collapse text-left text-xs print:min-w-0 print:text-[9.5px]">
+                <thead>
+                  <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase tracking-wide text-slate-600">
+                    <th className="px-3 py-2.5">Kode Episode</th>
+                    <th className="px-3 py-2.5">Unit/Poli</th>
+                    <th className="px-3 py-2.5">Kesiapan</th>
+                    {CHECKLIST_FIELDS.map((field) => <th key={field.key} className="px-3 py-2.5">{field.label}</th>)}
+                    {MILESTONE_FIELDS.map((field) => <th key={field.key} className="px-3 py-2.5">{field.label}</th>)}
+                    <th className="px-3 py-2.5">Hambatan</th>
+                    <th className="px-3 py-2.5 print:hidden">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {loading ? (
+                    <tr><td colSpan={12} className="px-3 py-8 text-center text-slate-500">Memuat data discharge...</td></tr>
+                  ) : targets.length === 0 ? (
+                    <tr><td colSpan={12} className="px-3 py-8 text-center text-slate-500">Belum ada target pulang pada tanggal ini.</td></tr>
+                  ) : (
+                    targets.map((row) => (
+                      <tr key={row.id_target} className="hover:bg-slate-50/70">
+                        <td className="px-3 py-2.5 font-semibold">
+                          <button
+                            type="button"
+                            className="border-0 bg-transparent p-0 font-mono text-xs font-bold text-[#4b5c2a] underline-offset-2 hover:underline"
+                            onClick={() => openDetail(row)}
+                            aria-label={`Buka detail episode ${row.episode_code}`}
+                          >
+                            {row.episode_code}
                           </button>
-                        )}
-                        </div>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
+                        </td>
+                        <td className="px-3 py-2.5 text-slate-700">{row.nama_poli || '—'}</td>
+                        <td className="px-3 py-2.5">
+                          <span className={getReadinessMeta(row).className}>
+                            {getReadinessMeta(row).label}
+                          </span>
+                        </td>
+                        {CHECKLIST_FIELDS.map((field) => (
+                          <td key={field.key} className="px-3 py-2.5">
+                            {canEditField(field.key) ? (
+                              <select
+                                className={`${getInitialsStatus(row[field.key])} cursor-pointer outline-none focus:ring-2 focus:ring-[#4b5c2a]/20`}
+                                value={row[field.key] || 'PENDING'}
+                                disabled={saving}
+                                onChange={(event) => handleStatusChange(row.id_target, field.key, event.target.value)}
+                              >
+                                {STATUS_OPTIONS.map((status) => <option key={status} value={status}>{status}</option>)}
+                              </select>
+                            ) : (
+                              <span className={getInitialsStatus(row[field.key])}>{row[field.key] || 'PENDING'}</span>
+                            )}
+                          </td>
+                        ))}
+                        {MILESTONE_FIELDS.map((field) => (
+                          <td key={field.key} className="px-3 py-2.5">
+                            {canEditField(field.key) ? (
+                              <input
+                                type="datetime-local"
+                                className="h-8 rounded-lg border border-slate-200 bg-white px-2 text-[11px] text-slate-800 outline-none focus:border-[#4b5c2a] focus:ring-2 focus:ring-[#4b5c2a]/15"
+                                value={toDateTimeLocal(row[field.key])}
+                                disabled={saving}
+                                aria-label={`${field.label} ${row.episode_code}`}
+                                onChange={(event) => handleStatusChange(row.id_target, field.key, event.target.value)}
+                              />
+                            ) : (
+                              <span className="whitespace-nowrap text-[11px] text-slate-600">
+                                {formatDateTime(row[field.key])}
+                              </span>
+                            )}
+                          </td>
+                        ))}
+                        <td className="px-3 py-2.5">
+                          {row.barriers?.length ? (
+                            <span className="inline-flex items-center rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 text-[11px] font-medium text-rose-700 whitespace-nowrap">
+                              {row.barriers.length} · {getBarrierLabel(row.barriers[0].category)}
+                            </span>
+                          ) : <span className="text-slate-400">—</span>}
+                        </td>
+                        <td className="px-3 py-2.5 print:hidden">
+                          <div className="flex items-center gap-1.5">
+                            <button type="button" className={OUTLINE_BTN_SM_CLASS} onClick={() => openDetail(row)}>
+                              <Eye size={13} />
+                              Detail
+                            </button>
+                            {roleConfig.barrierCategories.length > 0 && (
+                              <button type="button" className={OUTLINE_BTN_SM_CLASS} onClick={() => openBarrierModal(row)}>
+                                <Plus size={13} />
+                                Barrier
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
-          </div>
-          <div className="discharge-mobile-list print:hidden">
+          <div className="block md:hidden print:hidden space-y-3">
             {loading ? (
-              <div className="discharge-mobile-state">Memuat data discharge...</div>
+              <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-6 text-center text-xs text-slate-500">Memuat data discharge...</div>
             ) : targets.length === 0 ? (
-              <div className="discharge-mobile-state">Belum ada target pulang pada tanggal ini.</div>
+              <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-6 text-center text-xs text-slate-500">Belum ada target pulang pada tanggal ini.</div>
             ) : (
               targets.map((row) => {
                 const readiness = getReadinessMeta(row);
                 const ReadinessIcon = readiness.icon;
+                const progressColor = readiness.label === 'Terhambat'
+                  ? 'bg-rose-500'
+                  : readiness.label === 'Siap pulang'
+                    ? 'bg-emerald-500'
+                    : 'bg-amber-500';
                 return (
-                  <article className="discharge-episode-card" key={`mobile-${row.id_target}`}>
-                    <div className="discharge-episode-card-header">
-                      <div>
+                  <article className="rounded-2xl border border-slate-200 bg-slate-50/50 p-4 space-y-3" key={`mobile-${row.id_target}`}>
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex flex-col gap-0.5 min-w-0">
                         <button
                           type="button"
-                          className="discharge-episode-button"
+                          className="self-start border-0 bg-transparent p-0 font-mono text-sm font-bold text-[#4b5c2a] underline-offset-2 hover:underline"
                           onClick={() => openDetail(row)}
                           aria-label={`Buka detail episode ${row.episode_code}`}
                         >
                           {row.episode_code}
                         </button>
-                        <span className="discharge-episode-unit">{row.nama_poli || 'Unit belum ditentukan'}</span>
+                        <span className="text-xs text-slate-500">{row.nama_poli || 'Unit belum ditentukan'}</span>
                       </div>
                       <span className={readiness.className}>
                         <ReadinessIcon size={13} />
                         {readiness.label}
                       </span>
                     </div>
-                    <div className="discharge-progress-row">
-                      <div className="discharge-progress-track">
+                    <div className="flex items-center gap-2 text-[11px] font-medium text-slate-600">
+                      <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-200">
                         <span
-                          className={`discharge-progress-fill discharge-progress-fill--${readiness.label === 'Terhambat' ? 'blocked' : readiness.label === 'Siap pulang' ? 'ready' : 'pending'}`}
+                          className={`block h-full rounded-full transition-all ${progressColor}`}
                           style={{ width: `${(readiness.completed / readiness.total) * 100}%` }}
                         />
                       </div>
-                      <span>{readiness.completed}/{readiness.total} checklist</span>
+                      <span className="whitespace-nowrap">{readiness.completed}/{readiness.total} checklist</span>
                     </div>
-                    <div className="discharge-mobile-status-grid">
+                    <div className="grid grid-cols-2 gap-2">
                       {CHECKLIST_FIELDS.map((field) => (
-                        <div key={field.key} className="discharge-mobile-status">
-                          <span>{field.label}</span>
+                        <div key={field.key} className="flex flex-col gap-1 rounded-xl border border-slate-200 bg-white p-2">
+                          <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">{field.label}</span>
                           {canEditField(field.key) ? (
                             <select
-                              className={getInitialsStatus(row[field.key])}
+                              className={`${getInitialsStatus(row[field.key])} w-full cursor-pointer outline-none`}
                               value={row[field.key] || 'PENDING'}
                               disabled={saving}
                               onChange={(event) => handleStatusChange(row.id_target, field.key, event.target.value)}
@@ -1120,26 +1151,26 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                               {STATUS_OPTIONS.map((status) => <option key={status} value={status}>{status}</option>)}
                             </select>
                           ) : (
-                            <strong className={getInitialsStatus(row[field.key])}>{row[field.key] || 'PENDING'}</strong>
+                            <strong className={`${getInitialsStatus(row[field.key])} self-start`}>{row[field.key] || 'PENDING'}</strong>
                           )}
                         </div>
                       ))}
                     </div>
-                    <div className="discharge-mobile-barrier">
-                      <span>Hambatan</span>
-                      <strong>
+                    <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs">
+                      <span className="font-semibold text-slate-500">Hambatan</span>
+                      <strong className="text-right text-slate-800">
                         {row.barriers?.length
                           ? `${row.barriers.length} · ${getBarrierLabel(row.barriers[0].category)}`
                           : 'Tidak ada hambatan'}
                       </strong>
                     </div>
-                    <div className="discharge-mobile-actions">
-                      <button type="button" className="btn-outline btn-small" onClick={() => openDetail(row)}>
+                    <div className="flex items-center gap-2">
+                      <button type="button" className={`${OUTLINE_BTN_SM_CLASS} flex-1`} onClick={() => openDetail(row)}>
                         <Eye size={13} />
                         Detail
                       </button>
                       {roleConfig.barrierCategories.length > 0 && (
-                        <button type="button" className="btn-outline btn-small" onClick={() => openBarrierModal(row)}>
+                        <button type="button" className={`${OUTLINE_BTN_SM_CLASS} flex-1`} onClick={() => openBarrierModal(row)}>
                           <Plus size={13} />
                           Lapor barrier
                         </button>
@@ -1153,22 +1184,22 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
         </section>
 
         {createModal && (
-          <div className="modal-backdrop print:hidden" role="presentation">
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 overflow-y-auto print:hidden" role="presentation">
             <div
-              className="modal-card discharge-barrier-modal"
+              className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-xl"
               role="dialog"
               aria-modal="true"
               aria-labelledby="discharge-create-title"
               ref={createModalRef}
             >
-              <div className="modal-card-header">
+              <div className="mb-4 flex items-start justify-between gap-3">
                 <div>
-                  <span className="section-eyebrow">TARGET BARU</span>
-                  <h2 id="discharge-create-title">Buat target pulang</h2>
+                  <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">TARGET BARU</span>
+                  <h2 id="discharge-create-title" className="text-lg font-bold text-slate-900">Buat target pulang</h2>
                 </div>
                 <button
                   type="button"
-                  className="icon-button"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-900"
                   onClick={() => setCreateModal(false)}
                   disabled={saving}
                   aria-label="Tutup modal target baru"
@@ -1176,12 +1207,12 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                   <X size={18} />
                 </button>
               </div>
-              <form onSubmit={submitCreateTarget}>
-                <div className="form-group">
-                  <label htmlFor="discharge-episode-code">Kode episode</label>
+              <form onSubmit={submitCreateTarget} className="space-y-3.5">
+                <div className="flex flex-col gap-1">
+                  <label htmlFor="discharge-episode-code" className="text-xs font-semibold text-slate-700">Kode episode</label>
                   <input
                     id="discharge-episode-code"
-                    className="discharge-form-input"
+                    className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus:border-[#4b5c2a] focus:ring-2 focus:ring-[#4b5c2a]/15"
                     value={createForm.episode_code}
                     maxLength={64}
                     placeholder="Contoh: EP-2026-004"
@@ -1192,12 +1223,13 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                     disabled={saving}
                     required
                   />
-                  <small className="form-hint">Gunakan kode pseudonim; jangan masukkan nama atau No. RM.</small>
+                  <small className="text-[11px] text-slate-500">Gunakan kode pseudonim; jangan masukkan nama atau No. RM.</small>
                 </div>
-                <div className="form-group">
-                  <label htmlFor="discharge-target-unit">Unit/Poli</label>
+                <div className="flex flex-col gap-1">
+                  <label htmlFor="discharge-target-unit" className="text-xs font-semibold text-slate-700">Unit/Poli</label>
                   <select
                     id="discharge-target-unit"
+                    className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus:border-[#4b5c2a] focus:ring-2 focus:ring-[#4b5c2a]/15"
                     value={createForm.id_poli}
                     onChange={(event) => setCreateForm((current) => ({
                       ...current,
@@ -1211,11 +1243,11 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                     ))}
                   </select>
                 </div>
-                <div className="form-group">
-                  <label htmlFor="discharge-doctor-visit">Jam visite dokter (opsional)</label>
+                <div className="flex flex-col gap-1">
+                  <label htmlFor="discharge-doctor-visit" className="text-xs font-semibold text-slate-700">Jam visite dokter (opsional)</label>
                   <input
                     id="discharge-doctor-visit"
-                    className="discharge-form-input"
+                    className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus:border-[#4b5c2a] focus:ring-2 focus:ring-[#4b5c2a]/15"
                     type="datetime-local"
                     value={createForm.doctor_visit_at}
                     onChange={(event) => setCreateForm((current) => ({
@@ -1225,11 +1257,11 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                     disabled={saving}
                   />
                 </div>
-                <div className="modal-card-actions">
-                  <button type="button" className="btn-outline" onClick={() => setCreateModal(false)} disabled={saving}>
+                <div className="flex items-center justify-end gap-2 pt-2">
+                  <button type="button" className={OUTLINE_BTN_CLASS} onClick={() => setCreateModal(false)} disabled={saving}>
                     Batal
                   </button>
-                  <button type="submit" className="btn-primary" disabled={saving}>
+                  <button type="submit" className={PRIMARY_BTN_CLASS} disabled={saving}>
                     {saving ? 'Menyimpan...' : 'Simpan target'}
                   </button>
                 </div>
@@ -1239,28 +1271,35 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
         )}
 
         {barrierModal && (
-          <div className="modal-backdrop print:hidden" role="presentation">
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 overflow-y-auto print:hidden" role="presentation">
             <div
-              className="modal-card discharge-barrier-modal"
+              className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-xl"
               role="dialog"
               aria-modal="true"
               aria-labelledby="discharge-barrier-title"
               ref={modalRef}
             >
-              <div className="modal-card-header">
+              <div className="mb-4 flex items-start justify-between gap-3">
                 <div>
-                  <span className="section-eyebrow">LAPOR HAMBATAN</span>
-                  <h2 id="discharge-barrier-title">Episode {barrierModal.episodeCode}</h2>
+                  <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">LAPOR HAMBATAN</span>
+                  <h2 id="discharge-barrier-title" className="text-lg font-bold text-slate-900">Episode {barrierModal.episodeCode}</h2>
                 </div>
-                <button type="button" className="icon-button" onClick={() => setBarrierModal(null)} disabled={saving} aria-label="Tutup modal">
+                <button
+                  type="button"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-900"
+                  onClick={() => setBarrierModal(null)}
+                  disabled={saving}
+                  aria-label="Tutup modal"
+                >
                   <X size={18} />
                 </button>
               </div>
-              <form onSubmit={submitBarrier}>
-                <div className="form-group">
-                  <label htmlFor="barrier-category">Kategori</label>
+              <form onSubmit={submitBarrier} className="space-y-3.5">
+                <div className="flex flex-col gap-1">
+                  <label htmlFor="barrier-category" className="text-xs font-semibold text-slate-700">Kategori</label>
                   <select
                     id="barrier-category"
+                    className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus:border-[#4b5c2a] focus:ring-2 focus:ring-[#4b5c2a]/15 disabled:bg-slate-100"
                     value={barrierCategory}
                     onChange={(event) => setBarrierCategory(event.target.value)}
                     disabled={saving || availableCategories.length <= 1}
@@ -1270,20 +1309,21 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                     ))}
                   </select>
                 </div>
-                <div className="form-group">
-                  <label htmlFor="barrier-note">Catatan singkat</label>
+                <div className="flex flex-col gap-1">
+                  <label htmlFor="barrier-note" className="text-xs font-semibold text-slate-700">Catatan singkat</label>
                   <textarea
                     id="barrier-note"
                     rows={4}
                     maxLength={500}
+                    className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-[#4b5c2a] focus:ring-2 focus:ring-[#4b5c2a]/15"
                     value={barrierNote}
                     onChange={(event) => setBarrierNote(event.target.value)}
                     placeholder="Tanpa nama pasien, NIK, atau nomor rekam medis."
                   />
                 </div>
-                <div className="modal-card-actions">
-                  <button type="button" className="btn-outline" onClick={() => setBarrierModal(null)} disabled={saving}>Batal</button>
-                  <button type="submit" className="btn-primary" disabled={saving}>
+                <div className="flex items-center justify-end gap-2 pt-2">
+                  <button type="button" className={OUTLINE_BTN_CLASS} onClick={() => setBarrierModal(null)} disabled={saving}>Batal</button>
+                  <button type="submit" className={PRIMARY_BTN_CLASS} disabled={saving}>
                     {saving ? 'Menyimpan...' : 'Simpan Hambatan'}
                   </button>
                 </div>
@@ -1294,7 +1334,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
 
         {detailModal && (
           <div
-            className="modal-backdrop print:hidden"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 print:hidden"
             role="presentation"
             onClick={(event) => {
               if (event.target === event.currentTarget && !detailLoading) {
@@ -1303,30 +1343,30 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
             }}
           >
             <div
-              className="modal-card discharge-detail-modal max-h-[85vh] overflow-y-auto"
+              className="w-full max-w-[650px] max-h-[85vh] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-xl"
               role="dialog"
               aria-modal="true"
               aria-labelledby="discharge-detail-title"
               ref={detailModalRef}
             >
-              <div className="modal-card-header">
+              <div className="mb-4 flex items-start justify-between gap-3">
                 <div>
-                  <span className="section-eyebrow">DETAIL EPISODE</span>
-                  <div className="discharge-detail-title-row">
-                    <h2 id="discharge-detail-title">{detailModal.target?.episode_code}</h2>
+                  <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">DETAIL EPISODE</span>
+                  <div className="mt-0.5 flex flex-wrap items-center gap-2">
+                    <h2 id="discharge-detail-title" className="m-0 text-xl font-bold text-slate-900">{detailModal.target?.episode_code}</h2>
                     {detailReadiness && (
                       <span className={detailReadiness.className}>
                         {detailReadiness.label}
                       </span>
                     )}
                   </div>
-                  <p className="discharge-detail-subtitle">
+                  <p className="mt-1 text-xs text-slate-500">
                     {detailModal.target?.nama_poli || 'Unit belum ditentukan'} · target {targetDate}
                   </p>
                 </div>
                 <button
                   type="button"
-                  className="icon-button"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-900"
                   onClick={() => setDetailModal(null)}
                   disabled={detailLoading}
                   aria-label="Tutup detail episode"
@@ -1336,69 +1376,84 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
               </div>
 
               {detailError && (
-                <div className="alert-box alert-box--danger" role="alert">
-                  <AlertCircle size={16} />
+                <div className="mb-4 flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700" role="alert">
+                  <AlertCircle size={16} className="shrink-0" />
                   <span>{detailError}</span>
                 </div>
               )}
               {detailLoading ? (
-                <div className="table-state">Memuat lini masa episode...</div>
+                <div className="py-8 text-center text-xs text-slate-500">Memuat lini masa episode...</div>
               ) : (
                 <>
-                  <div className="discharge-detail-status-grid">
+                  <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
                     {CHECKLIST_FIELDS.map((field) => (
-                      <div key={field.key} className="discharge-detail-status">
-                        <span>{field.label}</span>
-                        <strong className={getInitialsStatus(detailModal.target?.[field.key])}>
+                      <div key={field.key} className="flex min-w-0 flex-col gap-1.5 rounded-xl border border-slate-200 bg-slate-50 p-2.5">
+                        <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">{field.label}</span>
+                        <strong className={`${getInitialsStatus(detailModal.target?.[field.key])} self-start`}>
                           {detailModal.target?.[field.key] || 'PENDING'}
                         </strong>
                       </div>
                     ))}
                   </div>
 
-                  <div className="discharge-timeline-section">
-                    <h3>Lini Masa</h3>
+                  <div className="border-t border-slate-200 pt-3.5">
+                    <h3 className="mb-2.5 text-sm font-bold text-slate-900">Lini Masa</h3>
                     {detailTimeline.length === 0 ? (
-                      <div className="chart-empty">Belum ada timestamp atau audit untuk episode ini.</div>
+                      <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-xs text-slate-500">Belum ada timestamp atau audit untuk episode ini.</div>
                     ) : (
-                      <ol className="discharge-timeline">
-                        {detailTimeline.map((item) => (
-                          <li key={item.key} className={`discharge-timeline-item discharge-timeline-item--${item.type}`}>
-                            <span className="discharge-timeline-dot" aria-hidden="true" />
-                            <div>
-                              <div className="discharge-timeline-label-row">
-                                <strong>{item.label}</strong>
+                      <ol className="relative flex flex-col gap-3.5 pl-5 before:absolute before:bottom-2 before:left-[5px] before:top-2 before:w-px before:bg-slate-200">
+                        {detailTimeline.map((item) => {
+                          const dotClass = item.type === 'pending'
+                            ? 'border-slate-400 bg-white'
+                            : item.type === 'audit'
+                              ? 'border-sky-600 bg-sky-600'
+                              : 'border-emerald-600 bg-emerald-600';
+                          return (
+                            <li key={item.key} className="relative flex flex-col gap-0.5">
+                              <span
+                                className={`absolute -left-5 top-1 h-2.5 w-2.5 rounded-full border-2 ${dotClass}`}
+                                aria-hidden="true"
+                              />
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <strong className="text-xs font-semibold text-slate-900">{item.label}</strong>
                                 {item.badge && (
-                                  <span className="discharge-timeline-badge">{item.badge}</span>
+                                  <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700">
+                                    {item.badge}
+                                  </span>
                                 )}
                               </div>
-                              <span>
+                              <span className="text-[11px] text-slate-500">
                                 {item.timestamp ? `${formatDateTime(item.timestamp)} WIB` : 'Menunggu pencatatan'}
                               </span>
-                              {item.meta && <small>{item.meta}</small>}
-                            </div>
-                          </li>
-                        ))}
+                              {item.meta && <small className="text-[11px] text-slate-500">{item.meta}</small>}
+                            </li>
+                          );
+                        })}
                       </ol>
                     )}
                   </div>
 
-                  <div className="discharge-detail-barriers">
-                    <h3>Hambatan</h3>
+                  <div className="mt-4 border-t border-slate-200 pt-3.5">
+                    <h3 className="mb-2.5 text-sm font-bold text-slate-900">Hambatan</h3>
                     {(detailModal.barriers || []).length === 0 ? (
-                      <p className="feature-hint">Belum ada hambatan yang dilaporkan.</p>
+                      <p className="text-xs text-slate-500">Belum ada hambatan yang dilaporkan.</p>
                     ) : (
-                      <ul>
+                      <ul className="space-y-2">
                         {detailModal.barriers.map((barrier) => (
-                          <li key={barrier.id_barrier}>
-                            <div className="discharge-barrier-meta">
-                              <strong>{getBarrierLabel(barrier.category)}</strong>
-                              <code className="discharge-barrier-code">{barrier.category}</code>
+                          <li
+                            key={barrier.id_barrier}
+                            className="grid grid-cols-1 gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs sm:grid-cols-[minmax(130px,0.8fr)_minmax(0,1.4fr)_auto] sm:items-center"
+                          >
+                            <div className="flex flex-col gap-0.5">
+                              <strong className="text-rose-700">{getBarrierLabel(barrier.category)}</strong>
+                              <code className="text-[10px] text-slate-600">{barrier.category}</code>
                             </div>
-                            <span>{barrier.catatan || 'Tanpa catatan'}</span>
-                            <div className="discharge-barrier-right">
-                              <span className="discharge-barrier-status">Aktif</span>
-                              <small>{formatDateTime(barrier.reported_at)} WIB</small>
+                            <span className="break-words text-slate-800">{barrier.catatan || 'Tanpa catatan'}</span>
+                            <div className="flex flex-row sm:flex-col items-center sm:items-end gap-1.5">
+                              <span className="inline-flex items-center rounded-full border border-rose-200 bg-white px-2 py-0.5 text-[10px] font-semibold text-rose-700">
+                                Aktif
+                              </span>
+                              <small className="whitespace-nowrap text-[11px] text-slate-500">{formatDateTime(barrier.reported_at)} WIB</small>
                             </div>
                           </li>
                         ))}
@@ -1406,10 +1461,10 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                     )}
                   </div>
 
-                  <div className="modal-card-actions discharge-detail-footer">
+                  <div className="mt-5 flex items-center justify-end gap-2 border-t border-slate-200 pt-3.5">
                     <button
                       type="button"
-                      className="btn-outline"
+                      className={OUTLINE_BTN_CLASS}
                       onClick={() => setDetailModal(null)}
                       disabled={detailLoading}
                     >
@@ -1418,7 +1473,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                     {roleConfig.barrierCategories.length > 0 && detailModal.target && (
                       <button
                         type="button"
-                        className="btn-primary"
+                        className={PRIMARY_BTN_CLASS}
                         onClick={() => {
                           const targetRow = detailModal.target;
                           setDetailModal(null);
