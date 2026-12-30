@@ -40,6 +40,7 @@ import {
   getRoleDisplayLabel,
   getStatusLabel,
   isHiddenBarrierCategory,
+  needsLabCheck,
 } from '../utils/dischargeLabels';
 import type { ExportDischargeFormat } from '../utils/exportDischargeFiles';
 import { shouldShowNotificationPrompt } from '../utils/notifications';
@@ -309,6 +310,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
   const [targetDate, setTargetDate] = useState(getJakartaDate(1));
   const [unitFilter, setUnitFilter] = useState('');
   const [windowFilter, setWindowFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
   const [unitOptions, setUnitOptions] = useState<{ id_poli: number; nama_poli: string }[]>([]);
   const [targets, setTargets] = useState<DischargeTarget[]>([]);
   const [windows, setWindows] = useState<DischargeWindow[]>([]);
@@ -714,6 +716,12 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
   }), [pareto]);
 
   const availableCategories = roleConfig.barrierCategories;
+  const displayedTargets = useMemo(() => (
+    statusFilter
+      ? targets.filter((row) => getOverallStatus(row) === statusFilter)
+      : targets
+  ), [statusFilter, targets]);
+
   const readinessSummary = useMemo(() => targets.reduce((summaryValue, row) => {
     const status = getOverallStatus(row);
     if (status === 'DISCHARGED') summaryValue.discharged += 1;
@@ -791,7 +799,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
         windowLabel: activeWindowLabel,
         summary,
         readinessSummary,
-        targets,
+        targets: displayedTargets,
         pareto,
         getBarrierLabel,
       };
@@ -865,7 +873,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                 type="button"
                 className={OUTLINE_BTN_CLASS}
                 onClick={() => setExportMenuOpen((open) => !open)}
-                disabled={loading || Boolean(exportingFormat) || targets.length === 0}
+                disabled={loading || Boolean(exportingFormat) || displayedTargets.length === 0}
                 aria-haspopup="menu"
                 aria-expanded={exportMenuOpen}
               >
@@ -989,13 +997,28 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
               <option value="MALAM">Malam · ≥ 18:00</option>
             </select>
           </label>
-          {(unitFilter || windowFilter) && (
+          <label className="flex min-w-[180px] flex-1 sm:flex-initial flex-col gap-1 text-[11px] font-semibold text-slate-600">
+            <span>Status Pulang</span>
+            <select
+              className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none focus:border-[#4b5c2a] focus:ring-2 focus:ring-[#4b5c2a]/15"
+              value={statusFilter}
+              onChange={(event) => setStatusFilter(event.target.value)}
+            >
+              <option value="">Semua status</option>
+              <option value="PENDING">Menunggu</option>
+              <option value="BLOCKED">Terhambat</option>
+              <option value="READY">Siap Pulang</option>
+              <option value="DISCHARGED">Sudah Pulang</option>
+            </select>
+          </label>
+          {(unitFilter || windowFilter || statusFilter) && (
             <button
               type="button"
               className={OUTLINE_BTN_CLASS}
               onClick={() => {
                 setUnitFilter('');
                 setWindowFilter('');
+                setStatusFilter('');
               }}
             >
               Reset filter
@@ -1119,7 +1142,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
               <h2 className="text-xl font-bold text-slate-900">Kesiapan Pulang</h2>
             </div>
             <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">
-              {targets.length} pasien · {roleConfig.label}
+              {displayedTargets.length} pasien · {roleConfig.label}
             </span>
           </div>
           <div className="mb-3 flex flex-wrap items-center gap-3 overflow-x-auto whitespace-nowrap text-xs text-slate-600" aria-label="Legenda status kesiapan">
@@ -1145,10 +1168,10 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                 <tbody className="divide-y divide-slate-100">
                   {loading ? (
                     <tr><td colSpan={11} className="px-3 py-8 text-center text-slate-500">Memuat data pasien pulang...</td></tr>
-                  ) : targets.length === 0 ? (
-                    <tr><td colSpan={11} className="px-3 py-8 text-center text-slate-500">Belum ada pasien rencana pulang pada tanggal ini.</td></tr>
+                  ) : displayedTargets.length === 0 ? (
+                    <tr><td colSpan={11} className="px-3 py-8 text-center text-slate-500">Belum ada pasien yang sesuai filter pada tanggal ini.</td></tr>
                   ) : (
-                    targets.map((row) => (
+                    displayedTargets.map((row) => (
                       <tr key={row.id_target} className="hover:bg-slate-50/70">
                         <td className="px-3 py-2.5 font-semibold">
                           <button
@@ -1162,9 +1185,16 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                         </td>
                         <td className="px-3 py-2.5 text-slate-700">{row.nama_poli || '—'}</td>
                         <td className="px-3 py-2.5">
-                          <span className={getReadinessMeta(row).className}>
-                            {getReadinessMeta(row).label}
-                          </span>
+                          <div className="flex flex-col items-start gap-1">
+                            <span className={getReadinessMeta(row).className}>
+                              {getReadinessMeta(row).label}
+                            </span>
+                            {needsLabCheck(row) && (
+                              <span className="whitespace-nowrap text-[10px] font-medium text-amber-700">
+                                Cek hasil lab
+                              </span>
+                            )}
+                          </div>
                         </td>
                         {CHECKLIST_FIELDS.map((field) => (
                           <td key={field.key} className="px-3 py-2.5">
@@ -1254,10 +1284,10 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
           <div className="block md:hidden print:hidden space-y-3">
             {loading ? (
               <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-6 text-center text-xs text-slate-500">Memuat data pasien pulang...</div>
-            ) : targets.length === 0 ? (
-              <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-6 text-center text-xs text-slate-500">Belum ada pasien rencana pulang pada tanggal ini.</div>
+            ) : displayedTargets.length === 0 ? (
+              <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-6 text-center text-xs text-slate-500">Belum ada pasien yang sesuai filter pada tanggal ini.</div>
             ) : (
-              targets.map((row) => {
+              displayedTargets.map((row) => {
                 const readiness = getReadinessMeta(row);
                 const ReadinessIcon = readiness.icon;
                 const progressColor = readiness.status === 'DISCHARGED'
@@ -1281,10 +1311,17 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                         </button>
                         <span className="text-xs text-slate-500">{row.nama_poli || 'Unit belum ditentukan'}</span>
                       </div>
-                      <span className={readiness.className}>
-                        <ReadinessIcon size={13} />
-                        {readiness.label}
-                      </span>
+                      <div className="flex flex-col items-end gap-1">
+                        <span className={readiness.className}>
+                          <ReadinessIcon size={13} />
+                          {readiness.label}
+                        </span>
+                        {needsLabCheck(row) && (
+                          <span className="whitespace-nowrap text-[10px] font-medium text-amber-700">
+                            Cek hasil lab
+                          </span>
+                        )}
+                      </div>
                     </div>
                     <div className="flex items-center gap-2 text-[11px] font-medium text-slate-600">
                       <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-200">
@@ -1548,6 +1585,11 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                     {detailReadiness && (
                       <span className={detailReadiness.className}>
                         {detailReadiness.label}
+                      </span>
+                    )}
+                    {detailModal.target && needsLabCheck(detailModal.target) && (
+                      <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-medium text-amber-700 whitespace-nowrap">
+                        Cek hasil lab
                       </span>
                     )}
                   </div>

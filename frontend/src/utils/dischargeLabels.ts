@@ -37,6 +37,13 @@ export function getOverallStatusLabel(
   return OVERALL_STATUS_LABELS[getOverallStatus(row)];
 }
 
+export function needsLabCheck(
+  row: Pick<DischargeTarget, 'status_farmasi' | 'status_admin_bpjs' | 'status_lab_penunjang' | 'actual_discharge_at'>
+): boolean {
+  return getOverallStatus(row) === 'READY'
+    && (row.status_lab_penunjang || 'PENDING') === 'PENDING';
+}
+
 export const BARRIER_LABELS: Record<string, string> = {
   CLINICAL_PENDING: 'Menunggu Dokter / Klinis',
   PHARMACY_MEDS: 'Obat / Farmasi',
