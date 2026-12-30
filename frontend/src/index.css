@@ -2625,12 +2625,161 @@ select.discharge-status {
 
 .discharge-detail-modal {
   width: min(100%, 650px);
+  max-height: 85vh;
+  max-height: 85dvh;
+  overflow-y: auto;
+}
+
+.discharge-detail-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.discharge-detail-title-row h2 {
+  margin: 0;
 }
 
 .discharge-detail-subtitle {
   margin: 4px 0 0;
   color: var(--text-secondary);
   font-size: 11.5px;
+}
+
+.discharge-timeline-item--pending .discharge-timeline-dot {
+  background: var(--bg-card);
+  box-shadow: 0 0 0 1px var(--text-muted);
+}
+
+.discharge-timeline-label-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.discharge-timeline-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--warn-bg);
+  border: 1px solid var(--warn-border);
+  color: var(--warn-text);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.discharge-barrier-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.discharge-barrier-code {
+  color: var(--text-secondary);
+  font-size: 10px;
+}
+
+.discharge-barrier-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+}
+
+.discharge-barrier-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 1px solid var(--danger-border);
+  color: var(--danger-text);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.discharge-detail-footer {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border-soft);
+}
+
+.discharge-print-header {
+  margin-bottom: 14px;
+  padding-bottom: 10px;
+  border-bottom: 2px solid var(--text-primary);
+}
+
+.discharge-print-header h1 {
+  margin: 0 0 4px;
+  font-size: 18px;
+  color: var(--text-primary);
+}
+
+.discharge-print-header p {
+  margin: 2px 0;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+@media print {
+  body,
+  .pwa-shell,
+  .pwa-frame,
+  .pwa-main {
+    background: #ffffff !important;
+  }
+
+  .desktop-sidebar,
+  .pwa-header,
+  .pwa-status-strip,
+  .pwa-bottom-nav,
+  .pwa-install-banner,
+  .notif-permission-card,
+  .alert-box,
+  .discharge-mobile-list {
+    display: none !important;
+  }
+
+  .pwa-shell {
+    display: block !important;
+  }
+
+  .pwa-frame,
+  .pwa-main {
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .discharge-print-header {
+    display: block !important;
+  }
+
+  .discharge-desktop-table {
+    display: block !important;
+  }
+
+  .discharge-table-card,
+  .discharge-chart-card,
+  .kpi-card {
+    box-shadow: none !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .discharge-table {
+    font-size: 9.5px;
+  }
+
+  .discharge-table th,
+  .discharge-table td {
+    padding: 5px 6px;
+  }
 }
 
 .discharge-detail-status-grid {

@@ -8,6 +8,7 @@ import {
   Download,
   Eye,
   Plus,
+  Printer,
   RefreshCw,
   X,
 } from 'lucide-react';
@@ -661,11 +662,24 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
       key: string;
       label: string;
       timestamp: string | null | undefined;
-      type: 'event' | 'audit';
+      type: 'event' | 'audit' | 'pending';
       meta?: string;
+      badge?: string;
     }[] = [
-      { key: 'doctor', label: 'Visite dokter', timestamp: target.doctor_visit_at, type: 'event' as const },
-      { key: 'order', label: 'Order pulang diterbitkan', timestamp: target.discharge_order_at, type: 'event' as const },
+      {
+        key: 'doctor',
+        label: 'Visite dokter',
+        timestamp: target.doctor_visit_at,
+        type: target.doctor_visit_at ? 'event' : 'pending',
+        badge: target.doctor_visit_at ? undefined : 'Belum tercatat',
+      },
+      {
+        key: 'order',
+        label: 'Order pulang diterbitkan',
+        timestamp: target.discharge_order_at,
+        type: target.discharge_order_at ? 'event' : 'pending',
+        badge: target.discharge_order_at ? undefined : 'Belum tercatat',
+      },
       ...(detailModal.audit || []).map((item) => ({
         key: `audit-${item.id_audit}`,
         label: getAuditDescription(item),
@@ -673,17 +687,51 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
         type: 'audit' as const,
         meta: item.changed_by_role ? `Role: ${item.changed_by_role}` : '',
       })),
-      { key: 'actual', label: 'Pasien keluar kamar', timestamp: target.actual_discharge_at, type: 'event' as const },
+      {
+        key: 'actual',
+        label: 'Aktual jam keluar',
+        timestamp: target.actual_discharge_at,
+        type: target.actual_discharge_at ? 'event' : 'pending',
+        badge: target.actual_discharge_at ? undefined : 'Belum keluar',
+      },
     ];
-    return events
+    const recorded = events
       .filter((item) => item.timestamp)
       .sort((left, right) => new Date(left.timestamp).getTime() - new Date(right.timestamp).getTime());
+    const pending = events.filter((item) => !item.timestamp);
+    return [...recorded, ...pending];
   }, [detailModal]);
+
+  const activeUnitLabel = unitFilter
+    ? unitOptions.find((unit) => String(unit.id_poli) === String(unitFilter))?.nama_poli || `Unit #${unitFilter}`
+    : 'Semua unit';
+  const activeWindowLabel = windowFilter === 'PAGI'
+    ? 'Pagi (< 12:00)'
+    : windowFilter === 'SIANG_SORE'
+      ? 'Siang–sore (12:00–17:59)'
+      : windowFilter === 'MALAM'
+        ? 'Malam (≥ 18:00)'
+        : 'Semua waktu';
+  const handlePrintPdf = () => {
+    window.print();
+  };
+  const detailReadiness = detailModal?.target ? getReadinessMeta(detailModal.target) : null;
+  const printedAtLabel = formatDateTime(new Date().toISOString());
 
   return (
     <AppShell canEdit={canEdit} showGlobalFilter={false}>
       <div className="discharge-page">
-        <div className="page-header discharge-page-header">
+        <header className="discharge-print-header hidden print:block" aria-hidden="true">
+          <h1>Laporan Discharge Readiness &amp; Barrier Tracker</h1>
+          <p>
+            Target tanggal: <strong>{targetDate}</strong> · Unit: <strong>{activeUnitLabel}</strong> · Jendela: <strong>{activeWindowLabel}</strong>
+          </p>
+          <p>
+            Dicetak: <strong>{printedAtLabel} WIB</strong> · Last update: <strong>{formatDateTime(lastUpdated)} WIB</strong> · Total: <strong>{targets.length} episode</strong> · Non-PII
+          </p>
+        </header>
+
+        <div className="page-header discharge-page-header print:hidden">
           <div>
             <span className="section-eyebrow">PELAYANAN OPERASIONAL</span>
             <h2 className="page-title">Discharge Readiness &amp; Barrier Tracker</h2>
@@ -691,7 +739,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
               Pantau kesiapan episode pulang menggunakan kode pseudonim tanpa data identitas pasien.
             </p>
           </div>
-          <div className="discharge-header-actions">
+          <div className="discharge-header-actions print:hidden">
             <label className="discharge-date-control">
               <span>Target tanggal</span>
               <input
@@ -714,10 +762,14 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
               <Download size={14} />
               Export CSV
             </button>
+            <button type="button" className="btn-outline" onClick={handlePrintPdf} disabled={loading}>
+              <Printer size={14} />
+              Ekspor PDF
+            </button>
           </div>
         </div>
 
-        <div className="discharge-meta-row">
+        <div className="discharge-meta-row print:hidden">
           <span>
             Last update: <strong>{formatDateTime(lastUpdated)}</strong> WIB
           </span>
@@ -728,12 +780,12 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
             </span>
           </div>
         </div>
-        <div className={`discharge-role-helper${!canEdit ? ' is-read-only' : ''}`} role="note">
+        <div className={`discharge-role-helper print:hidden${!canEdit ? ' is-read-only' : ''}`} role="note">
           <Eye size={14} />
           <span>{roleConfig.helper}</span>
         </div>
 
-        <section className="discharge-filter-bar" aria-label="Filter discharge">
+        <section className="discharge-filter-bar print:hidden" aria-label="Filter discharge">
           <label>
             <span>Unit/Poli</span>
             <select value={unitFilter} onChange={(event) => setUnitFilter(event.target.value)}>
@@ -767,7 +819,9 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
         </section>
 
         {showNotifPrompt && (
-          <NotificationPermissionBanner onClose={() => setShowNotifPrompt(false)} />
+          <div className="print:hidden">
+            <NotificationPermissionBanner onClose={() => setShowNotifPrompt(false)} />
+          </div>
         )}
 
         {error && (
@@ -783,7 +837,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
           </div>
         )}
 
-        <section className="kpi-grid discharge-kpi-grid" aria-label="Ringkasan discharge">
+        <section className="kpi-grid discharge-kpi-grid print:break-inside-avoid" aria-label="Ringkasan discharge">
           <article className="kpi-card">
             <span className="kpi-label">Target Pulang</span>
             <strong className="kpi-value">{loading ? '—' : Number(summary?.total_targets ?? targets.length).toLocaleString('id-ID')}</strong>
@@ -820,8 +874,8 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
           </article>
         </section>
 
-        <section className="discharge-chart-grid" aria-label="Analitik discharge">
-          <article className="pwa-section-card discharge-chart-card">
+        <section className="discharge-chart-grid print:break-inside-avoid" aria-label="Analitik discharge">
+          <article className="pwa-section-card discharge-chart-card print:break-inside-avoid">
             <div className="pwa-section-header">
               <div>
                 <span className="section-eyebrow">TIME BUCKET</span>
@@ -844,7 +898,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
               </div>
             )}
           </article>
-          <article className="pwa-section-card discharge-chart-card">
+          <article className="pwa-section-card discharge-chart-card print:break-inside-avoid">
             <div className="pwa-section-header">
               <div>
                 <span className="section-eyebrow">PARETO</span>
@@ -899,7 +953,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                   {CHECKLIST_FIELDS.map((field) => <th key={field.key}>{field.label}</th>)}
                   {MILESTONE_FIELDS.map((field) => <th key={field.key}>{field.label}</th>)}
                   <th>Hambatan</th>
-                  <th>Aksi</th>
+                  <th className="print:hidden">Aksi</th>
                 </tr>
               </thead>
               <tbody>
@@ -967,7 +1021,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                           </span>
                         ) : '—'}
                       </td>
-                      <td>
+                      <td className="print:hidden">
                         <div className="discharge-row-actions">
                         <button type="button" className="btn-outline btn-small" onClick={() => openDetail(row)}>
                           <Eye size={13} />
@@ -988,7 +1042,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
             </table>
           </div>
           </div>
-          <div className="discharge-mobile-list">
+          <div className="discharge-mobile-list print:hidden">
             {loading ? (
               <div className="discharge-mobile-state">Memuat data discharge...</div>
             ) : targets.length === 0 ? (
@@ -1073,7 +1127,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
         </section>
 
         {createModal && (
-          <div className="modal-backdrop" role="presentation">
+          <div className="modal-backdrop print:hidden" role="presentation">
             <div
               className="modal-card discharge-barrier-modal"
               role="dialog"
@@ -1159,7 +1213,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
         )}
 
         {barrierModal && (
-          <div className="modal-backdrop" role="presentation">
+          <div className="modal-backdrop print:hidden" role="presentation">
             <div
               className="modal-card discharge-barrier-modal"
               role="dialog"
@@ -1213,9 +1267,17 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
         )}
 
         {detailModal && (
-          <div className="modal-backdrop" role="presentation">
+          <div
+            className="modal-backdrop print:hidden"
+            role="presentation"
+            onClick={(event) => {
+              if (event.target === event.currentTarget && !detailLoading) {
+                setDetailModal(null);
+              }
+            }}
+          >
             <div
-              className="modal-card discharge-detail-modal"
+              className="modal-card discharge-detail-modal max-h-[85vh] overflow-y-auto"
               role="dialog"
               aria-modal="true"
               aria-labelledby="discharge-detail-title"
@@ -1224,7 +1286,14 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
               <div className="modal-card-header">
                 <div>
                   <span className="section-eyebrow">DETAIL EPISODE</span>
-                  <h2 id="discharge-detail-title">{detailModal.target?.episode_code}</h2>
+                  <div className="discharge-detail-title-row">
+                    <h2 id="discharge-detail-title">{detailModal.target?.episode_code}</h2>
+                    {detailReadiness && (
+                      <span className={detailReadiness.className}>
+                        {detailReadiness.label}
+                      </span>
+                    )}
+                  </div>
                   <p className="discharge-detail-subtitle">
                     {detailModal.target?.nama_poli || 'Unit belum ditentukan'} · target {targetDate}
                   </p>
@@ -1271,8 +1340,15 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                           <li key={item.key} className={`discharge-timeline-item discharge-timeline-item--${item.type}`}>
                             <span className="discharge-timeline-dot" aria-hidden="true" />
                             <div>
-                              <strong>{item.label}</strong>
-                              <span>{formatDateTime(item.timestamp)} WIB</span>
+                              <div className="discharge-timeline-label-row">
+                                <strong>{item.label}</strong>
+                                {item.badge && (
+                                  <span className="discharge-timeline-badge">{item.badge}</span>
+                                )}
+                              </div>
+                              <span>
+                                {item.timestamp ? `${formatDateTime(item.timestamp)} WIB` : 'Menunggu pencatatan'}
+                              </span>
                               {item.meta && <small>{item.meta}</small>}
                             </div>
                           </li>
@@ -1289,12 +1365,43 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                       <ul>
                         {detailModal.barriers.map((barrier) => (
                           <li key={barrier.id_barrier}>
-                            <strong>{getBarrierLabel(barrier.category)}</strong>
+                            <div className="discharge-barrier-meta">
+                              <strong>{getBarrierLabel(barrier.category)}</strong>
+                              <code className="discharge-barrier-code">{barrier.category}</code>
+                            </div>
                             <span>{barrier.catatan || 'Tanpa catatan'}</span>
-                            <small>{formatDateTime(barrier.reported_at)} WIB</small>
+                            <div className="discharge-barrier-right">
+                              <span className="discharge-barrier-status">Aktif</span>
+                              <small>{formatDateTime(barrier.reported_at)} WIB</small>
+                            </div>
                           </li>
                         ))}
                       </ul>
+                    )}
+                  </div>
+
+                  <div className="modal-card-actions discharge-detail-footer">
+                    <button
+                      type="button"
+                      className="btn-outline"
+                      onClick={() => setDetailModal(null)}
+                      disabled={detailLoading}
+                    >
+                      Tutup
+                    </button>
+                    {roleConfig.barrierCategories.length > 0 && detailModal.target && (
+                      <button
+                        type="button"
+                        className="btn-primary"
+                        onClick={() => {
+                          const targetRow = detailModal.target;
+                          setDetailModal(null);
+                          openBarrierModal(targetRow);
+                        }}
+                      >
+                        <Plus size={14} />
+                        Lapor Hambatan
+                      </button>
                     )}
                   </div>
                 </>
