@@ -73,6 +73,7 @@ const MILESTONE_FIELDS = [
 ] as const;
 const BARRIER_CATEGORIES = [
   { value: 'CLINICAL_PENDING', label: getBarrierLabel('CLINICAL_PENDING') },
+  { value: 'LAB_PENDING', label: getBarrierLabel('LAB_PENDING') },
   { value: 'PHARMACY_MEDS', label: getBarrierLabel('PHARMACY_MEDS') },
   { value: 'INSURANCE_AUTH', label: getBarrierLabel('INSURANCE_AUTH') },
   { value: 'FACILITY_BED_PENDING', label: getBarrierLabel('FACILITY_BED_PENDING') },

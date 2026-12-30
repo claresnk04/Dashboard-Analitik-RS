@@ -430,6 +430,13 @@ test('Discharge Tracker membatasi whitelist field dan kategori barrier per role'
   assert.doesNotMatch(igdWhitelistMatch[1], /status_farmasi/);
   assert.match(source, /req\.user\.role === 'kasir' && category !== 'INSURANCE_AUTH'/);
   assert.match(source, /req\.user\.role === 'pelayanan_igd' && \['PHARMACY_MEDS', 'INSURANCE_AUTH'\]\.includes\(category\)/);
+  assert.match(source, /const BARRIER_CATEGORIES = \[[\s\S]*'LAB_PENDING'[\s\S]*\];/);
+  const migration013 = fs.readFileSync(
+    path.join(ROOT, '..', 'docs', 'database', 'migrations', '013_add_lab_pending_barrier.sql'),
+    'utf8'
+  );
+  assert.match(migration013, /discharge_barriers_category_check/);
+  assert.match(migration013, /'LAB_PENDING'/);
 });
 
 export {};
