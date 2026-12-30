@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
+  Camera,
   CheckCircle2,
   ChevronDown,
   CircleAlert,
@@ -11,6 +12,7 @@ import {
   FileSpreadsheet,
   FileText,
   FileType,
+  PenLine,
   Plus,
   RefreshCw,
   X,
@@ -224,6 +226,14 @@ const MOCK_PARETO = [
   { category: 'INSURANCE_AUTH', count: 9, percentage: 36, cumulative_percentage: 84 },
   { category: 'CLINICAL_PENDING', count: 4, percentage: 16, cumulative_percentage: 100 },
 ];
+type DoctorVisitTab = 'manual' | 'foto' | 'dokumen';
+type DoctorVisitDraft = {
+  targetId: number | '';
+  episodeCode: string;
+  doctorVisitAt: string;
+  dischargeOrderAt: string;
+  tab: DoctorVisitTab;
+};
 
 function getJakartaDate(offsetDays = 0) {
   const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
@@ -409,6 +419,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
     roleConfig.barrierCategories[0]?.value || ''
   );
   const [barrierNote, setBarrierNote] = useState('');
+  const [doctorVisitModal, setDoctorVisitModal] = useState<DoctorVisitDraft | null>(null);
 
   const modalRef = useModalAccessibility({
     open: Boolean(barrierModal),
@@ -437,6 +448,13 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
       if (!importing) setImportModal(false);
     },
     closeDisabled: importing,
+  });
+  const doctorVisitModalRef = useModalAccessibility({
+    open: Boolean(doctorVisitModal),
+    onClose: () => {
+      if (!saving) setDoctorVisitModal(null);
+    },
+    closeDisabled: saving,
   });
 
   useEffect(() => {
@@ -555,6 +573,83 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
     await loadData();
     await refreshNotifications();
   });
+
+  const openDoctorVisitModal = (row?: DischargeTarget) => {
+    if (userRole !== 'dokter') return;
+    setDoctorVisitModal({
+      targetId: row?.id_target || '',
+      episodeCode: row?.episode_code || '',
+      doctorVisitAt: toDateTimeLocal(row?.doctor_visit_at),
+      dischargeOrderAt: toDateTimeLocal(row?.discharge_order_at),
+      tab: 'manual',
+    });
+  };
+
+  const selectDoctorVisitTarget = (targetId: string) => {
+    const target = targets.find((item) => String(item.id_target) === targetId);
+    setDoctorVisitModal((current) => current && {
+      ...current,
+      targetId: target ? target.id_target : '',
+      episodeCode: target?.episode_code || '',
+      doctorVisitAt: toDateTimeLocal(target?.doctor_visit_at),
+      dischargeOrderAt: toDateTimeLocal(target?.discharge_order_at),
+    });
+  };
+
+  const saveDoctorVisit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!doctorVisitModal || userRole !== 'dokter' || !doctorVisitModal.targetId) {
+      setError('Pilih episode terlebih dahulu.');
+      return;
+    }
+    if (!doctorVisitModal.doctorVisitAt && !doctorVisitModal.dischargeOrderAt) {
+      setError('Isi minimal jam visite atau instruksi pulang.');
+      return;
+    }
+
+    const targetId = Number(doctorVisitModal.targetId);
+    const payload = {
+      doctor_visit_at: toJakartaTimestamp(doctorVisitModal.doctorVisitAt),
+      discharge_order_at: toJakartaTimestamp(doctorVisitModal.dischargeOrderAt),
+    };
+    setSaving(true);
+    setError('');
+    try {
+      let updatedTarget: Partial<DischargeTarget> = {
+        doctor_visit_at: payload.doctor_visit_at,
+        discharge_order_at: payload.discharge_order_at,
+      };
+      if (!usingMock) {
+        const { data } = await apiClient.patch(
+          `/discharge/targets/${targetId}/checklist`,
+          payload
+        );
+        updatedTarget = data?.data || updatedTarget;
+      }
+      setTargets((current) => current.map((row) => (
+        row.id_target === targetId
+          ? { ...row, ...updatedTarget, updated_at: new Date().toISOString() }
+          : row
+      )));
+      setDetailModal((current) => (
+        current && current.target?.id_target === targetId
+          ? { ...current, target: { ...current.target, ...updatedTarget } }
+          : current
+      ));
+      setLastUpdated(new Date().toISOString());
+      setNotice(
+        usingMock
+          ? 'Hasil visite disimpan sementara (data contoh).'
+          : `Hasil visite episode ${doctorVisitModal.episodeCode} berhasil disimpan.`
+      );
+      setDoctorVisitModal(null);
+      await refreshNotifications();
+    } catch (err) {
+      setError(err.response?.data?.message || err.response?.data?.error || 'Gagal menyimpan hasil visite.');
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const canEditField = (field) => {
     return canEdit && roleConfig.editableFields.includes(field);
@@ -1103,16 +1198,23 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                 Target baru
               </Button>
             )}
-            <Button
-              type="button"
-              className={OUTLINE_BTN_CLASS}
-              variant="outline"
-              onClick={handleDownloadImportTemplate}
-              disabled={downloadingTemplate}
-            >
-              <Download size={14} />
-              {downloadingTemplate ? 'Menyiapkan template...' : 'Unduh Template'}
-            </Button>
+            {userRole === 'dokter' ? (
+              <Button type="button" className={PRIMARY_BTN_CLASS} variant="primary" onClick={() => openDoctorVisitModal()}>
+                <PenLine size={14} />
+                Catat Hasil Visite
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                className={OUTLINE_BTN_CLASS}
+                variant="outline"
+                onClick={handleDownloadImportTemplate}
+                disabled={downloadingTemplate}
+              >
+                <Download size={14} />
+                {downloadingTemplate ? 'Menyiapkan template...' : 'Unduh Template'}
+              </Button>
+            )}
             {['pelayanan_igd', 'admin_it'].includes(userRole) && (
               <Button type="button" className={OUTLINE_BTN_CLASS} variant="outline" onClick={() => setShowBulkImport(true)}>
                 <FileSpreadsheet size={14} />
@@ -1456,6 +1558,12 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                               ) : (
                                 <span className="whitespace-nowrap text-[11px] text-slate-400">Belum keluar</span>
                               )
+                            ) : userRole === 'dokter' ? (
+                              <span className={`whitespace-nowrap text-[11px] ${
+                                row[field.key] ? 'font-semibold text-slate-700' : 'text-slate-400'
+                              }`}>
+                                {row[field.key] ? formatTimelineTime(row[field.key]) : 'Belum diisi'}
+                              </span>
                             ) : canEditField(field.key) ? (
                               <input
                                 type="datetime-local"
@@ -1492,6 +1600,12 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                               <Button type="button" className={OUTLINE_BTN_SM_CLASS} variant="outline" size="sm" onClick={() => openBarrierModal(row)}>
                                 <Plus size={13} />
                                 Hambatan
+                              </Button>
+                            )}
+                            {userRole === 'dokter' && (
+                              <Button type="button" className={OUTLINE_BTN_SM_CLASS} variant="outline" size="sm" onClick={() => openDoctorVisitModal(row)}>
+                                <PenLine size={13} />
+                                Catat Visite
                               </Button>
                             )}
                           </div>
@@ -1585,6 +1699,22 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                         </div>
                       ))}
                     </div>
+                    {userRole === 'dokter' && (
+                      <div className="grid grid-cols-2 gap-2">
+                        {MILESTONE_FIELDS
+                          .filter((field) => field.key !== 'actual_discharge_at')
+                          .map((field) => (
+                            <div key={field.key} className="flex flex-col gap-1 rounded-xl border border-slate-200 bg-white p-2">
+                              <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">{field.label}</span>
+                              <strong className={`text-sm ${
+                                row[field.key] ? 'text-slate-800' : 'text-slate-400'
+                              }`}>
+                                {row[field.key] ? formatTimelineTime(row[field.key]) : 'Belum diisi'}
+                              </strong>
+                            </div>
+                          ))}
+                      </div>
+                    )}
                     <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs">
                       <span className="font-semibold text-slate-500">Hambatan</span>
                       <strong className="text-right text-slate-800">
@@ -1618,6 +1748,12 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                         <Button type="button" className={`${OUTLINE_BTN_SM_CLASS} flex-1`} variant="outline" size="sm" onClick={() => openBarrierModal(row)}>
                           <Plus size={13} />
                           Lapor Hambatan
+                        </Button>
+                      )}
+                      {userRole === 'dokter' && (
+                        <Button type="button" className={`${OUTLINE_BTN_SM_CLASS} flex-1`} variant="outline" size="sm" onClick={() => openDoctorVisitModal(row)}>
+                          <PenLine size={13} />
+                          Catat Visite
                         </Button>
                       )}
                     </div>
@@ -1759,6 +1895,157 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                   </Button>
                   <Button type="submit" className={PRIMARY_BTN_CLASS} variant="primary" disabled={saving}>
                     {saving ? 'Menyimpan...' : 'Simpan target'}
+                  </Button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
+
+        {doctorVisitModal && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 print:hidden"
+            role="presentation"
+            onClick={(event) => {
+              if (event.target === event.currentTarget && !saving) setDoctorVisitModal(null);
+            }}
+          >
+            <div
+              className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-5 shadow-xl"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="doctor-visit-title"
+              ref={doctorVisitModalRef}
+            >
+              <div className="mb-4 flex items-start justify-between gap-3">
+                <div>
+                  <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">DOKTER</span>
+                  <h2 id="doctor-visit-title" className="mt-0.5 text-lg font-bold text-slate-900">Catat Hasil Visite</h2>
+                  <p className="mt-1 text-xs text-slate-500">
+                    Simpan jam visite dan instruksi pulang untuk satu episode.
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-900"
+                  variant="secondary"
+                  size="icon"
+                  onClick={() => setDoctorVisitModal(null)}
+                  disabled={saving}
+                  aria-label="Tutup modal hasil visite"
+                >
+                  <X size={18} />
+                </Button>
+              </div>
+
+              <form onSubmit={saveDoctorVisit} className="space-y-4">
+                <label className="flex flex-col gap-1.5 text-xs font-semibold text-slate-700">
+                  Episode
+                  <select
+                    className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm font-normal text-slate-900 outline-none focus:border-[#4b5c2a] focus:ring-2 focus:ring-[#4b5c2a]/15"
+                    value={doctorVisitModal.targetId}
+                    onChange={(event) => selectDoctorVisitTarget(event.target.value)}
+                    disabled={saving}
+                    required
+                  >
+                    <option value="">Pilih kode episode</option>
+                    {targets.map((target) => (
+                      <option key={target.id_target} value={target.id_target}>
+                        {target.episode_code} · {target.nama_poli || 'Unit belum ditentukan'}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <div className="grid grid-cols-3 gap-1.5 rounded-xl bg-slate-100 p-1" role="tablist" aria-label="Sumber hasil visite">
+                  {([
+                    { key: 'foto' as const, label: 'Foto Lampiran', icon: Camera },
+                    { key: 'dokumen' as const, label: 'Dokumen', icon: FileText },
+                    { key: 'manual' as const, label: 'Input Manual', icon: PenLine },
+                  ]).map(({ key, label, icon: Icon }) => (
+                    <button
+                      key={key}
+                      type="button"
+                      role="tab"
+                      aria-selected={doctorVisitModal.tab === key}
+                      className={`inline-flex min-h-10 items-center justify-center gap-1 rounded-lg px-2 py-2 text-[11px] font-semibold transition-colors ${
+                        doctorVisitModal.tab === key
+                          ? 'bg-white text-[#3f5922] shadow-sm'
+                          : 'text-slate-500 hover:text-slate-800'
+                      }`}
+                      onClick={() => setDoctorVisitModal((current) => current && { ...current, tab: key })}
+                    >
+                      <Icon size={14} />
+                      {label}
+                    </button>
+                  ))}
+                </div>
+
+                {doctorVisitModal.tab === 'manual' ? (
+                  <div className="space-y-3">
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <label className="flex flex-col gap-1.5 text-xs font-semibold text-slate-700">
+                        Jam Visite Dokter
+                        <input
+                          type="datetime-local"
+                          className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm font-normal text-slate-900 outline-none focus:border-[#4b5c2a] focus:ring-2 focus:ring-[#4b5c2a]/15"
+                          value={doctorVisitModal.doctorVisitAt}
+                          onChange={(event) => setDoctorVisitModal((current) => current && {
+                            ...current,
+                            doctorVisitAt: event.target.value,
+                          })}
+                          disabled={saving}
+                        />
+                        <span className="text-[11px] font-normal text-slate-500">Kosongkan jika belum dicatat.</span>
+                      </label>
+                      <label className="flex flex-col gap-1.5 text-xs font-semibold text-slate-700">
+                        Instruksi Pulang
+                        <input
+                          type="datetime-local"
+                          className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm font-normal text-slate-900 outline-none focus:border-[#4b5c2a] focus:ring-2 focus:ring-[#4b5c2a]/15"
+                          value={doctorVisitModal.dischargeOrderAt}
+                          onChange={(event) => setDoctorVisitModal((current) => current && {
+                            ...current,
+                            dischargeOrderAt: event.target.value,
+                          })}
+                          disabled={saving}
+                        />
+                        <span className="text-[11px] font-normal text-slate-500">Kosongkan jika belum dicatat.</span>
+                      </label>
+                    </div>
+                    <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-800" role="note">
+                      Dengan menyimpan, Dokter mengonfirmasi bahwa waktu di atas sudah diperiksa dan sesuai catatan visite.
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex min-h-40 flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-slate-50 px-5 text-center">
+                    {doctorVisitModal.tab === 'foto' ? <Camera size={28} className="mb-2 text-slate-400" /> : <FileText size={28} className="mb-2 text-slate-400" />}
+                    <strong className="text-sm text-slate-700">
+                      {doctorVisitModal.tab === 'foto' ? 'Foto lampiran belum diaktifkan' : 'Import dokumen belum diaktifkan'}
+                    </strong>
+                    <p className="mt-1 max-w-sm text-xs leading-relaxed text-slate-500">
+                      File tidak diunggah atau disimpan. Fitur ekstraksi akan tersedia setelah pemrosesan aman tanpa penyimpanan file asli dan konfirmasi Dokter diterapkan.
+                    </p>
+                  </div>
+                )}
+
+                <div className="flex items-center justify-end gap-2 border-t border-slate-200 pt-3">
+                  <Button
+                    type="button"
+                    className={OUTLINE_BTN_CLASS}
+                    variant="secondary"
+                    onClick={() => setDoctorVisitModal(null)}
+                    disabled={saving}
+                  >
+                    Batal
+                  </Button>
+                  <Button
+                    type="submit"
+                    className={PRIMARY_BTN_CLASS}
+                    variant="primary"
+                    disabled={saving || doctorVisitModal.tab !== 'manual' || !doctorVisitModal.targetId}
+                  >
+                    {saving ? 'Menyimpan...' : 'Simpan Hasil Visite'}
                   </Button>
                 </div>
               </form>

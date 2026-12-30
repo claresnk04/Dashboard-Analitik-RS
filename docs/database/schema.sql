@@ -322,3 +322,19 @@ FOR EACH ROW
 EXECUTE FUNCTION audit_transaksi_logistik_changes();
 
 SELECT id_user, email, role FROM public.users;
+
+-- Ganti 'dashboard_migrator' dengan nilai MIGRATION_DB_USER di .env kamu
+GRANT dashboard_audit_owner TO dashboard_migrator;
+
+ALTER USER dashboard_app WITH PASSWORD 'claresnk04';
+
+SELECT email, role
+FROM users
+WHERE role = 'kasir';
+
+ALTER TABLE public.discharge_targets
+ADD COLUMN IF NOT EXISTS admin_ready_at TIMESTAMPTZ NULL;
+
+GRANT SELECT ON public.unit_poli TO dashboard_app;
+
+GRANT SELECT, INSERT, UPDATE ON public.tempat_tidur TO dashboard_app;
