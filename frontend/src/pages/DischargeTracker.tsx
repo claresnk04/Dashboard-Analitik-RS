@@ -40,6 +40,12 @@ import {
   isHiddenBarrierCategory,
   needsLabCheck,
 } from '../utils/dischargeLabels';
+import {
+  DISCHARGE_IMPORT_COLUMNS,
+  downloadDischargeImportTemplate,
+  parseDischargeImportFile,
+} from '../utils/dischargeImport';
+import type { DischargeImportRow } from '../utils/dischargeImport';
 import type { ExportDischargeFormat } from '../utils/exportDischargeFiles';
 import { shouldShowNotificationPrompt } from '../utils/notifications';
 import type {
@@ -342,8 +348,14 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [exportingFormat, setExportingFormat] = useState<ExportDischargeFormat | null>(null);
+  const [downloadingTemplate, setDownloadingTemplate] = useState(false);
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const exportMenuRef = useRef<HTMLDivElement | null>(null);
+  const [importModal, setImportModal] = useState(false);
+  const [importRows, setImportRows] = useState<DischargeImportRow[]>([]);
+  const [importFileName, setImportFileName] = useState('');
+  const [importError, setImportError] = useState('');
+  const [importing, setImporting] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [createModal, setCreateModal] = useState(false);
@@ -383,6 +395,13 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
       if (!saving) setCreateModal(false);
     },
     closeDisabled: saving,
+  });
+  const importDialogRef = useModalAccessibility({
+    open: importModal,
+    onClose: () => {
+      if (!importing) setImportModal(false);
+    },
+    closeDisabled: importing,
   });
 
   const applyMockData = useCallback(() => {
@@ -597,6 +616,123 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
       setError(err.response?.data?.message || err.response?.data?.error || 'Gagal membuat target pulang.');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleDownloadImportTemplate = async () => {
+    setDownloadingTemplate(true);
+    setError('');
+    try {
+      await downloadDischargeImportTemplate(targetDate);
+      setNotice('Template Excel berhasil diunduh.');
+    } catch {
+      setError('Gagal membuat template Excel. Coba lagi.');
+    } finally {
+      setDownloadingTemplate(false);
+    }
+  };
+
+  const openImportModal = () => {
+    setImportRows([]);
+    setImportFileName('');
+    setImportError('');
+    setImportModal(true);
+  };
+
+  const handleImportFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    setImportRows([]);
+    setImportFileName('');
+    setImportError('');
+    if (!file) return;
+
+    try {
+      const rows = await parseDischargeImportFile(file);
+      setImportRows(rows);
+      setImportFileName(file.name);
+    } catch (err) {
+      setImportError(err instanceof Error ? err.message : 'File tidak dapat diproses.');
+    }
+  };
+
+  const confirmImport = async () => {
+    if (!importRows.length) {
+      setImportError('Pilih file yang berisi minimal satu baris data valid.');
+      return;
+    }
+    if (!roleConfig.canCreateTarget) {
+      setImportError('Role Anda tidak memiliki izin backend untuk membuat target discharge.');
+      return;
+    }
+    if (usingMock) {
+      setImportError('Impor memerlukan koneksi backend aktif; data contoh tidak dapat digunakan.');
+      return;
+    }
+    if (
+      userRole === 'pelayanan_igd'
+      && importRows.some((row) => row.status_admin_bpjs !== 'PENDING' || row.status_farmasi !== 'PENDING')
+    ) {
+      setImportError('Role Pelayanan/IGD hanya dapat mengimpor status Admin/BPJS dan Farmasi bernilai PENDING.');
+      return;
+    }
+
+    setImporting(true);
+    setImportError('');
+    const failures: string[] = [];
+    let importedCount = 0;
+    try {
+      for (let index = 0; index < importRows.length; index += 1) {
+        const row = importRows[index];
+        let createdTargetId: number | null = null;
+        try {
+          const createResponse = await apiClient.post('/discharge/targets', {
+            episode_code: row.episode_code,
+            target_date: row.target_date,
+            id_poli: row.id_poli,
+            doctor_visit_at: row.doctor_visit_at,
+          });
+          createdTargetId = createResponse.data?.data?.id_target;
+          if (!createdTargetId) throw new Error('Target dibuat tanpa ID yang valid.');
+
+          const checklistPayload = userRole === 'admin_it'
+            ? {
+              status_admin_bpjs: row.status_admin_bpjs,
+              status_farmasi: row.status_farmasi,
+              status_lab_penunjang: row.status_lab_penunjang,
+              discharge_order_at: row.discharge_order_at,
+            }
+            : {
+              status_lab_penunjang: row.status_lab_penunjang,
+              discharge_order_at: row.discharge_order_at,
+            };
+          await apiClient.patch(
+            `/discharge/targets/${createdTargetId}/checklist`,
+            checklistPayload
+          );
+          importedCount += 1;
+        } catch (err) {
+          const message = err.response?.data?.message
+            || err.response?.data?.error
+            || (err instanceof Error ? err.message : 'Kesalahan tidak diketahui.');
+          const partialNote = createdTargetId
+            ? ' (target sudah dibuat, tetapi pembaruan checklist gagal)'
+            : '';
+          failures.push(`Baris ${index + 2}${partialNote}: ${message}`);
+        }
+      }
+
+      await loadData();
+      if (failures.length) {
+        setError(`Impor selesai sebagian: ${importedCount} berhasil, ${failures.length} gagal. ${failures.slice(0, 3).join(' ')}`);
+      } else {
+        setNotice(`${importedCount} target berhasil diimpor.`);
+      }
+      setImportModal(false);
+      setImportRows([]);
+      setImportFileName('');
+    } finally {
+      setImporting(false);
     }
   };
 
@@ -864,6 +1000,21 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
               <button type="button" className={PRIMARY_BTN_CLASS} onClick={openCreateModal}>
                 <Plus size={14} />
                 Target baru
+              </button>
+            )}
+            <button
+              type="button"
+              className={OUTLINE_BTN_CLASS}
+              onClick={handleDownloadImportTemplate}
+              disabled={downloadingTemplate}
+            >
+              <Download size={14} />
+              {downloadingTemplate ? 'Menyiapkan template...' : 'Unduh Template'}
+            </button>
+            {userRole !== 'manajemen' && (
+              <button type="button" className={OUTLINE_BTN_CLASS} onClick={openImportModal}>
+                <FileSpreadsheet size={14} />
+                Impor Data
               </button>
             )}
             <button type="button" className={OUTLINE_BTN_CLASS} onClick={loadData} disabled={loading}>
@@ -1496,6 +1647,128 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                   </button>
                 </div>
               </form>
+            </div>
+          </div>
+        )}
+
+        {importModal && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 print:hidden"
+            role="presentation"
+            onClick={(event) => {
+              if (event.target === event.currentTarget && !importing) setImportModal(false);
+            }}
+          >
+            <div
+              className="max-h-[90vh] w-full max-w-6xl overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-xl"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="discharge-import-title"
+              ref={importDialogRef}
+            >
+              <div className="mb-4 flex items-start justify-between gap-3">
+                <div>
+                  <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">IMPOR DATA</span>
+                  <h2 id="discharge-import-title" className="text-lg font-bold text-slate-900">Impor target discharge</h2>
+                </div>
+                <button
+                  type="button"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-900"
+                  onClick={() => setImportModal(false)}
+                  disabled={importing}
+                  aria-label="Tutup modal impor"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+
+              <div className="mb-4 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">
+                Gunakan kode episode samaran. Jangan sertakan nama pasien, No. RM, NIK, atau nominal. Kolom wajib:{' '}
+                <span className="font-mono">{DISCHARGE_IMPORT_COLUMNS.join(', ')}</span>.
+              </div>
+
+              <label className="mb-4 flex flex-col gap-1.5 text-xs font-semibold text-slate-700">
+                Pilih file Excel atau CSV
+                <input
+                  type="file"
+                  accept=".xlsx,.xls,.csv"
+                  onChange={handleImportFileChange}
+                  disabled={importing}
+                  className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-normal text-slate-700 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-slate-700"
+                />
+              </label>
+
+              {importFileName && (
+                <p className="mb-3 text-xs text-slate-600">
+                  File: <strong>{importFileName}</strong> · {importRows.length} baris siap ditinjau
+                </p>
+              )}
+
+              {!roleConfig.canCreateTarget && (
+                <p className="mb-3 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-800" role="note">
+                  Role {roleConfig.label} tidak memiliki izin backend untuk membuat target. File dapat dipratinjau, tetapi konfirmasi impor tidak tersedia.
+                </p>
+              )}
+              {usingMock && (
+                <p className="mb-3 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-800" role="note">
+                  Koneksi backend belum aktif. Impor hanya dapat dilakukan saat data langsung tersedia.
+                </p>
+              )}
+              {importError && (
+                <div className="mb-3 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700" role="alert">
+                  <AlertCircle size={15} className="mt-0.5 shrink-0" />
+                  <span>{importError}</span>
+                </div>
+              )}
+
+              {importRows.length > 0 && (
+                <div className="mb-4 overflow-x-auto rounded-xl border border-slate-200">
+                  <table className="min-w-full divide-y divide-slate-200 text-left text-[11px]">
+                    <thead className="bg-slate-50 text-[10px] font-semibold uppercase tracking-wide text-slate-600">
+                      <tr>
+                        {DISCHARGE_IMPORT_COLUMNS.map((column) => (
+                          <th key={column} className="whitespace-nowrap px-2.5 py-2">{column}</th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 text-slate-700">
+                      {importRows.slice(0, 10).map((row, index) => (
+                        <tr key={`${row.episode_code}-${row.target_date}-${index}`}>
+                          {DISCHARGE_IMPORT_COLUMNS.map((column) => (
+                            <td key={column} className="whitespace-nowrap px-2.5 py-2">
+                              {row[column] === null ? '—' : String(row[column])}
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  {importRows.length > 10 && (
+                    <p className="border-t border-slate-200 bg-slate-50 px-3 py-2 text-[11px] text-slate-500">
+                      Pratinjau menampilkan 10 dari {importRows.length} baris.
+                    </p>
+                  )}
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                <button
+                  type="button"
+                  className={OUTLINE_BTN_CLASS}
+                  onClick={() => setImportModal(false)}
+                  disabled={importing}
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  className={PRIMARY_BTN_CLASS}
+                  onClick={confirmImport}
+                  disabled={importing || !importRows.length || !roleConfig.canCreateTarget || usingMock}
+                >
+                  {importing ? 'Mengimpor...' : `Konfirmasi Impor (${importRows.length})`}
+                </button>
+              </div>
             </div>
           </div>
         )}
