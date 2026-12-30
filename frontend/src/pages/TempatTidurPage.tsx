@@ -8,6 +8,7 @@ import PaginationControls from '../components/PaginationControls';
 import apiClient from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useNotifications } from '../context/NotificationContext';
+import useAutoRefresh from '../hooks/useAutoRefresh';
 import useModalAccessibility from '../hooks/useModalAccessibility';
 
 const PAGE_SIZE = 20;
@@ -180,6 +181,14 @@ export default function TempatTidurPage() {
     loadTempatTidur();
     loadBedHistory();
   }, []);
+
+  useAutoRefresh(async () => {
+    await Promise.all([
+      loadTempatTidur(itemsPage),
+      loadBedHistory(historyPage),
+      refreshNotifications(),
+    ]);
+  });
 
   const saveOccupancy = async (item, terisi) => {
     if (!canEditItem(item)) {

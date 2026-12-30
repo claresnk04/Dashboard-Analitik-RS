@@ -74,7 +74,7 @@ export default function App() {
                   <Route
                     path="/pelayanan"
                     element={
-                      <ProtectedRoute allowedRoles={['manajemen', 'pelayanan_igd', 'admin_it']}>
+                      <ProtectedRoute allowedRoles={['manajemen', 'pelayanan_igd', 'dokter', 'admin_it']}>
                         <PelayananPage />
                       </ProtectedRoute>
                     }
@@ -82,7 +82,7 @@ export default function App() {
                   <Route
                     path="/tempat-tidur"
                     element={
-                      <ProtectedRoute allowedRoles={['manajemen', 'pelayanan_igd', 'admin_it']}>
+                      <ProtectedRoute allowedRoles={['manajemen', 'pelayanan_igd', 'dokter', 'admin_it']}>
                         <TempatTidurPage />
                       </ProtectedRoute>
                     }

@@ -23,6 +23,7 @@ import apiClient from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useNotifications } from '../context/NotificationContext';
 import { getStoredPetugas } from '../utils/auth';
+import useAutoRefresh from '../hooks/useAutoRefresh';
 import useModalAccessibility from '../hooks/useModalAccessibility';
 import type { FarmasiAuditRow, InventoryItem, InventoryTransaction } from '../types';
 
@@ -222,6 +223,12 @@ export default function FarmasiPage() {
   useEffect(() => {
     reloadAll();
   }, [reloadAll]);
+
+  useAutoRefresh(async () => {
+    await reloadAll();
+    if (activeTab === 'audit') await loadAudit(auditPage);
+    await refreshNotifications();
+  });
 
   useEffect(() => {
     if (activeTab === 'audit') loadAudit(1);

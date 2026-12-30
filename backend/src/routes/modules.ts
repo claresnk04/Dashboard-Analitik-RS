@@ -323,7 +323,7 @@ router.get('/pelayanan/units', authorizeRoles('manajemen', 'farmasi', 'pelayanan
 });
 
 // Pelayanan & IGD
-router.get('/pelayanan', authorizeRoles('manajemen', 'pelayanan_igd', 'admin_it'), async (req, res) => {
+router.get('/pelayanan', authorizeRoles('manajemen', 'pelayanan_igd', 'dokter', 'admin_it'), async (req, res) => {
   try {
     const pagination = parsePagination(req.query);
     if (!pagination) {
@@ -386,7 +386,7 @@ router.get('/pelayanan', authorizeRoles('manajemen', 'pelayanan_igd', 'admin_it'
   }
 });
 
-router.get('/pelayanan/export', authorizeRoles('manajemen', 'pelayanan_igd', 'admin_it'), async (req, res) => {
+router.get('/pelayanan/export', authorizeRoles('manajemen', 'pelayanan_igd', 'dokter', 'admin_it'), async (req, res) => {
   try {
     const periode = ['harian', 'bulanan', 'tahunan'].includes(req.query.periode)
       ? req.query.periode
@@ -429,7 +429,7 @@ router.get('/pelayanan/export', authorizeRoles('manajemen', 'pelayanan_igd', 'ad
   }
 });
 
-router.get('/pelayanan/riwayat', authorizeRoles('manajemen', 'pelayanan_igd', 'admin_it'), async (req, res) => {
+router.get('/pelayanan/riwayat', authorizeRoles('manajemen', 'pelayanan_igd', 'dokter', 'admin_it'), async (req, res) => {
   try {
     const pagination = parsePagination(req.query);
     if (!pagination) {
@@ -491,7 +491,7 @@ router.get('/pelayanan/riwayat', authorizeRoles('manajemen', 'pelayanan_igd', 'a
   }
 });
 
-router.get('/pelayanan/riwayat/export', authorizeRoles('manajemen', 'pelayanan_igd', 'admin_it'), async (req, res) => {
+router.get('/pelayanan/riwayat/export', authorizeRoles('manajemen', 'pelayanan_igd', 'dokter', 'admin_it'), async (req, res) => {
   try {
     const periode = ['harian', 'bulanan', 'tahunan'].includes(req.query.periode)
       ? req.query.periode
@@ -537,7 +537,7 @@ router.get('/pelayanan/riwayat/export', authorizeRoles('manajemen', 'pelayanan_i
 });
 
 // Tempat Tidur (selaras SIRS)
-router.get('/tempat-tidur', authorizeRoles('manajemen', 'pelayanan_igd', 'admin_it'), async (req, res) => {
+router.get('/tempat-tidur', authorizeRoles('manajemen', 'pelayanan_igd', 'dokter', 'admin_it'), async (req, res) => {
   try {
     const pagination = parsePagination(req.query);
     if (!pagination) {
@@ -580,7 +580,7 @@ router.get('/tempat-tidur', authorizeRoles('manajemen', 'pelayanan_igd', 'admin_
   }
 });
 
-router.get('/tempat-tidur/riwayat', authorizeRoles('manajemen', 'pelayanan_igd', 'admin_it'), async (req, res) => {
+router.get('/tempat-tidur/riwayat', authorizeRoles('manajemen', 'pelayanan_igd', 'dokter', 'admin_it'), async (req, res) => {
   try {
     const pagination = parsePagination(req.query);
     if (!pagination) {
@@ -640,7 +640,7 @@ router.get('/tempat-tidur/riwayat', authorizeRoles('manajemen', 'pelayanan_igd',
   }
 });
 
-router.get('/tempat-tidur/riwayat/export', authorizeRoles('manajemen', 'pelayanan_igd', 'admin_it'), async (req, res) => {
+router.get('/tempat-tidur/riwayat/export', authorizeRoles('manajemen', 'pelayanan_igd', 'dokter', 'admin_it'), async (req, res) => {
   try {
     const idTempatTidur = req.query.id_tt ? Number(req.query.id_tt) : null;
     const idPoli = req.query.id_poli ? Number(req.query.id_poli) : null;

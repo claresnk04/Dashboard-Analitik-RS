@@ -34,6 +34,8 @@ import ImportModal from '../components/ImportModal';
 import NotificationPermissionBanner from '../components/NotificationPermissionBanner';
 import apiClient from '../api/client';
 import { useAuth } from '../context/AuthContext';
+import { useNotifications } from '../context/NotificationContext';
+import useAutoRefresh from '../hooks/useAutoRefresh';
 import useModalAccessibility from '../hooks/useModalAccessibility';
 import {
   getBarrierLabel,
@@ -127,7 +129,7 @@ const ROLE_CONFIG = {
     barrierCategories: BARRIER_CATEGORIES.filter(
       (item) => !['PHARMACY_MEDS', 'INSURANCE_AUTH'].includes(item.value)
     ),
-    helper: 'Mengelola jadwal visite/pulang, lab/penunjang, dan hambatan selain obat & admin/BPJS.',
+    helper: 'Mencatat sesuai instruksi dokter, mengelola lab/penunjang, target pulang, dan hambatan selain obat & admin/BPJS.',
   },
   dokter: {
     label: 'Dokter',
@@ -276,6 +278,16 @@ function getInitialsStatus(value) {
   return STATUS_CLASS[value] || STATUS_CLASS.PENDING;
 }
 
+function formatAdminReadyLabel(row: Pick<DischargeTarget, 'status_admin_bpjs' | 'admin_ready_at'>): string {
+  if (row.status_admin_bpjs !== 'READY') return 'Belum diverifikasi';
+  const time = row.admin_ready_at ? formatTimelineTime(row.admin_ready_at) : '';
+  return time === '—' ? 'Selesai —' : `Selesai ${time}`;
+}
+
+function getActiveVisibleBarriers(barriers: DischargeBarrier[] = []): DischargeBarrier[] {
+  return barriers.filter((barrier) => barrier.status === 'ACTIVE' && !isHiddenBarrierCategory(barrier.category));
+}
+
 function getReadinessMeta(row) {
   const status = getOverallStatus(row);
   const completed = [row.status_farmasi, row.status_admin_bpjs].filter((value) => value === 'READY').length;
@@ -323,6 +335,7 @@ function getReadinessMeta(row) {
 
 export default function DischargeTracker({ useMockFallback = true }: { useMockFallback?: boolean }) {
   const { user } = useAuth();
+  const { refreshNotifications } = useNotifications();
   const userRole = user?.role || 'manajemen';
   const roleConfig = ROLE_CONFIG[userRole] || ROLE_CONFIG.manajemen;
   const canEdit = roleConfig.canEdit;
@@ -342,6 +355,14 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
   const [windowFilter, setWindowFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [unitOptions, setUnitOptions] = useState<{ id_poli: number; nama_poli: string }[]>([]);
+  const [bedOptions, setBedOptions] = useState<Array<{
+    id_tt: number;
+    id_poli: number;
+    nama_poli: string;
+    kelas_ruang: string;
+    terisi: number;
+    total_kapasitas: number;
+  }>>([]);
   const [targets, setTargets] = useState<DischargeTarget[]>([]);
   const [windows, setWindows] = useState<DischargeWindow[]>([]);
   const [pareto, setPareto] = useState<DischargeParetoItem[]>([]);
@@ -375,6 +396,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
   const [createForm, setCreateForm] = useState({
     episode_code: '',
     id_poli: '',
+    id_tt: '',
     doctor_visit_at: '',
     discharge_order_at: '',
   });
@@ -416,6 +438,42 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
     },
     closeDisabled: importing,
   });
+
+  useEffect(() => {
+    if (!createModal || !roleConfig.canCreateTarget || usingMock) {
+      setBedOptions([]);
+      return undefined;
+    }
+
+    let active = true;
+    apiClient.get('/tempat-tidur', { params: { page_size: 100 } })
+      .then(({ data }) => {
+        if (!active) return;
+        const items = Array.isArray(data?.items) ? data.items : [];
+        setBedOptions(items
+          .filter((item) => Number(item.terisi) > 0)
+          .map((item) => ({
+            id_tt: Number(item.id_tt),
+            id_poli: Number(item.id_poli),
+            nama_poli: String(item.nama_poli || ''),
+            kelas_ruang: String(item.kelas_ruang || ''),
+            terisi: Number(item.terisi),
+            total_kapasitas: Number(item.total_kapasitas),
+          })));
+      })
+      .catch((err) => {
+        if (!active || err.response?.status === 401) return;
+        setError(
+          !err.response
+            ? 'Gagal terhubung ke server saat memuat tempat tidur.'
+            : err.response.data?.message || 'Gagal memuat pilihan tempat tidur.'
+        );
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [createModal, roleConfig.canCreateTarget, usingMock]);
 
   const applyMockData = useCallback(() => {
     setTargets(MOCK_TARGETS);
@@ -493,6 +551,11 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
     loadData();
   }, [loadData]);
 
+  useAutoRefresh(async () => {
+    await loadData();
+    await refreshNotifications();
+  });
+
   const canEditField = (field) => {
     return canEdit && roleConfig.editableFields.includes(field);
   };
@@ -501,14 +564,19 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
 
   const handleConfirmDischarge = async (row: DischargeTarget) => {
     if (!canConfirmDischarge || row.actual_discharge_at) return;
-    const confirmedAt = new Date().toISOString();
+    let confirmedAt = new Date().toISOString();
+    let bedReleased = false;
+    let alreadyConfirmed = false;
     setSaving(true);
     setError('');
     try {
       if (!usingMock) {
-        await apiClient.patch(`/discharge/targets/${row.id_target}/checklist`, {
+        const { data } = await apiClient.patch(`/discharge/targets/${row.id_target}/checklist`, {
           actual_discharge_at: confirmedAt,
         });
+        confirmedAt = data?.data?.actual_discharge_at || confirmedAt;
+        bedReleased = Boolean(data?.bed_released);
+        alreadyConfirmed = Boolean(data?.already_confirmed);
       }
       setTargets((current) => current.map((item) => (
         item.id_target === row.id_target
@@ -516,7 +584,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
           : item
       )));
       setSummary((current) => (
-        current
+        current && !alreadyConfirmed
           ? { ...current, total_discharged: Number(current.total_discharged || 0) + 1 }
           : current
       ));
@@ -529,7 +597,9 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
       setNotice(
         usingMock
           ? `Pasien ${row.episode_code} dikonfirmasi sudah pulang (data contoh).`
-          : `Pasien ${row.episode_code} dikonfirmasi sudah pulang.`
+          : bedReleased
+            ? `Pasien ${row.episode_code} dikonfirmasi keluar dan tempat tidur dibebaskan.`
+            : `Pasien ${row.episode_code} dikonfirmasi sudah pulang.`
       );
     } catch (err) {
       setError(err.response?.data?.message || err.response?.data?.error || 'Gagal mengonfirmasi pasien keluar.');
@@ -573,6 +643,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
     setCreateForm({
       episode_code: '',
       id_poli: unitFilter || '',
+      id_tt: '',
       doctor_visit_at: '',
       discharge_order_at: '',
     });
@@ -597,6 +668,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
         episode_code: episodeCode,
         target_date: targetDate,
         id_poli: createForm.id_poli ? Number(createForm.id_poli) : null,
+        id_tt: createForm.id_tt ? Number(createForm.id_tt) : null,
         doctor_visit_at: doctorVisitAt,
       };
       let createdTarget: DischargeTarget = {
@@ -948,7 +1020,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
     status_lab_penunjang: getStatusLabel(row.status_lab_penunjang),
     admin_ready_at: row.admin_ready_at || '—',
     actual_discharge_at: row.actual_discharge_at || '—',
-    hambatan_aktif: (row.barriers || []).filter((barrier) => barrier.status !== 'RESOLVED' && !isHiddenBarrierCategory(barrier.category)).length,
+    hambatan_aktif: (row.barriers || []).filter((barrier) => barrier.status === 'ACTIVE' && !isHiddenBarrierCategory(barrier.category)).length,
   })), [displayedTargets]);
   const confirmBulkImport = async (rows: DischargeImportRow[]) => {
     await confirmImport(rows);
@@ -1337,20 +1409,29 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                         </td>
                         {CHECKLIST_FIELDS.map((field) => (
                           <td key={field.key} className="px-3 py-2.5">
-                            {canEditField(field.key) ? (
-                              <select
-                                className={`${getInitialsStatus(row[field.key])} cursor-pointer outline-none focus:ring-2 focus:ring-[#4b5c2a]/20`}
-                                value={row[field.key] || 'PENDING'}
-                                disabled={saving}
-                                onChange={(event) => handleStatusChange(row.id_target, field.key, event.target.value)}
-                              >
-                                {STATUS_OPTIONS.map((status) => (
-                                  <option key={status} value={status}>{getStatusLabel(status)}</option>
-                                ))}
-                              </select>
-                            ) : (
-                              <span className={getInitialsStatus(row[field.key])}>{getStatusLabel(row[field.key] || 'PENDING')}</span>
-                            )}
+                            <div className="flex flex-col items-start gap-1">
+                              {canEditField(field.key) ? (
+                                <select
+                                  className={`${getInitialsStatus(row[field.key])} cursor-pointer outline-none focus:ring-2 focus:ring-[#4b5c2a]/20`}
+                                  value={row[field.key] || 'PENDING'}
+                                  disabled={saving}
+                                  onChange={(event) => handleStatusChange(row.id_target, field.key, event.target.value)}
+                                >
+                                  {STATUS_OPTIONS.map((status) => (
+                                    <option key={status} value={status}>{getStatusLabel(status)}</option>
+                                  ))}
+                                </select>
+                              ) : (
+                                <span className={getInitialsStatus(row[field.key])}>{getStatusLabel(row[field.key] || 'PENDING')}</span>
+                              )}
+                              {field.key === 'status_admin_bpjs' && (
+                                <small className={`whitespace-nowrap text-[10px] ${
+                                  row.status_admin_bpjs === 'READY' ? 'text-emerald-700' : 'text-slate-500'
+                                }`}>
+                                  {formatAdminReadyLabel(row)}
+                                </small>
+                              )}
+                            </div>
                           </td>
                         ))}
                         {MILESTONE_FIELDS.map((field) => (
@@ -1393,7 +1474,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                         ))}
                         <td className="px-3 py-2.5">
                           {(() => {
-                            const visibleBarriers = (row.barriers || []).filter((b) => !isHiddenBarrierCategory(b.category));
+                             const visibleBarriers = getActiveVisibleBarriers(row.barriers || []);
                             return visibleBarriers.length ? (
                               <span className="inline-flex items-center rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 text-[11px] font-medium text-rose-700 whitespace-nowrap">
                                 {visibleBarriers.length} · {getBarrierLabel(visibleBarriers[0].category)}
@@ -1494,6 +1575,13 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                           ) : (
                             <strong className={`${getInitialsStatus(row[field.key])} self-start`}>{getStatusLabel(row[field.key] || 'PENDING')}</strong>
                           )}
+                          {field.key === 'status_admin_bpjs' && (
+                            <small className={`text-[10px] ${
+                              row.status_admin_bpjs === 'READY' ? 'text-emerald-700' : 'text-slate-500'
+                            }`}>
+                              {formatAdminReadyLabel(row)}
+                            </small>
+                          )}
                         </div>
                       ))}
                     </div>
@@ -1501,7 +1589,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                       <span className="font-semibold text-slate-500">Hambatan</span>
                       <strong className="text-right text-slate-800">
                         {(() => {
-                          const visibleBarriers = (row.barriers || []).filter((b) => !isHiddenBarrierCategory(b.category));
+                           const visibleBarriers = getActiveVisibleBarriers(row.barriers || []);
                           return visibleBarriers.length
                             ? `${visibleBarriers.length} · ${getBarrierLabel(visibleBarriers[0].category)}`
                             : 'Tidak ada hambatan';
@@ -1601,6 +1689,39 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                       <option key={unit.id_poli} value={unit.id_poli}>{unit.nama_poli}</option>
                     ))}
                   </select>
+                </div>
+                <div className="flex flex-col gap-1">
+                  <label htmlFor="discharge-target-bed" className="text-xs font-semibold text-slate-700">
+                    Tempat Tidur / Ruangan (opsional)
+                  </label>
+                  <select
+                    id="discharge-target-bed"
+                    className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus:border-[#4b5c2a] focus:ring-2 focus:ring-[#4b5c2a]/15"
+                    value={createForm.id_tt}
+                    onChange={(event) => {
+                      const idTt = event.target.value;
+                      const bed = bedOptions.find((item) => String(item.id_tt) === idTt);
+                      setCreateForm((current) => ({
+                        ...current,
+                        id_tt: idTt,
+                        ...(bed ? { id_poli: String(bed.id_poli) } : {}),
+                      }));
+                    }}
+                    disabled={saving}
+                  >
+                    <option value="">Tidak dikaitkan dengan tempat tidur</option>
+                    {bedOptions.map((bed) => (
+                      <option key={bed.id_tt} value={bed.id_tt}>
+                        {bed.nama_poli} · {bed.kelas_ruang} ({bed.terisi}/{bed.total_kapasitas} terisi)
+                      </option>
+                    ))}
+                    {!bedOptions.length && !usingMock && (
+                      <option value="" disabled>Tidak ada tempat tidur yang sedang terisi</option>
+                    )}
+                  </select>
+                  <small className="text-[11px] text-slate-500">
+                    Saat pasien dikonfirmasi keluar, keterisian ruangan ini akan dikurangi otomatis.
+                  </small>
                 </div>
                 <div className="flex flex-col gap-1">
                   <label htmlFor="discharge-doctor-visit" className="text-xs font-semibold text-slate-700">Jam Visite (opsional)</label>

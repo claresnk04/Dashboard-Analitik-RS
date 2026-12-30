@@ -33,6 +33,7 @@ import apiClient from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useNotifications } from '../context/NotificationContext';
 import { useDashboard } from '../context/DashboardContext';
+import useAutoRefresh from '../hooks/useAutoRefresh';
 import type { DashboardSummary } from '../types';
 import { shouldShowNotificationPrompt } from '../utils/notifications';
 
@@ -184,6 +185,11 @@ export default function BerandaPage() {
     };
   }, [loadSummary]);
 
+  useAutoRefresh(async () => {
+    await loadSummary();
+    await refreshNotifications();
+  }, 30_000, Boolean(user));
+
   const periodLabel = PERIOD_OPTIONS.find((option) => option.value === period)?.label || period;
   const exportColumns = useMemo(() => [
     { key: 'unit', label: 'Unit' },
@@ -217,6 +223,12 @@ export default function BerandaPage() {
   const bedData: ChartData<'bar'> = {
     labels: summary?.bed_usage.map((item) => item.unit) ?? [],
     datasets: [
+      {
+        label: 'Kapasitas',
+        data: summary?.bed_usage.map((item) => item.kapasitas) ?? [],
+        backgroundColor: '#64748b',
+        borderRadius: 5,
+      },
       {
         label: 'Terisi',
         data: summary?.bed_usage.map((item) => item.terisi) ?? [],

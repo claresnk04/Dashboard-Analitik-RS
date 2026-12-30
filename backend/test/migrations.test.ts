@@ -63,12 +63,22 @@ test('migration Farmasi memiliki tabel audit dan trigger perubahan', () => {
 
 test('migration 017 menambahkan role dokter dan mempertahankan pelayanan_igd', () => {
   const migration = fs.readFileSync(
-    path.join(ROOT, 'migrations', '017_add_dokter_role.sql'),
+    path.join(ROOT, '..', 'docs', 'database', 'migrations', '017_add_dokter_role.sql'),
     'utf8'
   );
   assert.match(migration, /'dokter'/);
   assert.match(migration, /'pelayanan_igd'/);
   assert.match(migration, /users_role_check/);
+});
+
+test('migration 018 menghubungkan target discharge ke tempat tidur dan memberi hak update', () => {
+  const migration = fs.readFileSync(
+    path.join(MIGRATIONS_DIR, '018_link_discharge_targets_to_beds.sql'),
+    'utf8'
+  );
+  assert.match(migration, /ADD COLUMN IF NOT EXISTS id_tt INTEGER NULL/);
+  assert.match(migration, /REFERENCES public\.tempat_tidur\(id_tt\)/);
+  assert.match(migration, /GRANT SELECT, UPDATE ON TABLE public\.tempat_tidur TO dashboard_app/);
 });
 
 test('migration 015 menambahkan status dan waktu selesai pada barrier discharge', () => {

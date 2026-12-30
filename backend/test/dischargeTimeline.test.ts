@@ -67,3 +67,25 @@ test('menghitung status keseluruhan sesuai prioritas status pulang, terhambat, s
     'PENDING'
   );
 });
+
+test('timeline mencatat pembebasan tempat tidur tanpa menambahkan identitas pasien', () => {
+  const timeline = buildDischargeTimeline(
+    {
+      episode_code: 'EP-2026-003',
+      id_tt: 12,
+      status_admin_bpjs: 'READY',
+      status_farmasi: 'READY',
+      actual_discharge_at: '2026-12-30T06:10:00.000Z',
+      doctor_visit_at: null,
+      discharge_order_at: null,
+      admin_ready_at: null,
+    },
+    []
+  );
+
+  assert.deepEqual(timeline.events.map(({ type, label }) => [type, label]), [
+    ['actual_discharge', 'Pasien dikonfirmasi keluar'],
+    ['bed_released', 'Pasien dikonfirmasi keluar & tempat tidur dibebaskan'],
+  ]);
+  assert.deepEqual(Object.keys(timeline).sort(), ['episode_code', 'events', 'overall_status']);
+});

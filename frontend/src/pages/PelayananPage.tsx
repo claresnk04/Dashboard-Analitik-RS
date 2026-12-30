@@ -6,6 +6,7 @@ import ExportMenu from '../components/ExportMenu';
 import ImportModal from '../components/ImportModal';
 import PaginationControls from '../components/PaginationControls';
 import UnitFilterControl, { getUnitPoliIds } from '../components/UnitFilterControl';
+import useAutoRefresh from '../hooks/useAutoRefresh';
 import useModalAccessibility from '../hooks/useModalAccessibility';
 import apiClient from '../api/client';
 import { useAuth } from '../context/AuthContext';
@@ -391,6 +392,14 @@ export default function PelayananPage() {
   useEffect(() => {
     loadHistory();
   }, [loadHistory]);
+
+  useAutoRefresh(async () => {
+    await Promise.all([
+      loadPelayanan(itemsPage),
+      loadHistory(historyPage),
+      refreshNotifications(),
+    ]);
+  });
 
   const filteredItems = items;
   const itemsPageCount = Math.max(1, Math.ceil(itemsTotal / PAGE_SIZE));

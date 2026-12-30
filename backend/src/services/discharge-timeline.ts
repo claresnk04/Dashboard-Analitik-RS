@@ -7,7 +7,8 @@ export type DischargeTimelineEvent = {
     | 'pharmacy_ready'
     | 'admin_ready'
     | 'lab_ready'
-    | 'actual_discharge';
+    | 'actual_discharge'
+    | 'bed_released';
   label: string;
   at: string;
 };
@@ -16,6 +17,7 @@ type TimestampValue = Date | string | null | undefined;
 
 type TimelineTarget = {
   episode_code: string;
+  id_tt?: number | null;
   status_admin_bpjs: string;
   status_farmasi: string;
   actual_discharge_at: TimestampValue;
@@ -71,6 +73,13 @@ export function buildDischargeTimeline(
   addEvent('discharge_order', 'Instruksi Pulang', target.discharge_order_at);
   addEvent('admin_ready', 'Admin/BPJS selesai', target.admin_ready_at);
   addEvent('actual_discharge', 'Pasien dikonfirmasi keluar', target.actual_discharge_at);
+  if (target.id_tt !== null && target.id_tt !== undefined) {
+    addEvent(
+      'bed_released',
+      'Pasien dikonfirmasi keluar & tempat tidur dibebaskan',
+      target.actual_discharge_at
+    );
+  }
 
   statusChanges.forEach((change) => {
     if (

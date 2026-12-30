@@ -150,7 +150,10 @@ export default function AppShell({
   };
 
   const canViewBeranda = ['manajemen', 'farmasi', 'pelayanan_igd', 'dokter', 'admin_it'].includes(user?.role);
-  const canViewPelayanan = user?.role === 'manajemen' || user?.role === 'pelayanan_igd' || user?.role === 'admin_it';
+  const canViewPelayanan = user?.role === 'manajemen'
+    || user?.role === 'pelayanan_igd'
+    || user?.role === 'dokter'
+    || user?.role === 'admin_it';
   const canViewFarmasi = user?.role === 'manajemen'
     || user?.role === 'farmasi'
     || user?.role === 'pelayanan_igd'

@@ -6,6 +6,7 @@ const { sendCriticalPushNotification } = require('../services/push-notifications
 const { buildDischargeTimeline } = require('../services/discharge-timeline');
 const { canResolveDischargeBarrier } = require('../services/discharge-barrier');
 const { getDischargeEditableFields } = require('../services/discharge-permissions');
+const { updateDischargeConfirmation } = require('../services/discharge-bed');
 
 const DISCHARGE_PUSH_ROLES = ['farmasi', 'kasir'];
 
@@ -133,9 +134,11 @@ router.get(
              SELECT json_agg(
                json_build_object(
                  'id_barrier', b.id_barrier,
-                 'category', b.category,
-                 'catatan', b.catatan,
-                 'reported_at', b.reported_at
+                  'category', b.category,
+                  'catatan', b.catatan,
+                  'reported_at', b.reported_at,
+                  'status', b.status,
+                  'resolved_at', b.resolved_at
                ) ORDER BY b.reported_at DESC
              )
              FROM public.discharge_barriers b
@@ -226,7 +229,7 @@ router.get(
       }
 
       const [targetRows] = await db.query(
-        `SELECT episode_code, status_admin_bpjs, status_farmasi, actual_discharge_at,
+        `SELECT episode_code, id_tt, status_admin_bpjs, status_farmasi, actual_discharge_at,
                 doctor_visit_at, discharge_order_at, admin_ready_at
          FROM public.discharge_targets
          WHERE id_target = $1`,
@@ -267,7 +270,7 @@ router.post(
   authorizeRoles('pelayanan_igd', 'admin_it'),
   async (req, res, next) => {
     try {
-      const { episode_code, target_date, id_poli, doctor_visit_at } = req.body;
+      const { episode_code, target_date, id_poli, id_tt, doctor_visit_at } = req.body;
       const finalDate = target_date || getTomorrowJakarta();
 
        if (
@@ -290,17 +293,45 @@ router.post(
        ) {
          return res.status(400).json({ error: 'id_poli tidak valid.' });
        }
+       const bedId = id_tt === undefined || id_tt === null || id_tt === ''
+         ? null
+         : Number(id_tt);
+       if (bedId !== null && (!Number.isInteger(bedId) || bedId <= 0)) {
+         return res.status(400).json({ error: 'id_tt tidak valid.' });
+       }
        if (!isValidTimestamp(doctor_visit_at)) {
          return res.status(400).json({ error: 'doctor_visit_at tidak valid.' });
        }
 
+      let targetPoliId = id_poli ? Number(id_poli) : null;
+      if (bedId !== null) {
+        const [bedRows] = await db.query(
+          `SELECT id_tt, id_poli
+           FROM public.tempat_tidur
+           WHERE id_tt = $1 AND terisi > 0`,
+          [bedId]
+        );
+        if (bedRows.length === 0) {
+          return res.status(409).json({
+            error: 'Tempat tidur yang dipilih tidak memiliki pasien terisi atau sudah tidak tersedia.',
+          });
+        }
+        const bedPoliId = Number(bedRows[0].id_poli);
+        if (targetPoliId !== null && targetPoliId !== bedPoliId) {
+          return res.status(400).json({
+            error: 'Unit tempat tidur harus sama dengan unit/poli target.',
+          });
+        }
+        targetPoliId = bedPoliId;
+      }
+
       const userId = req.user.id_user || req.user.id;
       const [rows] = await db.query(
         `INSERT INTO public.discharge_targets
-           (episode_code, target_date, id_poli, doctor_visit_at, created_by, updated_by)
-         VALUES ($1, $2, $3, $4, $5, $5)
+           (episode_code, target_date, id_poli, id_tt, doctor_visit_at, created_by, updated_by)
+         VALUES ($1, $2, $3, $4, $5, $6, $6)
          RETURNING *`,
-         [episode_code.trim(), finalDate, id_poli ? Number(id_poli) : null, doctor_visit_at || null, userId]
+         [episode_code.trim(), finalDate, targetPoliId, bedId, doctor_visit_at || null, userId]
       );
 
       const created = rows[0];
@@ -362,6 +393,42 @@ router.patch(
            return res.status(400).json({ error: `${field} tidak valid.` });
          }
        }
+
+      if (payloadKeys.includes('actual_discharge_at')) {
+        if (payloadKeys.length !== 1) {
+          return res.status(400).json({
+            error: 'Konfirmasi pasien keluar harus dikirim terpisah dari perubahan checklist lainnya.',
+          });
+        }
+
+        let connection;
+        try {
+          connection = await db.getConnection();
+          const userId = req.user.id_user || req.user.id;
+          const result = await updateDischargeConfirmation(
+            connection,
+            targetId,
+            userId,
+            String(req.user.nama || 'Sistem Discharge').slice(0, 100),
+            Boolean(req.body.actual_discharge_at)
+          );
+          if (result.kind === 'not_found') {
+            return res.status(404).json({ error: 'Target discharge tidak ditemukan.' });
+          }
+          if (result.kind === 'conflict') {
+            return res.status(409).json({
+              error: 'Konfirmasi keluar sudah membebaskan tempat tidur dan tidak dapat dibatalkan.',
+            });
+          }
+          return res.json({
+            data: result.target,
+            bed_released: result.bedReleased,
+            already_confirmed: result.alreadyConfirmed,
+          });
+        } finally {
+          if (connection) connection.release();
+        }
+      }
 
       const updatesMilestone = payloadKeys.includes('doctor_visit_at')
         || payloadKeys.includes('discharge_order_at');
@@ -712,13 +779,13 @@ router.get(
        const whereClause = whereClauses.length > 0 ? `WHERE ${whereClauses.join(' AND ')}` : '';
 
       const { rows } = await db.query(
-        `WITH counts AS (
-           SELECT b.category, COUNT(*)::int AS count
-           FROM public.discharge_barriers b
-           JOIN public.discharge_targets t ON t.id_target = b.id_target
-           ${whereClause}
-           GROUP BY b.category
-         ),
+          `WITH counts AS (
+            SELECT b.category, COUNT(*)::int AS count
+            FROM public.discharge_barriers b
+            JOIN public.discharge_targets t ON t.id_target = b.id_target
+            ${whereClause ? `${whereClause} AND b.status = 'ACTIVE'` : "WHERE b.status = 'ACTIVE'"}
+            GROUP BY b.category
+          ),
          totals AS (
            SELECT COALESCE(SUM(count), 0) AS total_count FROM counts
          )

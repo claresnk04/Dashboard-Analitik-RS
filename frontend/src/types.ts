@@ -62,6 +62,7 @@ export type DischargeTarget = {
   id_target: number;
   episode_code: string;
   id_poli: number | null;
+  id_tt?: number | null;
   nama_poli: string | null;
   status_admin_bpjs: DischargeStatus;
   status_farmasi: DischargeStatus;
@@ -99,7 +100,8 @@ export type DischargeTimelineEvent = {
     | 'pharmacy_ready'
     | 'admin_ready'
     | 'lab_ready'
-    | 'actual_discharge';
+    | 'actual_discharge'
+    | 'bed_released';
   label: string;
   at: string;
 };

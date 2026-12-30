@@ -49,12 +49,12 @@ function getDatabaseConfig() {
 }
 
 function getMigrationFiles() {
-  const missingDirectories = MIGRATIONS_DIRS.filter((directory) => !fs.existsSync(directory));
-  if (missingDirectories.length > 0) {
-    throw new Error(`Folder migration tidak ditemukan: ${missingDirectories.join(', ')}`);
+  const migrationDirectories = MIGRATIONS_DIRS.filter((directory) => fs.existsSync(directory));
+  if (migrationDirectories.length === 0) {
+    throw new Error(`Folder migration tidak ditemukan: ${MIGRATIONS_DIRS.join(', ')}`);
   }
 
-  const files = MIGRATIONS_DIRS.flatMap((directory) => (
+  const files = migrationDirectories.flatMap((directory) => (
     fs.readdirSync(directory, { withFileTypes: true })
       .filter((entry) => entry.isFile())
       .map((entry) => entry.name)
