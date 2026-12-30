@@ -5,7 +5,7 @@ const crypto = require('crypto');
 const db = require('../config/db');
 const { getCookieConfig, getValidatedJwtSecret } = require('../config/env');
 
-const VALID_ROLES = ['manajemen', 'farmasi', 'pelayanan_igd', 'kasir', 'admin_it'];
+const VALID_ROLES = ['manajemen', 'farmasi', 'pelayanan_igd', 'kasir', 'admin_it', 'dokter'];
 const AUTH_COOKIE_NAME = 'rs_auth_token';
 const CSRF_COOKIE_NAME = 'rs_csrf_token';
 const DEFAULT_IDLE_TIMEOUT_SECONDS = 15 * 60;

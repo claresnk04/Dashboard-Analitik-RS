@@ -7,7 +7,7 @@ const {
 } = require('../services/dashboard-summary');
 
 const router = express.Router();
-const DASHBOARD_ROLES = ['manajemen', 'farmasi', 'pelayanan_igd', 'admin_it'];
+const DASHBOARD_ROLES = ['manajemen', 'farmasi', 'pelayanan_igd', 'dokter', 'admin_it'];
 
 function parseIdPoli(value) {
   if (value === undefined || value === null || value === '' || value === 'semua') {

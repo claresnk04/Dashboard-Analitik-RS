@@ -129,6 +129,14 @@ const ROLE_CONFIG = {
     ),
     helper: 'Mengelola jadwal visite/pulang, lab/penunjang, dan hambatan selain obat & admin/BPJS.',
   },
+  dokter: {
+    label: 'Dokter',
+    canEdit: true,
+    canCreateTarget: false,
+    editableFields: ['doctor_visit_at', 'discharge_order_at'],
+    barrierCategories: BARRIER_CATEGORIES.filter((item) => item.value === 'CLINICAL_PENDING'),
+    helper: 'Dapat mengisi waktu visite/instruksi pulang dan melaporkan hambatan klinis.',
+  },
   farmasi: {
     label: 'Farmasi',
     canEdit: true,
@@ -323,6 +331,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
     if (userRole === 'admin_it') return true;
     if (userRole === 'farmasi') return barrier.category === 'PHARMACY_MEDS';
     if (userRole === 'kasir') return barrier.category === 'INSURANCE_AUTH';
+    if (userRole === 'dokter') return barrier.category === 'CLINICAL_PENDING';
     if (userRole === 'pelayanan_igd') {
       return !['PHARMACY_MEDS', 'INSURANCE_AUTH'].includes(barrier.category);
     }

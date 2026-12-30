@@ -4,13 +4,23 @@ const path = require('node:path');
 const test = require('node:test');
 
 const ROOT = path.resolve(__dirname, '..');
-const MIGRATIONS_DIR = path.join(ROOT, '..', 'docs', 'database', 'migrations');
+const MIGRATIONS_DIRS = [
+  path.join(ROOT, '..', 'docs', 'database', 'migrations'),
+  path.join(ROOT, 'migrations'),
+];
+const MIGRATIONS_DIR = MIGRATIONS_DIRS[0];
 const RUNNER_PATH = path.join(ROOT, 'scripts', 'migrate.ts');
 
 function getMigrationNames() {
-  return fs.readdirSync(MIGRATIONS_DIR)
-    .filter((name) => /^\d{3}_.+\.sql$/i.test(name))
-    .sort();
+  return MIGRATIONS_DIRS.flatMap((directory) => (
+    fs.readdirSync(directory)
+      .filter((name) => /^\d{3}_.+\.sql$/i.test(name))
+  )).sort();
+}
+
+function getMigrationPath(name) {
+  const directory = MIGRATIONS_DIRS.find((candidate) => fs.existsSync(path.join(candidate, name)));
+  return path.join(directory, name);
 }
 
 test('migration PostgreSQL memiliki versi unik dan urutan jelas', () => {
@@ -23,7 +33,7 @@ test('migration PostgreSQL memiliki versi unik dan urutan jelas', () => {
 
 test('migration executable tidak memakai sintaks MySQL legacy', () => {
   for (const name of getMigrationNames()) {
-    const content = fs.readFileSync(path.join(MIGRATIONS_DIR, name), 'utf8');
+    const content = fs.readFileSync(getMigrationPath(name), 'utf8');
     assert.doesNotMatch(content, /\bAUTO_INCREMENT\b/i, `${name} masih memakai AUTO_INCREMENT.`);
     assert.doesNotMatch(content, /\bUNSIGNED\b/i, `${name} masih memakai UNSIGNED.`);
     assert.doesNotMatch(content, /\bON UPDATE CURRENT_TIMESTAMP\b/i, `${name} masih memakai ON UPDATE.`);
@@ -49,6 +59,16 @@ test('migration Farmasi memiliki tabel audit dan trigger perubahan', () => {
   assert.match(migration, /trg_logistik_obat_audit/);
   assert.match(migration, /trg_transaksi_logistik_audit/);
   assert.match(migration, /AFTER INSERT OR UPDATE OR DELETE/);
+});
+
+test('migration 017 menambahkan role dokter dan mempertahankan pelayanan_igd', () => {
+  const migration = fs.readFileSync(
+    path.join(ROOT, 'migrations', '017_add_dokter_role.sql'),
+    'utf8'
+  );
+  assert.match(migration, /'dokter'/);
+  assert.match(migration, /'pelayanan_igd'/);
+  assert.match(migration, /users_role_check/);
 });
 
 test('migration 015 menambahkan status dan waktu selesai pada barrier discharge', () => {

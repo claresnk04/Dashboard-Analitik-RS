@@ -5,6 +5,7 @@ const { authenticateToken, authorizeRoles } = require('../middleware/auth');
 const { sendCriticalPushNotification } = require('../services/push-notifications');
 const { buildDischargeTimeline } = require('../services/discharge-timeline');
 const { canResolveDischargeBarrier } = require('../services/discharge-barrier');
+const { getDischargeEditableFields } = require('../services/discharge-permissions');
 
 const DISCHARGE_PUSH_ROLES = ['farmasi', 'kasir'];
 
@@ -88,34 +89,13 @@ const BARRIER_CATEGORIES = [
   'OTHER',
 ];
 
-// Whitelist field PATCH per role
-const ROLE_FIELD_WHITELIST = {
-  farmasi: ['status_farmasi'],
-  kasir: ['status_admin_bpjs'],
-  pelayanan_igd: [
-    'status_lab_penunjang',
-    'status_transportasi',
-    'doctor_visit_at',
-    'discharge_order_at',
-    'actual_discharge_at',
-  ],
-  admin_it: [
-    'status_admin_bpjs',
-    'status_farmasi',
-    'status_lab_penunjang',
-    'status_transportasi',
-    'doctor_visit_at',
-    'discharge_order_at',
-    'actual_discharge_at',
-  ],
-};
 // Semua endpoint wajib login
 router.use(authenticateToken);
 
 // 1. GET /api/discharge/targets?date=YYYY-MM-DD
 router.get(
   '/targets',
-  authorizeRoles('manajemen', 'pelayanan_igd', 'farmasi', 'kasir', 'admin_it'),
+  authorizeRoles('manajemen', 'pelayanan_igd', 'farmasi', 'kasir', 'admin_it', 'dokter'),
   async (req, res, next) => {
     try {
       const targetDate = req.query.date ? String(req.query.date) : getTomorrowJakarta();
@@ -183,7 +163,7 @@ router.get(
 // 2. GET /api/discharge/targets/:id (detail + audit timeline)
 router.get(
   '/targets/:id',
-  authorizeRoles('manajemen', 'pelayanan_igd', 'farmasi', 'kasir', 'admin_it'),
+  authorizeRoles('manajemen', 'pelayanan_igd', 'farmasi', 'kasir', 'admin_it', 'dokter'),
   async (req, res, next) => {
     try {
       const targetId = Number(req.params.id);
@@ -237,7 +217,7 @@ router.get(
 // 2a. GET /api/discharge/targets/:id/timeline
 router.get(
   '/targets/:id/timeline',
-  authorizeRoles('manajemen', 'pelayanan_igd', 'farmasi', 'kasir', 'admin_it'),
+  authorizeRoles('manajemen', 'pelayanan_igd', 'farmasi', 'kasir', 'admin_it', 'dokter'),
   async (req, res, next) => {
     try {
       const targetId = Number(req.params.id);
@@ -343,7 +323,7 @@ router.post(
 // 3. PATCH /api/discharge/targets/:id/checklist (Whitelist ketat per role)
 router.patch(
   '/targets/:id/checklist',
-  authorizeRoles('pelayanan_igd', 'farmasi', 'kasir', 'admin_it'),
+  authorizeRoles('pelayanan_igd', 'dokter', 'farmasi', 'kasir', 'admin_it'),
   async (req, res, next) => {
     try {
       const targetId = Number(req.params.id);
@@ -352,7 +332,7 @@ router.patch(
       }
 
       const userRole = req.user.role;
-      const allowedFields = ROLE_FIELD_WHITELIST[userRole] || [];
+      const allowedFields = getDischargeEditableFields(userRole);
       const payloadKeys = Object.keys(req.body || {});
 
       if (payloadKeys.length === 0) {
@@ -451,7 +431,7 @@ router.patch(
 // 4. POST /api/discharge/targets/:id/barriers
 router.post(
   '/targets/:id/barriers',
-  authorizeRoles('pelayanan_igd', 'farmasi', 'kasir', 'admin_it'),
+  authorizeRoles('pelayanan_igd', 'dokter', 'farmasi', 'kasir', 'admin_it'),
   async (req, res, next) => {
     try {
       const targetId = Number(req.params.id);
@@ -478,6 +458,11 @@ router.post(
       if (req.user.role === 'pelayanan_igd' && ['PHARMACY_MEDS', 'INSURANCE_AUTH'].includes(category)) {
         return res.status(403).json({
           error: "Role 'pelayanan_igd' tidak diizinkan melaporkan kategori PHARMACY_MEDS atau INSURANCE_AUTH.",
+        });
+      }
+      if (req.user.role === 'dokter' && category !== 'CLINICAL_PENDING') {
+        return res.status(403).json({
+          error: "Role 'dokter' hanya diizinkan melaporkan hambatan klinis.",
         });
       }
        if (
@@ -509,7 +494,7 @@ router.post(
 // 4a. PATCH /api/discharge/barriers/:barrierId/resolve
 router.patch(
   '/barriers/:barrierId/resolve',
-  authorizeRoles('farmasi', 'kasir', 'pelayanan_igd', 'admin_it'),
+  authorizeRoles('farmasi', 'kasir', 'pelayanan_igd', 'admin_it', 'dokter'),
   async (req, res, next) => {
     try {
       const barrierId = Number(req.params.barrierId);
@@ -570,7 +555,7 @@ router.patch(
 // 5. GET /api/discharge/kpi?from=YYYY-MM-DD&to=YYYY-MM-DD
 router.get(
   '/kpi',
-  authorizeRoles('manajemen', 'pelayanan_igd', 'farmasi', 'kasir', 'admin_it'),
+  authorizeRoles('manajemen', 'pelayanan_igd', 'farmasi', 'kasir', 'admin_it', 'dokter'),
   async (req, res, next) => {
     try {
        const fromDate = req.query.from ? String(req.query.from) : getTodayJakarta();
@@ -684,7 +669,7 @@ router.get(
 // 6. GET /api/discharge/barriers/pareto?from=YYYY-MM-DD&to=YYYY-MM-DD
 router.get(
   '/barriers/pareto',
-  authorizeRoles('manajemen', 'pelayanan_igd', 'farmasi', 'kasir', 'admin_it'),
+  authorizeRoles('manajemen', 'pelayanan_igd', 'farmasi', 'kasir', 'admin_it', 'dokter'),
   async (req, res, next) => {
      try {
        const { from, to } = req.query;

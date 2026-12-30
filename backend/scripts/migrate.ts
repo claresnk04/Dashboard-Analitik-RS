@@ -5,7 +5,10 @@ const fs = require('fs');
 const path = require('path');
 const { Client } = require('pg');
 
-const MIGRATIONS_DIR = path.resolve(process.cwd(), '../docs/database/migrations');
+const MIGRATIONS_DIRS = [
+  path.resolve(process.cwd(), '../docs/database/migrations'),
+  path.resolve(process.cwd(), 'migrations'),
+];
 const LOCK_KEY = 'dashboard-analitik-rs:migrations';
 const MIGRATION_FILE_PATTERN = /^(\d{3})_(.+)\.sql$/i;
 
@@ -46,27 +49,30 @@ function getDatabaseConfig() {
 }
 
 function getMigrationFiles() {
-  if (!fs.existsSync(MIGRATIONS_DIR)) {
-    throw new Error(`Folder migration tidak ditemukan: ${MIGRATIONS_DIR}`);
+  const missingDirectories = MIGRATIONS_DIRS.filter((directory) => !fs.existsSync(directory));
+  if (missingDirectories.length > 0) {
+    throw new Error(`Folder migration tidak ditemukan: ${missingDirectories.join(', ')}`);
   }
 
-  const files = fs.readdirSync(MIGRATIONS_DIR, { withFileTypes: true })
-    .filter((entry) => entry.isFile())
-    .map((entry) => entry.name)
-    .map((name) => {
-      const match = name.match(MIGRATION_FILE_PATTERN);
-      if (!match) return null;
-      const filePath = path.join(MIGRATIONS_DIR, name);
-      const content = fs.readFileSync(filePath, 'utf8');
-      return {
-        version: match[1],
-        name,
-        filePath,
-        content,
-        checksum: crypto.createHash('sha256').update(content).digest('hex'),
-      };
-    })
-    .filter((migration): migration is MigrationRecord => migration !== null)
+  const files = MIGRATIONS_DIRS.flatMap((directory) => (
+    fs.readdirSync(directory, { withFileTypes: true })
+      .filter((entry) => entry.isFile())
+      .map((entry) => entry.name)
+      .map((name) => {
+        const match = name.match(MIGRATION_FILE_PATTERN);
+        if (!match) return null;
+        const filePath = path.join(directory, name);
+        const content = fs.readFileSync(filePath, 'utf8');
+        return {
+          version: match[1],
+          name,
+          filePath,
+          content,
+          checksum: crypto.createHash('sha256').update(content).digest('hex'),
+        };
+      })
+      .filter((migration): migration is MigrationRecord => migration !== null)
+  ))
     .sort((left, right) => left.version.localeCompare(right.version));
 
   const duplicateVersions = files

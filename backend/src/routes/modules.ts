@@ -121,7 +121,7 @@ async function sendPushSafely(payload) {
 router.use(authenticateToken);
 
 // Notifikasi Kritis (shared header badge & modal)
-router.get('/notifikasi', authorizeRoles('manajemen', 'farmasi', 'pelayanan_igd', 'admin_it'), async (req, res) => {
+router.get('/notifikasi', authorizeRoles('manajemen', 'farmasi', 'pelayanan_igd', 'dokter', 'admin_it'), async (req, res) => {
   try {
     const levelFilter = ['kritis', 'waspada'].includes(req.query.level) ? req.query.level : 'semua';
 
@@ -130,7 +130,7 @@ router.get('/notifikasi', authorizeRoles('manajemen', 'farmasi', 'pelayanan_igd'
 
     if (req.user.role === 'farmasi') {
       whereClauses.push("kategori = 'stok'");
-    } else if (req.user.role === 'pelayanan_igd') {
+    } else if (req.user.role === 'pelayanan_igd' || req.user.role === 'dokter') {
       whereClauses.push("kategori IN ('bor', 'igd')");
     }
 
@@ -252,13 +252,13 @@ router.delete('/notifikasi/subscription', authorizeRoles('manajemen', 'farmasi',
   }
 });
 
-router.patch('/notifikasi/read-all', authorizeRoles('manajemen', 'farmasi', 'pelayanan_igd', 'admin_it'), async (req, res) => {
+router.patch('/notifikasi/read-all', authorizeRoles('manajemen', 'farmasi', 'pelayanan_igd', 'dokter', 'admin_it'), async (req, res) => {
   try {
     if (req.user.role === 'farmasi') {
       await db.execute(
         "UPDATE notifikasi_kritis SET status_baca = TRUE WHERE status_baca = FALSE AND kategori = 'stok'"
       );
-    } else if (req.user.role === 'pelayanan_igd') {
+    } else if (req.user.role === 'pelayanan_igd' || req.user.role === 'dokter') {
       await db.execute(
         "UPDATE notifikasi_kritis SET status_baca = TRUE WHERE status_baca = FALSE AND kategori IN ('bor', 'igd')"
       );
@@ -280,17 +280,24 @@ router.patch('/notifikasi/read-all', authorizeRoles('manajemen', 'farmasi', 'pel
   }
 });
 
-router.patch('/notifikasi/:id/read', authorizeRoles('manajemen', 'farmasi', 'pelayanan_igd', 'admin_it'), async (req, res) => {
+router.patch('/notifikasi/:id/read', authorizeRoles('manajemen', 'farmasi', 'pelayanan_igd', 'dokter', 'admin_it'), async (req, res) => {
   try {
     const idNotif = Number(req.params.id);
     if (!Number.isInteger(idNotif) || idNotif <= 0) {
       return res.status(400).json({ message: 'ID notifikasi tidak valid.' });
     }
 
-    await db.execute(
-      'UPDATE notifikasi_kritis SET status_baca = TRUE WHERE id_notif = ?',
-      [idNotif]
-    );
+    if (req.user.role === 'dokter') {
+      await db.execute(
+        "UPDATE notifikasi_kritis SET status_baca = TRUE WHERE id_notif = ? AND kategori IN ('bor', 'igd')",
+        [idNotif]
+      );
+    } else {
+      await db.execute(
+        'UPDATE notifikasi_kritis SET status_baca = TRUE WHERE id_notif = ?',
+        [idNotif]
+      );
+    }
 
     return res.json({ message: 'Notifikasi ditandai sudah dibaca.' });
   } catch (err) {
@@ -301,7 +308,7 @@ router.patch('/notifikasi/:id/read', authorizeRoles('manajemen', 'farmasi', 'pel
   }
 });
 
-router.get('/pelayanan/units', authorizeRoles('manajemen', 'farmasi', 'pelayanan_igd', 'admin_it'), async (_req, res) => {
+router.get('/pelayanan/units', authorizeRoles('manajemen', 'farmasi', 'pelayanan_igd', 'dokter', 'admin_it'), async (_req, res) => {
   try {
     const [items] = await db.query(
       'SELECT id_poli, nama_poli, jenis_unit FROM unit_poli ORDER BY nama_poli ASC'

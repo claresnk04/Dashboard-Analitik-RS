@@ -11,10 +11,12 @@ const {
   hashToken,
   requireCsrfToken,
 } = require('../src/middleware/auth');
+const { getDischargeEditableFields } = require('../src/services/discharge-permissions');
 
 const ROOT = path.resolve(__dirname, '..');
 const ALL_ROLES = [...VALID_ROLES];
 const NON_KASIR_ROLES = ['manajemen', 'farmasi', 'pelayanan_igd', 'admin_it'];
+const HOME_READ_ROLES = ['manajemen', 'farmasi', 'pelayanan_igd', 'dokter', 'admin_it'];
 
 function runAuthorization(allowedRoles, role) {
   let statusCode = null;
@@ -90,21 +92,21 @@ const routePolicies = [
     file: 'dischargeRoutes.ts',
     method: 'patch',
     path: '/barriers/:barrierId/resolve',
-    allowed: ['farmasi', 'kasir', 'pelayanan_igd', 'admin_it'],
+    allowed: ['farmasi', 'kasir', 'pelayanan_igd', 'admin_it', 'dokter'],
   },
   {
     name: 'Beranda dapat dibaca semua role operasional non-kasir',
     file: 'beranda.ts',
     method: 'get',
     path: '/',
-    allowed: NON_KASIR_ROLES,
+    allowed: HOME_READ_ROLES,
   },
   {
     name: 'Daftar unit dapat dibaca semua role operasional non-kasir',
     file: 'modules.ts',
     method: 'get',
     path: '/pelayanan/units',
-    allowed: NON_KASIR_ROLES,
+    allowed: HOME_READ_ROLES,
   },
   {
     name: 'Pelayanan dapat dibaca role non-farmasi',
@@ -251,14 +253,21 @@ const routePolicies = [
     file: 'dischargeRoutes.ts',
     method: 'get',
     path: '/targets',
-    allowed: ['manajemen', 'pelayanan_igd', 'farmasi', 'kasir', 'admin_it'],
+    allowed: ['manajemen', 'pelayanan_igd', 'farmasi', 'kasir', 'admin_it', 'dokter'],
   },
   {
     name: 'Discharge target detail dapat dibaca semua role',
     file: 'dischargeRoutes.ts',
     method: 'get',
     path: '/targets/:id',
-    allowed: ['manajemen', 'pelayanan_igd', 'farmasi', 'kasir', 'admin_it'],
+    allowed: ['manajemen', 'pelayanan_igd', 'farmasi', 'kasir', 'admin_it', 'dokter'],
+  },
+  {
+    name: 'Discharge target timeline dapat dibaca semua role',
+    file: 'dischargeRoutes.ts',
+    method: 'get',
+    path: '/targets/:id/timeline',
+    allowed: ['manajemen', 'pelayanan_igd', 'farmasi', 'kasir', 'admin_it', 'dokter'],
   },
   {
     name: 'Discharge target baru hanya dapat dibuat pelayanan_igd/admin_it',
@@ -272,28 +281,28 @@ const routePolicies = [
     file: 'dischargeRoutes.ts',
     method: 'patch',
     path: '/targets/:id/checklist',
-    allowed: ['pelayanan_igd', 'farmasi', 'kasir', 'admin_it'],
+    allowed: ['pelayanan_igd', 'dokter', 'farmasi', 'kasir', 'admin_it'],
   },
   {
     name: 'Discharge barrier hanya dapat dilaporkan role operasional',
     file: 'dischargeRoutes.ts',
     method: 'post',
     path: '/targets/:id/barriers',
-    allowed: ['pelayanan_igd', 'farmasi', 'kasir', 'admin_it'],
+    allowed: ['pelayanan_igd', 'dokter', 'farmasi', 'kasir', 'admin_it'],
   },
   {
     name: 'Discharge KPI dapat dibaca semua role',
     file: 'dischargeRoutes.ts',
     method: 'get',
     path: '/kpi',
-    allowed: ['manajemen', 'pelayanan_igd', 'farmasi', 'kasir', 'admin_it'],
+    allowed: ['manajemen', 'pelayanan_igd', 'farmasi', 'kasir', 'admin_it', 'dokter'],
   },
   {
     name: 'Discharge barrier pareto dapat dibaca semua role',
     file: 'dischargeRoutes.ts',
     method: 'get',
     path: '/barriers/pareto',
-    allowed: ['manajemen', 'pelayanan_igd', 'farmasi', 'kasir', 'admin_it'],
+    allowed: ['manajemen', 'pelayanan_igd', 'farmasi', 'kasir', 'admin_it', 'dokter'],
   },
 ];
 
@@ -428,15 +437,22 @@ test('Session backend menyimpan hash token dan mendukung pencabutan sesi', () =>
 
 test('Discharge Tracker membatasi whitelist field dan kategori barrier per role', () => {
   const source = fs.readFileSync(path.join(ROOT, 'src', 'routes', 'dischargeRoutes.ts'), 'utf8');
+  const permissions = fs.readFileSync(
+    path.join(ROOT, 'src', 'services', 'discharge-permissions.ts'),
+    'utf8'
+  );
   assert.ok(VALID_ROLES.includes('kasir'));
-  assert.match(source, /farmasi:\s*\[\s*'status_farmasi'\s*\]/);
-  assert.match(source, /kasir:\s*\[\s*'status_admin_bpjs'\s*\]/);
-  const igdWhitelistMatch = source.match(/pelayanan_igd:\s*\[([\s\S]*?)\]/);
+  assert.ok(VALID_ROLES.includes('dokter'));
+  assert.match(permissions, /farmasi:\s*\[\s*'status_farmasi'\s*\]/);
+  assert.match(permissions, /kasir:\s*\[\s*'status_admin_bpjs'\s*\]/);
+  const igdWhitelistMatch = permissions.match(/pelayanan_igd:\s*\[([\s\S]*?)\]/);
   assert.ok(igdWhitelistMatch);
   assert.doesNotMatch(igdWhitelistMatch[1], /status_admin_bpjs/);
   assert.doesNotMatch(igdWhitelistMatch[1], /status_farmasi/);
+  assert.deepEqual(getDischargeEditableFields('dokter'), ['doctor_visit_at', 'discharge_order_at']);
   assert.match(source, /req\.user\.role === 'kasir' && category !== 'INSURANCE_AUTH'/);
   assert.match(source, /req\.user\.role === 'pelayanan_igd' && \['PHARMACY_MEDS', 'INSURANCE_AUTH'\]\.includes\(category\)/);
+  assert.match(source, /req\.user\.role === 'dokter' && category !== 'CLINICAL_PENDING'/);
   assert.match(source, /const BARRIER_CATEGORIES = \[[\s\S]*'LAB_PENDING'[\s\S]*\];/);
   const migration013 = fs.readFileSync(
     path.join(ROOT, '..', 'docs', 'database', 'migrations', '013_add_lab_pending_barrier.sql'),
@@ -449,7 +465,7 @@ test('Discharge Tracker membatasi whitelist field dan kategori barrier per role'
     'utf8'
   );
   assert.match(migration014, /ADD COLUMN IF NOT EXISTS admin_ready_at TIMESTAMPTZ/i);
-  const whitelistMatch = source.match(/const ROLE_FIELD_WHITELIST = \{([\s\S]*?)\r?\n\};/);
+  const whitelistMatch = permissions.match(/const ROLE_FIELD_WHITELIST[^=]*= \{([\s\S]*?)\r?\n\};/);
   assert.ok(whitelistMatch);
   assert.doesNotMatch(whitelistMatch[1], /admin_ready_at/);
   assert.match(source, /admin_ready_at = COALESCE\(admin_ready_at, NOW\(\)\)/);

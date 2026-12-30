@@ -1,4 +1,4 @@
-export type UserRole = 'manajemen' | 'farmasi' | 'pelayanan_igd' | 'kasir' | 'admin_it';
+export type UserRole = 'manajemen' | 'farmasi' | 'pelayanan_igd' | 'kasir' | 'admin_it' | 'dokter';
 
 export type AuthUser = {
   id_user: number;
@@ -21,6 +21,7 @@ export const ROLE_HOME_ROUTES: Record<UserRole, string> = {
   manajemen: '/beranda',
   farmasi: '/farmasi',
   pelayanan_igd: '/pelayanan',
+  dokter: '/discharge-tracker',
   kasir: '/discharge-tracker',
   admin_it: '/beranda',
 };

@@ -40,6 +40,12 @@ const DEMO_USERS = [
     role: 'pelayanan_igd',
   },
   {
+    nama: 'Dokter RS',
+    email: 'dokter@rumahsakit.go.id',
+    password: requiredEnv('SEED_DOKTER_PASSWORD'),
+    role: 'dokter',
+  },
+  {
     nama: 'Admin IT RS',
     email: 'admin@rumahsakit.go.id',
     password: requiredEnv('SEED_ADMIN_PASSWORD'),
