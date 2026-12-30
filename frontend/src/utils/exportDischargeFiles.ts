@@ -1,10 +1,11 @@
 import {
   getBarrierLabel as getDefaultBarrierLabel,
+  getOverallStatusLabel,
   getStatusLabel,
   isHiddenBarrierCategory,
 } from './dischargeLabels';
 import type { ExportDischargePdfInput } from './exportDischargePdf';
-import type { DischargeStatus, DischargeTarget } from '../types';
+import type { DischargeTarget } from '../types';
 
 export type ExportDischargeFormat = 'pdf' | 'docx' | 'xlsx' | 'csv';
 
@@ -35,14 +36,7 @@ function getSafeFileDate(targetDate?: string): string {
 }
 
 function getReadinessLabel(row: DischargeTarget): string {
-  const statuses: DischargeStatus[] = [
-    row.status_admin_bpjs,
-    row.status_farmasi,
-    row.status_lab_penunjang,
-  ];
-  if (statuses.some((status) => status === 'BLOCKED')) return 'Terhambat';
-  if (statuses.every((status) => status === 'READY' || status === 'NA')) return 'Siap Pulang';
-  return 'Menunggu';
+  return getOverallStatusLabel(row);
 }
 
 function getMedianLabel(input: ExportDischargePdfInput): string {
@@ -136,7 +130,7 @@ export async function exportDischargeXlsx(input: ExportDischargePdfInput): Promi
     ['Siap Pulang', input.readinessSummary.ready],
     ['Terhambat', input.readinessSummary.blocked],
     ['Menunggu', input.readinessSummary.pending],
-    ['Sudah Keluar', Number(input.summary?.total_discharged ?? 0)],
+    ['Sudah Pulang', Number(input.summary?.total_discharged ?? 0)],
     ['Rata-rata Durasi Proses', getMedianLabel(input)],
   ];
   const summarySheet = XLSX.utils.aoa_to_sheet(summaryRows);
@@ -269,7 +263,7 @@ export async function exportDischargeDocx(input: ExportDischargePdfInput): Promi
           makeHeaderCell('Siap Pulang'),
           makeHeaderCell('Terhambat'),
           makeHeaderCell('Menunggu'),
-          makeHeaderCell('Sudah Keluar'),
+          makeHeaderCell('Sudah Pulang'),
           makeHeaderCell('Rata-rata Durasi'),
         ],
       }),

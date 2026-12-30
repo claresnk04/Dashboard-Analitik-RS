@@ -1,4 +1,6 @@
-import type { DischargeStatus } from '../types';
+import type { DischargeStatus, DischargeTarget } from '../types';
+
+export type OverallDischargeStatus = 'PENDING' | 'READY' | 'BLOCKED' | 'DISCHARGED';
 
 export const STATUS_LABELS: Record<DischargeStatus | string, string> = {
   PENDING: 'Menunggu',
@@ -6,6 +8,34 @@ export const STATUS_LABELS: Record<DischargeStatus | string, string> = {
   BLOCKED: 'Terhambat',
   NA: 'Tidak Perlu',
 };
+
+export const OVERALL_STATUS_LABELS: Record<OverallDischargeStatus, string> = {
+  PENDING: 'Menunggu',
+  BLOCKED: 'Terhambat',
+  READY: 'Siap Pulang',
+  DISCHARGED: 'Sudah Pulang',
+};
+
+export function getOverallStatus(
+  row: Pick<DischargeTarget, 'status_farmasi' | 'status_admin_bpjs' | 'actual_discharge_at'>
+): OverallDischargeStatus {
+  if (row.actual_discharge_at) {
+    return 'DISCHARGED';
+  }
+  if (row.status_farmasi === 'BLOCKED' || row.status_admin_bpjs === 'BLOCKED') {
+    return 'BLOCKED';
+  }
+  if (row.status_farmasi === 'READY' && row.status_admin_bpjs === 'READY') {
+    return 'READY';
+  }
+  return 'PENDING';
+}
+
+export function getOverallStatusLabel(
+  row: Pick<DischargeTarget, 'status_farmasi' | 'status_admin_bpjs' | 'actual_discharge_at'>
+): string {
+  return OVERALL_STATUS_LABELS[getOverallStatus(row)];
+}
 
 export const BARRIER_LABELS: Record<string, string> = {
   CLINICAL_PENDING: 'Menunggu Dokter / Klinis',

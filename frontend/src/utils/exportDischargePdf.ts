@@ -2,12 +2,12 @@ import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import {
   getBarrierLabel as getDefaultBarrierLabel,
+  getOverallStatusLabel,
   getStatusLabel,
   isHiddenBarrierCategory,
 } from './dischargeLabels';
 import type {
   DischargeParetoItem,
-  DischargeStatus,
   DischargeSummary,
   DischargeTarget,
 } from '../types';
@@ -65,14 +65,7 @@ function getSafeFileDate(targetDate?: string): string {
 }
 
 function getReadinessLabel(row: DischargeTarget): string {
-  const statuses: DischargeStatus[] = [
-    row.status_admin_bpjs,
-    row.status_farmasi,
-    row.status_lab_penunjang,
-  ];
-  if (statuses.some((status) => status === 'BLOCKED')) return 'Terhambat';
-  if (statuses.every((status) => status === 'READY' || status === 'NA')) return 'Siap Pulang';
-  return 'Menunggu';
+  return getOverallStatusLabel(row);
 }
 
 export function exportDischargePdf({
@@ -141,7 +134,7 @@ export function exportDischargePdf({
       'Siap Pulang',
       'Terhambat',
       'Menunggu',
-      'Sudah Keluar',
+      'Sudah Pulang',
       'Rata-rata Durasi Proses',
     ]],
     body: [[
