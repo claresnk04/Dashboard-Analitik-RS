@@ -9,6 +9,7 @@ const db = require('./config/db');
 const { startSessionCleanupJob } = require('./jobs/sessionCleanup');
 const authRoutes = require('./routes/auth');
 const berandaRoutes = require('./routes/beranda');
+const dashboardSummaryRoutes = require('./routes/dashboardSummary');
 const farmasiRoutes = require('./routes/farmasi');
 const moduleRoutes = require('./routes/modules');
 const dischargeRoutes = require('./routes/dischargeRoutes');
@@ -98,6 +99,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api', requireCsrfToken);
 app.use('/api/discharge', dischargeRoutes);
 app.use('/api/beranda', berandaRoutes);
+app.use('/api/dashboard', dashboardSummaryRoutes);
 app.use('/api/farmasi', farmasiRoutes);
 app.use('/api', moduleRoutes);
 

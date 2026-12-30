@@ -128,3 +128,53 @@ export type DischargeSummary = {
   total_discharged: number;
   median_turnaround_minutes: number;
 };
+
+export type DashboardDischargeStatus = 'PENDING' | 'BLOCKED' | 'READY' | 'DISCHARGED';
+
+export type DashboardSummary = {
+  period: 'daily' | 'weekly' | 'monthly';
+  kpis: {
+    total_kunjungan: number;
+    bor_rs: number;
+    tt_tersedia: number;
+    waktu_tunggu_igd: number;
+    pasien_siap_pulang: number;
+    stok_kritis: number;
+  };
+  visit_trend: Array<{ label: string; total_kunjungan: number }>;
+  bed_usage: Array<{
+    unit: 'IGD' | 'ICU' | 'Rawat Inap';
+    kapasitas: number;
+    terisi: number;
+    tersedia: number;
+  }>;
+  discharge_summary: Record<DashboardDischargeStatus, number>;
+  pharmacy_summary: {
+    total_jenis_item: number;
+    total_stok: number;
+    stok_kritis: number;
+    stok_waspada: number;
+    lowest_items: Array<{
+      nama_item: string;
+      kategori: string;
+      satuan: string;
+      jumlah: number;
+      stock_threshold: number;
+      threshold_ratio: number | null;
+    }>;
+  };
+  unit_summary: Array<{
+    unit: string;
+    kunjungan: number;
+    bor: number;
+    waktu_tunggu: number;
+    status: 'Aman' | 'Waspada' | 'Kritis';
+  }>;
+  alerts: Array<{
+    type: string;
+    title: string;
+    detail: string;
+    priority: 'critical' | 'warning';
+    route: string;
+  }>;
+};

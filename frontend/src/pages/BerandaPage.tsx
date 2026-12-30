@@ -1,39 +1,145 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AlertCircle, Calendar, RefreshCw } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ArcElement,
+  BarElement,
+  CategoryScale,
+  Chart as ChartJS,
+  Filler,
+  Legend,
+  LinearScale,
+  LineElement,
+  PointElement,
+  Tooltip,
+} from 'chart.js';
+import type { ChartData, ChartOptions } from 'chart.js';
+import { Bar, Doughnut, Line } from 'react-chartjs-2';
+import {
+  Activity,
+  AlertCircle,
+  BedDouble,
+  Clock3,
+  PackageOpen,
+  RefreshCw,
+  Users,
+} from 'lucide-react';
+import { isAxiosError } from 'axios';
+import { Link } from 'react-router-dom';
 import AppShell from '../components/AppShell';
 import { Button } from '../components/Button';
 import ExportMenu from '../components/ExportMenu';
 import NotificationPermissionBanner from '../components/NotificationPermissionBanner';
 import PwaInstallBanner from '../components/PwaInstallBanner';
-import PatientTrendChart from '../components/PatientTrendChart';
-import UnitFilterControl, { getUnitPoliIds } from '../components/UnitFilterControl';
 import apiClient from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useNotifications } from '../context/NotificationContext';
-import { DASHBOARD_PERIODS, useDashboard } from '../context/DashboardContext';
-import {
-  shouldShowNotificationPrompt,
-  splitAlertMessage,
-} from '../utils/notifications';
+import { useDashboard } from '../context/DashboardContext';
+import type { DashboardSummary } from '../types';
+import { shouldShowNotificationPrompt } from '../utils/notifications';
+
+ChartJS.register(
+  ArcElement,
+  BarElement,
+  CategoryScale,
+  LinearScale,
+  PointElement,
+  LineElement,
+  Filler,
+  Tooltip,
+  Legend
+);
+
+type SummaryPeriod = DashboardSummary['period'];
+
+const PERIOD_OPTIONS: Array<{ value: SummaryPeriod; label: string }> = [
+  { value: 'daily', label: 'Harian' },
+  { value: 'weekly', label: 'Mingguan' },
+  { value: 'monthly', label: 'Bulanan' },
+];
+
+const DISCHARGE_STATUS_LABELS = [
+  { key: 'PENDING', label: 'Menunggu', color: '#94a3b8' },
+  { key: 'BLOCKED', label: 'Terhambat', color: '#e11d48' },
+  { key: 'READY', label: 'Siap Pulang', color: '#059669' },
+  { key: 'DISCHARGED', label: 'Sudah Pulang', color: '#2563eb' },
+] as const;
+
+const lineOptions: ChartOptions<'line'> = {
+  responsive: true,
+  maintainAspectRatio: false,
+  plugins: { legend: { display: false } },
+  scales: {
+    x: { grid: { display: false } },
+    y: { beginAtZero: true, ticks: { precision: 0 } },
+  },
+};
+
+const bedOptions: ChartOptions<'bar'> = {
+  responsive: true,
+  maintainAspectRatio: false,
+  plugins: { legend: { position: 'bottom' } },
+  scales: { y: { beginAtZero: true, ticks: { precision: 0 } } },
+};
+
+const dischargeOptions: ChartOptions<'doughnut'> = {
+  responsive: true,
+  maintainAspectRatio: false,
+  cutout: '62%',
+  plugins: { legend: { position: 'bottom' } },
+};
+
+const stockOptions: ChartOptions<'bar'> = {
+  indexAxis: 'y',
+  responsive: true,
+  maintainAspectRatio: false,
+  plugins: { legend: { position: 'bottom' } },
+  scales: { x: { beginAtZero: true } },
+};
+
+function formatNumber(value: number, digits = 0): string {
+  return value.toLocaleString('id-ID', {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  });
+}
+
+function ChartPanel({
+  title,
+  description,
+  children,
+}: {
+  title: string;
+  description?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+      <div className="mb-4">
+        <h2 className="m-0 text-sm font-bold text-slate-900">{title}</h2>
+        {description && <p className="mb-0 mt-1 text-xs text-slate-500">{description}</p>}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function EmptyChart({ message }: { message: string }) {
+  return (
+    <div className="flex h-64 items-center justify-center rounded-lg bg-slate-50 px-4 text-center text-sm text-slate-500">
+      {message}
+    </div>
+  );
+}
 
 export default function BerandaPage() {
   const { user } = useAuth();
-  const { openModal, refreshNotifications } = useNotifications();
-  const {
-    period,
-    setPeriod,
-    unitFilter,
-    setUnitFilter,
-    setFilterOpen,
-    units,
-    unitsLoading,
-    unitsError,
-  } = useDashboard();
-  const selectedPeriod = DASHBOARD_PERIODS.find((option) => option.value === period)?.label;
-  const canEdit = false;
-  const [periodMenuOpen, setPeriodMenuOpen] = useState(false);
-  const periodControlRef = useRef(null);
-
+  const { refreshNotifications } = useNotifications();
+  const { units, unitsLoading, unitsError } = useDashboard();
+  const [period, setPeriod] = useState<SummaryPeriod>('daily');
+  const [selectedPoli, setSelectedPoli] = useState('');
+  const [summary, setSummary] = useState<DashboardSummary | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const requestId = useRef(0);
   const [showNotifPrompt, setShowNotifPrompt] = useState(() => (
     shouldShowNotificationPrompt(user?.role)
   ));
@@ -42,277 +148,334 @@ export default function BerandaPage() {
     setShowNotifPrompt(shouldShowNotificationPrompt(user?.role));
   }, [user?.role]);
 
-  const [ringkasan, setRingkasan] = useState({
-    total_pasien: 0,
-    bor_persen: 0,
-    waktu_tunggu_igd: 0,
-  });
-  const [trend, setTrend] = useState([]);
-  const [alerts, setAlerts] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  useEffect(() => {
+    refreshNotifications();
+  }, [refreshNotifications]);
 
-  const loadBeranda = useCallback(async () => {
-    if (unitsLoading && unitFilter !== 'semua') return;
-    const idPoli = getUnitPoliIds(units, unitFilter);
-    if (!idPoli) {
-      setError(unitsError || 'Unit yang dipilih belum tersedia di database.');
-      setAlerts([]);
-      setTrend([]);
-      setRingkasan((current) => ({ ...current, total_pasien: 0 }));
-      setLoading(false);
-      return;
-    }
-
+  const loadSummary = useCallback(async () => {
+    const request = ++requestId.current;
     setLoading(true);
     setError('');
     try {
-      const { data } = await apiClient.get('/beranda', {
-        params: { periode: period, id_poli: idPoli },
+      const { data } = await apiClient.get<DashboardSummary>('/dashboard/summary', {
+        params: {
+          period,
+          ...(selectedPoli ? { id_poli: selectedPoli } : {}),
+        },
       });
-      if (data?.ringkasan) setRingkasan(data.ringkasan);
-      setTrend(Array.isArray(data?.trend) ? data.trend : []);
-      setAlerts(Array.isArray(data?.alerts) ? data.alerts : []);
+      if (request === requestId.current) setSummary(data);
     } catch (err) {
-      if (err.response?.status === 401) return;
+      if (request !== requestId.current) return;
+      if (isAxiosError(err) && err.response?.status === 401) return;
       setError(
-        !err.response
+        isAxiosError(err) && !err.response
           ? 'Gagal terhubung ke server, coba lagi.'
-          : err.response.data?.message || 'Gagal memuat ringkasan beranda.'
+          : (isAxiosError(err) ? err.response?.data?.message : '') || 'Gagal memuat ringkasan dashboard.'
       );
     } finally {
-      setLoading(false);
+      if (request === requestId.current) setLoading(false);
     }
-  }, [period, unitFilter, units, unitsError, unitsLoading]);
+  }, [period, selectedPoli]);
 
   useEffect(() => {
-    loadBeranda();
-    refreshNotifications();
-  }, [loadBeranda, refreshNotifications]);
-
-  useEffect(() => {
-    if (!periodMenuOpen) return undefined;
-    const handlePointerDown = (event) => {
-      if (event.target instanceof Node && !periodControlRef.current?.contains(event.target)) {
-        setPeriodMenuOpen(false);
-      }
-    };
-    const handleKeyDown = (event) => {
-      if (event.key === 'Escape') setPeriodMenuOpen(false);
-    };
-    document.addEventListener('pointerdown', handlePointerDown);
-    document.addEventListener('keydown', handleKeyDown);
+    loadSummary();
     return () => {
-      document.removeEventListener('pointerdown', handlePointerDown);
-      document.removeEventListener('keydown', handleKeyDown);
+      requestId.current += 1;
     };
-  }, [periodMenuOpen]);
+  }, [loadSummary]);
 
-  // Sinkronkan ringkasan alert dengan modal notifikasi bila ada perubahan
-  const summaryAlerts = alerts.slice(0, 3);
-  const executiveExportRows = [{
-    periode: selectedPeriod || period,
-    total_pasien: ringkasan.total_pasien,
-    bor_persen: ringkasan.bor_persen,
-    waktu_tunggu_igd: ringkasan.waktu_tunggu_igd,
-  }];
+  const periodLabel = PERIOD_OPTIONS.find((option) => option.value === period)?.label || period;
+  const exportColumns = useMemo(() => [
+    { key: 'unit', label: 'Unit' },
+    { key: 'kunjungan', label: 'Kunjungan' },
+    { key: 'bor', label: 'BOR (%)', format: (value: unknown) => `${formatNumber(Number(value), 1)}%` },
+    { key: 'waktu_tunggu', label: 'Waktu Tunggu (menit)', format: (value: unknown) => formatNumber(Number(value), 1) },
+    { key: 'status', label: 'Status' },
+  ], []);
+  const exportSummary = {
+    Periode: periodLabel,
+    'Total kunjungan': summary?.kpis.total_kunjungan ?? 0,
+    'BOR rumah sakit': `${formatNumber(summary?.kpis.bor_rs ?? 0, 1)}%`,
+    'Tanpa data identitas pasien': 'Ya',
+  };
 
-  const unitFilterContent = (
-    <div className="mt-3.5 border-t border-[#edf0e9] pt-3">
-      <div className="mb-2 text-[11px] font-bold text-[#4b5541]">Poli / Unit</div>
-      <UnitFilterControl
-        units={units}
-        value={unitFilter}
-        onChange={(value) => {
-          setUnitFilter(value);
-          setFilterOpen(false);
-        }}
-      />
-      {unitsError && <p className="mb-0 mt-2 text-[11px] text-[#a63e39]">{unitsError}</p>}
-    </div>
-  );
+  const visitData: ChartData<'line'> | null = summary?.visit_trend.length
+    ? {
+      labels: summary.visit_trend.map((item) => item.label),
+      datasets: [{
+        label: 'Kunjungan',
+        data: summary.visit_trend.map((item) => item.total_kunjungan),
+        borderColor: '#059669',
+        backgroundColor: 'rgba(5, 150, 105, 0.13)',
+        fill: true,
+        tension: 0.3,
+        pointRadius: 3,
+      }],
+    }
+    : null;
+
+  const bedData: ChartData<'bar'> = {
+    labels: summary?.bed_usage.map((item) => item.unit) ?? [],
+    datasets: [
+      {
+        label: 'Terisi',
+        data: summary?.bed_usage.map((item) => item.terisi) ?? [],
+        backgroundColor: '#059669',
+        borderRadius: 5,
+      },
+      {
+        label: 'Tersedia',
+        data: summary?.bed_usage.map((item) => item.tersedia) ?? [],
+        backgroundColor: '#cbd5e1',
+        borderRadius: 5,
+      },
+    ],
+  };
+
+  const dischargeData: ChartData<'doughnut'> = {
+    labels: DISCHARGE_STATUS_LABELS.map((item) => item.label),
+    datasets: [{
+      data: DISCHARGE_STATUS_LABELS.map((item) => summary?.discharge_summary[item.key] ?? 0),
+      backgroundColor: DISCHARGE_STATUS_LABELS.map((item) => item.color),
+      borderWidth: 0,
+    }],
+  };
+
+  const stockData: ChartData<'bar'> = {
+    labels: summary?.pharmacy_summary.lowest_items.map((item) => item.nama_item) ?? [],
+    datasets: [
+      {
+        label: 'Stok saat ini',
+        data: summary?.pharmacy_summary.lowest_items.map((item) => item.jumlah) ?? [],
+        backgroundColor: '#e11d48',
+        borderRadius: 4,
+      },
+      {
+        label: 'Batas minimum',
+        data: summary?.pharmacy_summary.lowest_items.map((item) => item.stock_threshold) ?? [],
+        backgroundColor: '#cbd5e1',
+        borderRadius: 4,
+      },
+    ],
+  };
+
+  const kpis = [
+    { label: 'Total Kunjungan', value: summary?.kpis.total_kunjungan, suffix: '', icon: Users, tone: 'text-emerald-700 bg-emerald-50' },
+    { label: 'BOR Rumah Sakit', value: summary?.kpis.bor_rs, suffix: '%', digits: 1, icon: BedDouble, tone: 'text-blue-700 bg-blue-50' },
+    { label: 'Tempat Tidur Tersedia', value: summary?.kpis.tt_tersedia, suffix: '', icon: BedDouble, tone: 'text-cyan-700 bg-cyan-50' },
+    { label: 'Waktu Tunggu IGD', value: summary?.kpis.waktu_tunggu_igd, suffix: ' mnt', digits: 1, icon: Clock3, tone: 'text-amber-700 bg-amber-50' },
+    { label: 'Pasien Siap Pulang', value: summary?.kpis.pasien_siap_pulang, suffix: '', icon: Activity, tone: 'text-violet-700 bg-violet-50' },
+    { label: 'Stok Kritis', value: summary?.kpis.stok_kritis, suffix: ' item', icon: PackageOpen, tone: 'text-rose-700 bg-rose-50' },
+  ];
 
   return (
-    <AppShell canEdit={canEdit} unitFilterContent={unitFilterContent}>
+    <AppShell canEdit={false} showGlobalFilter={false}>
       <PwaInstallBanner />
-
-      <div className="mb-3 flex justify-end print:hidden">
-        <ExportMenu
-          title="Executive Summary Dashboard Analitik RS"
-          fileNamePrefix="executive-summary-dashboard"
-          rows={executiveExportRows}
-          columns={[
-            { key: 'periode', label: 'Periode' },
-            { key: 'total_pasien', label: 'Kunjungan' },
-            { key: 'bor_persen', label: 'BOR (%)' },
-            { key: 'waktu_tunggu_igd', label: 'Waktu Tunggu IGD (menit)' },
-          ]}
-          summary={{ Periode: selectedPeriod || period, 'Tanpa data identitas': 'Ya' }}
-        />
-      </div>
-
       {showNotifPrompt && (
         <NotificationPermissionBanner onClose={() => setShowNotifPrompt(false)} />
       )}
 
-      {error && (
-        <div className="mb-3.5 mt-1.5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#edc2b7] bg-[#fdf0ed] px-3 py-2.5 text-[12.5px] leading-[1.4] text-[#9f3f36]" role="alert">
-          <div className="inline-flex items-center gap-2">
-            <AlertCircle size={16} />
-            <span>{error}</span>
-          </div>
-          <Button
-            type="button"
-            className="inline-flex items-center gap-[5px] border-0 bg-transparent text-xs font-bold text-[#9f3f36] underline hover:no-underline disabled:cursor-not-allowed disabled:opacity-60"
-            variant="secondary"
-            size="sm"
-            onClick={loadBeranda}
-            disabled={loading}
+      <div className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-emerald-700">Executive Summary</p>
+          <h1 className="m-0 text-xl font-bold text-slate-900 sm:text-2xl">Ringkasan Operasional Rumah Sakit</h1>
+          <p className="mb-0 mt-1 text-sm text-slate-500">Gambaran agregat operasional tanpa identitas pasien.</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <label htmlFor="summary-unit" className="sr-only">Pilih unit atau poli</label>
+          <select
+            id="summary-unit"
+            className="h-9 min-w-44 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-700 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-100"
+            value={selectedPoli}
+            onChange={(event) => setSelectedPoli(event.target.value)}
+            disabled={unitsLoading}
           >
-            <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
-            <span>Coba lagi</span>
+            <option value="">Semua unit / poli</option>
+            {units.map((unit) => (
+              <option key={unit.id_poli} value={unit.id_poli}>{unit.nama_poli}</option>
+            ))}
+          </select>
+          {PERIOD_OPTIONS.map((option) => (
+            <Button
+              key={option.value}
+              type="button"
+              size="sm"
+              variant="outline"
+              isActive={period === option.value}
+              aria-pressed={period === option.value}
+              onClick={() => setPeriod(option.value)}
+            >
+              {option.label}
+            </Button>
+          ))}
+          <ExportMenu
+            title="Executive Summary Dashboard Analitik RS"
+            fileNamePrefix="executive-summary-dashboard"
+            rows={summary?.unit_summary ?? []}
+            columns={exportColumns}
+            summary={exportSummary}
+            disabled={loading || !summary}
+          />
+        </div>
+      </div>
+
+      {unitsError && (
+        <p className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800" role="status">
+          Daftar unit tidak tersedia: {unitsError}
+        </p>
+      )}
+
+      {error && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-sm text-rose-800" role="alert">
+          <span className="inline-flex items-center gap-2"><AlertCircle size={16} />{error}</span>
+          <Button type="button" variant="outline" size="sm" onClick={loadSummary} disabled={loading}>
+            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+            Coba lagi
           </Button>
         </div>
       )}
 
-      <section className="grid grid-cols-2 gap-2 min-[1024px]:grid-cols-3 min-[1024px]:gap-3.5" aria-label="Ringkasan KPI utama">
-        <div className="flex min-w-0 flex-col gap-1 rounded-lg border border-slate-200 bg-white px-3.5 py-3 shadow-[0_2px_12px_rgba(17,24,39,0.05)]">
-          <span className="text-xs font-medium text-gray-500">Kunjungan</span>
-          <strong className="[overflow-wrap:anywhere] text-[22px] font-bold tracking-tight text-gray-900">
-            {loading ? '—' : ringkasan.total_pasien.toLocaleString('id-ID')}
-          </strong>
-        </div>
-
-        <div className="flex min-w-0 flex-col gap-1 rounded-lg border border-slate-200 bg-white px-3.5 py-3 shadow-[0_2px_12px_rgba(17,24,39,0.05)]">
-          <span className="text-xs font-medium text-gray-500">
-            BOR (%)
-            {unitFilter !== 'semua' && <small className="ml-1.5 text-[10px] font-medium text-[#7a8370]">(Seluruh RS)</small>}
-          </span>
-          <strong className="[overflow-wrap:anywhere] text-[22px] font-bold tracking-tight text-gray-900">
-            {loading ? '—' : `${ringkasan.bor_persen.toFixed(1)} %`}
-          </strong>
-        </div>
-
-        <div className="flex min-w-0 flex-col gap-1 rounded-lg border border-slate-200 bg-white px-3.5 py-3 shadow-[0_2px_12px_rgba(17,24,39,0.05)]">
-          <span className="text-xs font-medium text-gray-500">
-            Waktu Tunggu IGD
-            {unitFilter !== 'semua' && <small className="ml-1.5 text-[10px] font-medium text-[#7a8370]">(IGD)</small>}
-          </span>
-          <strong className="[overflow-wrap:anywhere] text-[22px] font-bold tracking-tight text-gray-900">
-            {loading ? '—' : `${ringkasan.waktu_tunggu_igd.toFixed(1)} mnt`}
-          </strong>
-        </div>
-
+      <section className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-3 2xl:grid-cols-6" aria-label="KPI utama">
+        {kpis.map(({ label, value, suffix, digits = 0, icon: Icon, tone }) => (
+          <article key={label} className="min-w-0 rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm sm:p-4">
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <span className="text-xs font-medium text-slate-500">{label}</span>
+              <span className={`rounded-lg p-2 ${tone}`}><Icon size={16} /></span>
+            </div>
+            <strong className="block truncate text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
+              {loading && !summary ? '—' : `${formatNumber(value ?? 0, digits)}${suffix}`}
+            </strong>
+          </article>
+        ))}
       </section>
 
-      <div className="flex min-w-0 flex-col gap-4 min-[1024px]:gap-5">
-        <section className="min-w-0 rounded-[10px] border border-slate-200 bg-white p-3.5 shadow-[0_2px_12px_rgba(17,24,39,0.05)]" aria-labelledby="grafik-pasien-heading">
-          <div className="mb-2.5 flex items-center justify-between gap-2">
-            <h2 id="grafik-pasien-heading" className="m-0 text-sm font-bold text-gray-900">
-              Grafik Pasien
-            </h2>
-            <div className="relative inline-flex" ref={periodControlRef}>
-              <Button
-                type="button"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-[#f7f9f4] px-2.5 py-1.5 text-xs font-semibold text-gray-900 hover:border-[#4d6b2a] hover:bg-[#eef3e6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d6b2a]"
-                variant="outline"
-                size="sm"
-                isActive={periodMenuOpen}
-                onClick={() => setPeriodMenuOpen((isOpen) => !isOpen)}
-                title="Filter Periode"
-                aria-label={`Filter periode; saat ini ${selectedPeriod}`}
-                aria-expanded={periodMenuOpen}
-                aria-haspopup="true"
-              >
-                <Calendar size={15} className="text-[#4d6b2a]" />
-                <span>{selectedPeriod}</span>
-              </Button>
-              {periodMenuOpen && (
-                <div className="absolute right-0 top-[calc(100%+8px)] z-50 flex w-max items-center gap-1 rounded-xl border border-[#dfe5d6] bg-white p-1.5 shadow-[0_10px_24px_rgba(28,32,23,0.14)]" role="group" aria-label="Pilih periode grafik pasien">
-                  {DASHBOARD_PERIODS.map((option) => (
-                    <Button
-                      key={option.value}
-                      type="button"
-                      className={`min-h-8 whitespace-nowrap rounded-lg border-0 px-3 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d6b2a] ${
-                        period === option.value
-                          ? 'bg-[#4d6b2a] text-white hover:bg-[#4d6b2a] hover:text-white'
-                          : 'bg-transparent text-gray-700 hover:bg-[#f1f4eb] hover:text-[#2d3b1e]'
-                      }`}
-                      variant="outline"
-                      size="sm"
-                      isActive={period === option.value}
-                      aria-pressed={period === option.value}
-                      onClick={() => {
-                        setPeriod(option.value);
-                        setPeriodMenuOpen(false);
-                      }}
-                    >
-                      {option.label}
-                    </Button>
-                  ))}
+      <div className="mb-5 grid min-w-0 gap-4 xl:grid-cols-2">
+        <ChartPanel title="Tren Kunjungan" description={`Data agregat periode ${periodLabel.toLowerCase()}.`}>
+          {loading && !summary ? <EmptyChart message="Memuat tren kunjungan..." /> : visitData
+            ? <div className="h-64"><Line data={visitData} options={lineOptions} /></div>
+            : <EmptyChart message="Belum ada data kunjungan untuk filter yang dipilih." />}
+        </ChartPanel>
+
+        <ChartPanel title="Penggunaan Tempat Tidur" description="Jumlah tempat tidur terisi dibandingkan yang tersedia.">
+          {loading && !summary ? <EmptyChart message="Memuat data tempat tidur..." /> : summary
+            ? <div className="h-64"><Bar data={bedData} options={bedOptions} /></div>
+            : <EmptyChart message="Data tempat tidur belum tersedia." />}
+        </ChartPanel>
+
+        <ChartPanel title="Status Pasien Pulang" description="Status target pemulangan pada periode terpilih.">
+          {loading && !summary ? <EmptyChart message="Memuat status pasien pulang..." /> : summary
+            ? <div className="mx-auto h-64 max-w-lg"><Doughnut data={dischargeData} options={dischargeOptions} /></div>
+            : <EmptyChart message="Data pasien pulang belum tersedia." />}
+        </ChartPanel>
+
+        <ChartPanel title="Item Farmasi dengan Stok Terendah" description="Dibandingkan dengan batas minimum masing-masing item.">
+          {summary
+            ? (
+              <>
+                <div className="mb-3 grid grid-cols-3 gap-2">
+                  <div className="rounded-lg bg-slate-50 p-2.5">
+                    <span className="block text-[11px] text-slate-500">Jenis item</span>
+                    <strong className="text-sm text-slate-900">{formatNumber(summary.pharmacy_summary.total_jenis_item)}</strong>
+                  </div>
+                  <div className="rounded-lg bg-slate-50 p-2.5">
+                    <span className="block text-[11px] text-slate-500">Total stok</span>
+                    <strong className="text-sm text-slate-900">{formatNumber(summary.pharmacy_summary.total_stok)}</strong>
+                  </div>
+                  <div className="rounded-lg bg-rose-50 p-2.5">
+                    <span className="block text-[11px] text-rose-700">Kritis / waspada</span>
+                    <strong className="text-sm text-rose-800">
+                      {formatNumber(summary.pharmacy_summary.stok_kritis)} / {formatNumber(summary.pharmacy_summary.stok_waspada)}
+                    </strong>
+                  </div>
                 </div>
-              )}
+                {summary.pharmacy_summary.lowest_items.length
+                  ? <div className="h-64"><Bar data={stockData} options={stockOptions} /></div>
+                  : <EmptyChart message={loading ? 'Memuat ringkasan farmasi...' : 'Belum ada item farmasi untuk ditampilkan.'} />
+                }
+              </>
+            )
+            : <EmptyChart message={loading ? 'Memuat ringkasan farmasi...' : 'Data stok farmasi belum tersedia.'} />}
+        </ChartPanel>
+      </div>
+
+      <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1.5fr)_minmax(280px,0.8fr)]">
+        <section className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 shadow-sm" aria-labelledby="unit-summary-heading">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 id="unit-summary-heading" className="m-0 text-sm font-bold text-slate-900">Ringkasan Unit</h2>
+              <p className="mb-0 mt-1 text-xs text-slate-500">Kunjungan, BOR, dan waktu tunggu rata-rata.</p>
             </div>
+            <span className="text-xs text-slate-500">{periodLabel}</span>
           </div>
-          <PatientTrendChart data={trend} />
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[620px] border-collapse text-left text-sm">
+              <thead>
+                <tr className="border-b border-slate-200 text-xs text-slate-500">
+                  <th className="px-3 py-2 font-semibold">Unit</th>
+                  <th className="px-3 py-2 text-right font-semibold">Kunjungan</th>
+                  <th className="px-3 py-2 text-right font-semibold">BOR</th>
+                  <th className="px-3 py-2 text-right font-semibold">Waktu tunggu</th>
+                  <th className="px-3 py-2 text-right font-semibold">Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(summary?.unit_summary ?? []).map((unit) => {
+                  const statusTone = unit.status === 'Kritis'
+                    ? 'bg-rose-50 text-rose-700'
+                    : unit.status === 'Waspada'
+                      ? 'bg-amber-50 text-amber-700'
+                      : 'bg-emerald-50 text-emerald-700';
+                  return (
+                    <tr key={unit.unit} className="border-b border-slate-100 last:border-0">
+                      <td className="px-3 py-2.5 font-medium text-slate-800">{unit.unit}</td>
+                      <td className="px-3 py-2.5 text-right tabular-nums text-slate-600">{formatNumber(unit.kunjungan)}</td>
+                      <td className="px-3 py-2.5 text-right tabular-nums text-slate-600">{formatNumber(unit.bor, 1)}%</td>
+                      <td className="px-3 py-2.5 text-right tabular-nums text-slate-600">{formatNumber(unit.waktu_tunggu, 1)} mnt</td>
+                      <td className="px-3 py-2.5 text-right">
+                        <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${statusTone}`}>{unit.status}</span>
+                      </td>
+                    </tr>
+                  );
+                })}
+                {!loading && summary?.unit_summary.length === 0 && (
+                  <tr><td colSpan={5} className="px-3 py-8 text-center text-sm text-slate-500">Tidak ada data unit.</td></tr>
+                )}
+              </tbody>
+            </table>
+          </div>
         </section>
 
-        <section className="min-w-0 rounded-[10px] border border-slate-200 bg-white p-3.5 shadow-[0_2px_12px_rgba(17,24,39,0.05)]" aria-labelledby="alert-section-heading">
-          <div className="mb-2.5 flex items-center justify-between gap-2">
-            <h2 id="alert-section-heading" className="m-0 text-sm font-bold text-gray-900">Alert</h2>
-            <Button type="button" variant="outline" size="sm" onClick={openModal}>
-              Lihat semua
-            </Button>
+        <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm" aria-labelledby="priority-alerts-heading">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <div>
+              <h2 id="priority-alerts-heading" className="m-0 text-sm font-bold text-slate-900">Alert Prioritas</h2>
+              <p className="mb-0 mt-1 text-xs text-slate-500">Indikator yang memerlukan perhatian.</p>
+            </div>
+            <AlertCircle size={18} className="text-amber-600" aria-hidden="true" />
           </div>
-
           <div className="flex flex-col gap-2">
-            {loading ? (
-              <div className="px-3 py-[18px] text-center text-[12.5px] text-gray-500">Memuat peringatan...</div>
-            ) : summaryAlerts.length === 0 ? (
-              <div className="px-3 py-[18px] text-center text-[12.5px] text-gray-500">
-                Seluruh indikator operasional berada dalam batas aman.
-              </div>
-            ) : (
-              summaryAlerts.map((item) => {
-                const { title, detail } = splitAlertMessage(item.pesan);
-                const isKritis = item.level === 'kritis';
-
-                return (
-                  <article
-                    key={item.id_notif}
-                    className={`cursor-pointer rounded-lg px-3 py-[11px] transition-transform duration-[80ms] hover:-translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d6b2a] ${
-                      isKritis
-                        ? 'border-[1.5px] border-[#b86c6c] bg-white'
-                        : 'border border-[#cfd6c2] bg-[#f5f7ef]'
-                    }`}
-                    onClick={openModal}
-                    role="button"
-                    tabIndex={0}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        openModal();
-                      }
-                    }}
-                  >
-                    <div className="mb-1 flex items-center justify-between gap-2">
-                      <h3 className="m-0 text-[13px] font-bold text-gray-900">{title}</h3>
-                      <span
-                        className={`inline-flex shrink-0 items-center rounded border px-2 py-0.5 text-[11px] font-semibold ${
-                          isKritis
-                            ? 'border-[#d48383] bg-[#fbe9e9] text-[#a93232]'
-                            : 'border-[#d8c673] bg-[#f9f3d1] text-[#7c6210]'
-                        }`}
-                      >
-                        {isKritis ? 'Kritis' : 'Waspada'}
-                      </span>
-                    </div>
-                    <p className="m-0 text-xs text-gray-500">
-                      {detail || 'Perlu pemeriksaan segera.'}
-                    </p>
-                  </article>
-                );
-              })
+            {loading && !summary ? (
+              <p className="my-0 py-6 text-center text-sm text-slate-500">Memuat alert...</p>
+            ) : summary?.alerts.length ? summary.alerts.map((alert) => (
+              <Link
+                key={alert.type}
+                to={alert.route}
+                className="rounded-lg border border-slate-200 p-3 transition-colors hover:border-emerald-300 hover:bg-emerald-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+              >
+                <div className="mb-1 flex items-center justify-between gap-2">
+                  <h3 className="m-0 text-sm font-semibold text-slate-900">{alert.title}</h3>
+                  <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                    alert.priority === 'critical' ? 'bg-rose-50 text-rose-700' : 'bg-amber-50 text-amber-700'
+                  }`}>
+                    {alert.priority === 'critical' ? 'Kritis' : 'Waspada'}
+                  </span>
+                </div>
+                <p className="m-0 text-xs leading-relaxed text-slate-600">{alert.detail}</p>
+              </Link>
+            )) : (
+              <p className="my-0 rounded-lg bg-emerald-50 px-3 py-6 text-center text-sm text-emerald-800">
+                Tidak ada alert prioritas untuk periode dan unit ini.
+              </p>
             )}
           </div>
         </section>
