@@ -10,6 +10,7 @@ const {
   getDischargeInputSourceUpdates,
   validateDischargeInputSource,
 } = require('../services/discharge-input-source');
+const { validateDischargeMilestones } = require('../services/discharge-milestone-validation');
 const {
   DOCTOR_VISIT_UPLOAD_MIME_TYPES,
   MAX_DOCTOR_VISIT_UPLOAD_BYTES,
@@ -416,6 +417,10 @@ router.post(
        if (!isValidTimestamp(doctor_visit_at)) {
          return res.status(400).json({ error: 'doctor_visit_at tidak valid.' });
        }
+       const milestoneError = validateDischargeMilestones({ doctor_visit_at });
+       if (milestoneError) {
+         return res.status(400).json({ error: milestoneError });
+       }
 
       let targetPoliId = id_poli ? Number(id_poli) : null;
       if (bedId !== null) {
@@ -470,6 +475,8 @@ router.patch(
   '/targets/:id/checklist',
   authorizeRoles('pelayanan_igd', 'dokter', 'farmasi', 'kasir', 'admin_it'),
   async (req, res, next) => {
+    let milestoneConnection;
+    let transactionStarted = false;
     try {
       const targetId = Number(req.params.id);
       if (!Number.isInteger(targetId) || targetId <= 0) {
@@ -553,13 +560,28 @@ router.patch(
         || payloadKeys.includes('discharge_order_at');
       let previousMilestone = null;
       if (updatesMilestone) {
-        const [existingRows] = await db.query(
+        milestoneConnection = await db.getConnection();
+        await milestoneConnection.beginTransaction();
+        transactionStarted = true;
+        const [existingRows] = await milestoneConnection.query(
           `SELECT doctor_visit_at, discharge_order_at
            FROM public.discharge_targets
-           WHERE id_target = $1`,
+           WHERE id_target = $1
+           FOR UPDATE`,
           [targetId]
         );
-        previousMilestone = existingRows[0] || null;
+        if (existingRows.length === 0) {
+          await milestoneConnection.rollback();
+          transactionStarted = false;
+          return res.status(404).json({ error: 'Target discharge tidak ditemukan.' });
+        }
+        previousMilestone = existingRows[0];
+        const milestoneError = validateDischargeMilestones(req.body || {}, previousMilestone);
+        if (milestoneError) {
+          await milestoneConnection.rollback();
+          transactionStarted = false;
+          return res.status(400).json({ error: milestoneError });
+        }
       }
 
       const setClauses = [];
@@ -590,7 +612,8 @@ router.patch(
       setClauses.push(`updated_at = NOW()`);
 
       values.push(targetId);
-      const [rows] = await db.query(
+      const queryExecutor = milestoneConnection || db;
+      const [rows] = await queryExecutor.query(
         `UPDATE public.discharge_targets
          SET ${setClauses.join(', ')}
          WHERE id_target = $${values.length}
@@ -599,7 +622,15 @@ router.patch(
       );
 
       if (rows.length === 0) {
+        if (milestoneConnection) {
+          await milestoneConnection.rollback();
+          transactionStarted = false;
+        }
         return res.status(404).json({ error: 'Target discharge tidak ditemukan.' });
+      }
+      if (milestoneConnection) {
+        await milestoneConnection.commit();
+        transactionStarted = false;
       }
 
       const updated = rows[0];
@@ -615,7 +646,17 @@ router.patch(
 
       res.json({ data: updated });
     } catch (err) {
-      next(err);
+      if (milestoneConnection && transactionStarted) {
+        try {
+          await milestoneConnection.rollback();
+          transactionStarted = false;
+        } catch (rollbackError) {
+          return next(rollbackError);
+        }
+      }
+      return next(err);
+    } finally {
+      if (milestoneConnection) milestoneConnection.release();
     }
   }
 );

@@ -69,6 +69,11 @@ Timestamp yang direncanakan:
 - `discharge_order_at`.
 - `actual_discharge_at`.
 
+Waktu visite dan instruksi pulang divalidasi agar tidak berada di masa depan dan
+instruksi pulang tidak lebih awal dari visite. Aturan ini diperiksa di frontend
+dan backend; perubahan milestone backend dikunci dalam transaksi agar validasi
+tetap konsisten pada pembaruan bersamaan.
+
 Input Dokter menyediakan pencatatan manual serta upload sementara satu file JPG/PNG/PDF
 maksimal 10 MB. Upload hanya untuk role Dokter, divalidasi backend, diproses di memori
 request, lalu dibuang tanpa disimpan ke disk atau database. OCR/LLM, preview ekstraksi,

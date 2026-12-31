@@ -302,6 +302,31 @@ function toJakartaTimestamp(value) {
   return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString();
 }
 
+function getDischargeMilestoneError(
+  doctorVisitAt: string | null | undefined,
+  dischargeOrderAt: string | null | undefined
+): string {
+  const parse = (value: string | null | undefined) => {
+    if (!value) return null;
+    return Date.parse(/[zZ]|[+-]\d{2}:\d{2}$/.test(value) ? value : `${value}:00+07:00`);
+  };
+  const visit = parse(doctorVisitAt);
+  const order = parse(dischargeOrderAt);
+
+  if (Number.isNaN(visit)) return 'Waktu visite tidak valid.';
+  if (Number.isNaN(order)) return 'Waktu instruksi pulang tidak valid.';
+  if (visit !== null && visit > Date.now()) {
+    return 'Waktu visite tidak boleh berada di masa depan.';
+  }
+  if (order !== null && order > Date.now()) {
+    return 'Waktu instruksi pulang tidak boleh berada di masa depan.';
+  }
+  if (visit !== null && order !== null && order < visit) {
+    return 'Instruksi pulang tidak boleh lebih awal dari visite.';
+  }
+  return '';
+}
+
 function getInitialsStatus(value) {
   return STATUS_CLASS[value] || STATUS_CLASS.PENDING;
 }
@@ -658,6 +683,9 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
       setDoctorVisitUploadError('Isi minimal jam visite atau instruksi pulang.');
       return;
     }
+    if (getDischargeMilestoneError(doctorVisitModal.doctorVisitAt, doctorVisitModal.dischargeOrderAt)) {
+      return;
+    }
     if (!doctorVisitModal.confirmed) {
       setDoctorVisitUploadError('Konfirmasi bahwa waktu sudah diperiksa sebelum menyimpan.');
       return;
@@ -765,6 +793,15 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
   };
 
   const canConfirmDischarge = ['pelayanan_igd', 'admin_it'].includes(userRole);
+  const doctorVisitTimeError = doctorVisitModal?.tab === 'manual'
+    ? getDischargeMilestoneError(
+      doctorVisitModal.doctorVisitAt,
+      doctorVisitModal.dischargeOrderAt
+    )
+    : '';
+  const createMilestoneError = createModal
+    ? getDischargeMilestoneError(createForm.doctor_visit_at, createForm.discharge_order_at)
+    : '';
 
   const handleConfirmDischarge = async (row: DischargeTarget) => {
     if (!canConfirmDischarge || row.actual_discharge_at) return;
@@ -814,6 +851,17 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
 
   const handleStatusChange = async (idTarget, field, value) => {
     if (!canEditField(field)) return;
+    if (field === 'doctor_visit_at' || field === 'discharge_order_at') {
+      const target = targets.find((row) => row.id_target === idTarget);
+      const timeError = getDischargeMilestoneError(
+        field === 'doctor_visit_at' ? value : toDateTimeLocal(target?.doctor_visit_at),
+        field === 'discharge_order_at' ? value : toDateTimeLocal(target?.discharge_order_at)
+      );
+      if (timeError) {
+        setError(timeError);
+        return;
+      }
+    }
     const nextValue = field.endsWith('_at') ? toJakartaTimestamp(value) : value;
     setSaving(true);
     setError('');
@@ -844,6 +892,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
 
   const openCreateModal = () => {
     if (!roleConfig.canCreateTarget) return;
+    setError('');
     setCreateForm({
       episode_code: '',
       id_poli: unitFilter || '',
@@ -860,6 +909,14 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
     const episodeCode = createForm.episode_code.trim();
     if (!episodeCode) {
       setError('Kode episode wajib diisi.');
+      return;
+    }
+    const milestoneError = getDischargeMilestoneError(
+      createForm.doctor_visit_at,
+      createForm.discharge_order_at
+    );
+    if (milestoneError) {
+      setError(milestoneError);
       return;
     }
 
@@ -964,6 +1021,17 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
       && rowsToImport.some((row) => row.status_admin_bpjs !== 'PENDING' || row.status_farmasi !== 'PENDING')
     ) {
       setImportError('Role Pelayanan/IGD hanya dapat mengimpor status Admin/BPJS dan Farmasi bernilai PENDING.');
+      return;
+    }
+    const invalidMilestoneRow = rowsToImport.findIndex((row) => (
+      getDischargeMilestoneError(row.doctor_visit_at, row.discharge_order_at)
+    ));
+    if (invalidMilestoneRow >= 0) {
+      const message = getDischargeMilestoneError(
+        rowsToImport[invalidMilestoneRow].doctor_visit_at,
+        rowsToImport[invalidMilestoneRow].discharge_order_at
+      );
+      setImportError(`Baris ${invalidMilestoneRow + 2}: ${message}`);
       return;
     }
 
@@ -1992,11 +2060,14 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                           type="datetime-local"
                           className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm font-normal text-slate-900 outline-none focus:border-[#4b5c2a] focus:ring-2 focus:ring-[#4b5c2a]/15"
                           value={doctorVisitModal.doctorVisitAt}
-                          onChange={(event) => setDoctorVisitModal((current) => current && ({
-                            ...current,
-                            doctorVisitAt: event.target.value,
-                            confirmed: false,
-                          }))}
+                          onChange={(event) => {
+                            setDoctorVisitUploadError('');
+                            setDoctorVisitModal((current) => current && ({
+                              ...current,
+                              doctorVisitAt: event.target.value,
+                              confirmed: false,
+                            }));
+                          }}
                           disabled={saving}
                         />
                         <span className="text-[11px] font-normal text-slate-500">Kosongkan jika belum dicatat.</span>
@@ -2007,16 +2078,24 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                           type="datetime-local"
                           className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm font-normal text-slate-900 outline-none focus:border-[#4b5c2a] focus:ring-2 focus:ring-[#4b5c2a]/15"
                           value={doctorVisitModal.dischargeOrderAt}
-                          onChange={(event) => setDoctorVisitModal((current) => current && ({
-                            ...current,
-                            dischargeOrderAt: event.target.value,
-                            confirmed: false,
-                          }))}
+                          onChange={(event) => {
+                            setDoctorVisitUploadError('');
+                            setDoctorVisitModal((current) => current && ({
+                              ...current,
+                              dischargeOrderAt: event.target.value,
+                              confirmed: false,
+                            }));
+                          }}
                           disabled={saving}
                         />
                         <span className="text-[11px] font-normal text-slate-500">Kosongkan jika belum dicatat.</span>
                       </label>
                     </div>
+                    {doctorVisitTimeError && (
+                      <p className="m-0 text-xs font-medium text-rose-700" role="alert">
+                        {doctorVisitTimeError}
+                      </p>
+                    )}
                     <label className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 text-xs text-amber-900">
                       <input
                         type="checkbox"
@@ -2098,7 +2177,12 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                       type="submit"
                       className={PRIMARY_BTN_CLASS}
                       variant="primary"
-                      disabled={saving || !doctorVisitModal.targetId || !doctorVisitModal.confirmed}
+                      disabled={
+                        saving
+                        || !doctorVisitModal.targetId
+                        || !doctorVisitModal.confirmed
+                        || Boolean(doctorVisitTimeError)
+                      }
                     >
                       {saving ? 'Menyimpan...' : 'Simpan Hasil Visite'}
                     </Button>
@@ -2244,11 +2328,26 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                   />
                   <small className="text-[11px] text-slate-500">Diisi berdasarkan instruksi dokter.</small>
                 </div>
+                {createMilestoneError && (
+                  <p className="m-0 text-xs font-medium text-rose-700" role="alert">
+                    {createMilestoneError}
+                  </p>
+                )}
+                {error && (
+                  <p className="m-0 text-xs font-medium text-rose-700" role="alert">
+                    {error}
+                  </p>
+                )}
                 <div className="flex items-center justify-end gap-2 pt-2">
                   <Button type="button" className={OUTLINE_BTN_CLASS} variant="secondary" onClick={() => setCreateModal(false)} disabled={saving}>
                     Batal
                   </Button>
-                  <Button type="submit" className={PRIMARY_BTN_CLASS} variant="primary" disabled={saving}>
+                  <Button
+                    type="submit"
+                    className={PRIMARY_BTN_CLASS}
+                    variant="primary"
+                    disabled={saving || Boolean(createMilestoneError)}
+                  >
                     {saving ? 'Menyimpan...' : 'Simpan target'}
                   </Button>
                 </div>
