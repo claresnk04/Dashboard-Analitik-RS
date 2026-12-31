@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
+  Camera,
   CheckCircle2,
   ChevronDown,
   CircleAlert,
@@ -11,6 +12,7 @@ import {
   FileSpreadsheet,
   FileText,
   FileType,
+  PenLine,
   Plus,
   RefreshCw,
   X,
@@ -84,6 +86,31 @@ const MILESTONE_FIELDS = [
   { key: 'discharge_order_at', label: 'Instruksi Pulang' },
   { key: 'actual_discharge_at', label: 'Jam Keluar Aktual' },
 ] as const;
+type DoctorVisitTab = 'foto' | 'dokumen' | 'manual';
+type DoctorVisitModalData = {
+  targetId: string;
+  episodeCode: string;
+  doctorVisitAt: string;
+  dischargeOrderAt: string;
+  tab: DoctorVisitTab;
+  file: File | null;
+  uploadMessage: string;
+};
+const DOCTOR_VISIT_UPLOAD_MAX_BYTES = 10 * 1024 * 1024;
+
+function getDoctorVisitFileError(file: File, tab: DoctorVisitTab): string {
+  if (file.size === 0) return 'File kosong tidak dapat diunggah.';
+  if (file.size > DOCTOR_VISIT_UPLOAD_MAX_BYTES) return 'Ukuran file maksimal 10 MB.';
+  const supportedTypes = tab === 'foto'
+    ? ['image/jpeg', 'image/png']
+    : ['application/pdf'];
+  return supportedTypes.includes(file.type)
+    ? ''
+    : tab === 'foto'
+      ? 'Pilih file foto JPG atau PNG.'
+      : 'Pilih dokumen PDF.';
+}
+
 const BARRIER_CATEGORIES = [
   { value: 'CLINICAL_PENDING', label: getBarrierLabel('CLINICAL_PENDING') },
   { value: 'LAB_PENDING', label: getBarrierLabel('LAB_PENDING') },
@@ -135,7 +162,7 @@ const ROLE_CONFIG = {
     label: 'Dokter',
     canEdit: true,
     canCreateTarget: false,
-    editableFields: ['doctor_visit_at', 'discharge_order_at'],
+    editableFields: [],
     barrierCategories: BARRIER_CATEGORIES.filter((item) => item.value === 'CLINICAL_PENDING'),
     helper: 'Dapat mengisi waktu visite/instruksi pulang dan melaporkan hambatan klinis.',
   },
@@ -401,6 +428,9 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
     discharge_order_at: '',
   });
   const [barrierModal, setBarrierModal] = useState<{ targetId: number; episodeCode: string } | null>(null);
+  const [doctorVisitModal, setDoctorVisitModal] = useState<DoctorVisitModalData | null>(null);
+  const [doctorVisitUploadError, setDoctorVisitUploadError] = useState('');
+  const doctorVisitFileInputRef = useRef<HTMLInputElement | null>(null);
   const [detailModal, setDetailModal] = useState<DischargeDetail | null>(null);
   const [timeline, setTimeline] = useState<DischargeTimeline | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
@@ -428,6 +458,13 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
     open: createModal,
     onClose: () => {
       if (!saving) setCreateModal(false);
+    },
+    closeDisabled: saving,
+  });
+  const doctorVisitModalRef = useModalAccessibility({
+    open: Boolean(doctorVisitModal),
+    onClose: () => {
+      if (!saving) setDoctorVisitModal(null);
     },
     closeDisabled: saving,
   });
@@ -555,6 +592,165 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
     await loadData();
     await refreshNotifications();
   });
+
+  const openDoctorVisitModal = (row?: DischargeTarget) => {
+    if (userRole !== 'dokter') return;
+    setError('');
+    setDoctorVisitUploadError('');
+    setDoctorVisitModal({
+      targetId: row?.id_target ? String(row.id_target) : '',
+      episodeCode: row?.episode_code || '',
+      doctorVisitAt: toDateTimeLocal(row?.doctor_visit_at),
+      dischargeOrderAt: toDateTimeLocal(row?.discharge_order_at),
+      tab: 'manual',
+      file: null,
+      uploadMessage: '',
+    });
+  };
+
+  const selectDoctorVisitTarget = (targetId: string) => {
+    const target = targets.find((item) => String(item.id_target) === targetId);
+    setDoctorVisitModal((current) => current && {
+      ...current,
+      targetId: target ? String(target.id_target) : '',
+      episodeCode: target?.episode_code || '',
+      doctorVisitAt: toDateTimeLocal(target?.doctor_visit_at),
+      dischargeOrderAt: toDateTimeLocal(target?.discharge_order_at),
+      file: null,
+      uploadMessage: '',
+    });
+    setDoctorVisitUploadError('');
+    if (doctorVisitFileInputRef.current) doctorVisitFileInputRef.current.value = '';
+  };
+
+  const handleDoctorVisitFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.currentTarget.files?.[0];
+    if (!file || !doctorVisitModal) return;
+    const fileError = getDoctorVisitFileError(file, doctorVisitModal.tab);
+    if (fileError) {
+      setDoctorVisitUploadError(fileError);
+      setDoctorVisitModal((current) => current && ({
+        ...current,
+        file: null,
+        uploadMessage: '',
+      }));
+      event.currentTarget.value = '';
+      return;
+    }
+    setDoctorVisitUploadError('');
+    setDoctorVisitModal((current) => current && {
+      ...current,
+      file,
+      uploadMessage: '',
+    });
+  };
+
+  const saveDoctorVisit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!doctorVisitModal || userRole !== 'dokter' || !doctorVisitModal.targetId) {
+      setDoctorVisitUploadError('Pilih episode terlebih dahulu.');
+      return;
+    }
+    if (!doctorVisitModal.doctorVisitAt && !doctorVisitModal.dischargeOrderAt) {
+      setDoctorVisitUploadError('Isi minimal jam visite atau instruksi pulang.');
+      return;
+    }
+
+    const targetId = Number(doctorVisitModal.targetId);
+    const payload = {
+      doctor_visit_at: toJakartaTimestamp(doctorVisitModal.doctorVisitAt),
+      discharge_order_at: toJakartaTimestamp(doctorVisitModal.dischargeOrderAt),
+    };
+    setSaving(true);
+    setError('');
+    setDoctorVisitUploadError('');
+    try {
+      let updatedTarget: Partial<DischargeTarget> = {
+        ...payload,
+        doctor_visit_source: payload.doctor_visit_at ? 'MANUAL' : null,
+        discharge_order_source: payload.discharge_order_at ? 'MANUAL' : null,
+      };
+      if (!usingMock) {
+        const { data } = await apiClient.patch(
+          `/discharge/targets/${targetId}/checklist`,
+          payload
+        );
+        updatedTarget = data?.data || updatedTarget;
+      }
+      setTargets((current) => current.map((row) => (
+        row.id_target === targetId
+          ? { ...row, ...updatedTarget, updated_at: new Date().toISOString() }
+          : row
+      )));
+      setDetailModal((current) => (
+        current && current.target?.id_target === targetId
+          ? { ...current, target: { ...current.target, ...updatedTarget } }
+          : current
+      ));
+      setLastUpdated(new Date().toISOString());
+      setNotice(
+        usingMock
+          ? 'Hasil visite disimpan sementara (data contoh).'
+          : `Hasil visite episode ${doctorVisitModal.episodeCode} berhasil disimpan.`
+      );
+      setDoctorVisitModal(null);
+      await refreshNotifications();
+    } catch (err) {
+      setDoctorVisitUploadError(
+        err.response?.data?.message
+        || err.response?.data?.error
+        || 'Gagal menyimpan hasil visite.'
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const uploadDoctorVisitAttachment = async () => {
+    if (!doctorVisitModal || userRole !== 'dokter') return;
+    if (!doctorVisitModal.targetId || !doctorVisitModal.file) {
+      setDoctorVisitUploadError('Pilih episode dan file terlebih dahulu.');
+      return;
+    }
+    if (usingMock) {
+      setDoctorVisitUploadError('Upload memerlukan koneksi backend aktif; data contoh tidak dapat digunakan.');
+      return;
+    }
+    const fileError = getDoctorVisitFileError(doctorVisitModal.file, doctorVisitModal.tab);
+    if (fileError) {
+      setDoctorVisitUploadError(fileError);
+      return;
+    }
+
+    setSaving(true);
+    setDoctorVisitUploadError('');
+    const formData = new FormData();
+    formData.append('file', doctorVisitModal.file);
+    try {
+      const { data } = await apiClient.post(
+        `/discharge/targets/${doctorVisitModal.targetId}/doctor-visit-attachment`,
+        formData,
+        {
+          headers: { 'Content-Type': 'multipart/form-data' },
+          timeout: 60_000,
+        }
+      );
+      setDoctorVisitModal((current) => current && {
+        ...current,
+        file: null,
+        uploadMessage: data?.message || 'File lolos validasi dan tidak disimpan.',
+      });
+      if (doctorVisitFileInputRef.current) doctorVisitFileInputRef.current.value = '';
+    } catch (err) {
+      setDoctorVisitUploadError(
+        err.response?.data?.message
+        || err.response?.data?.error
+        || 'Gagal mengunggah file.'
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const canEditField = (field) => {
     return canEdit && roleConfig.editableFields.includes(field);
@@ -1103,6 +1299,17 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                 Target baru
               </Button>
             )}
+            {userRole === 'dokter' && (
+              <Button
+                type="button"
+                className={PRIMARY_BTN_CLASS}
+                variant="primary"
+                onClick={() => openDoctorVisitModal()}
+              >
+                <PenLine size={14} />
+                Catat Hasil Visite
+              </Button>
+            )}
             <Button
               type="button"
               className={OUTLINE_BTN_CLASS}
@@ -1456,6 +1663,12 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                               ) : (
                                 <span className="whitespace-nowrap text-[11px] text-slate-400">Belum keluar</span>
                               )
+                            ) : userRole === 'dokter' ? (
+                              <span className={`whitespace-nowrap text-[11px] ${
+                                row[field.key] ? 'font-semibold text-slate-700' : 'text-slate-400'
+                              }`}>
+                                {row[field.key] ? formatTimelineTime(row[field.key]) : 'Belum diisi'}
+                              </span>
                             ) : canEditField(field.key) ? (
                               <input
                                 type="datetime-local"
@@ -1492,6 +1705,18 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                               <Button type="button" className={OUTLINE_BTN_SM_CLASS} variant="outline" size="sm" onClick={() => openBarrierModal(row)}>
                                 <Plus size={13} />
                                 Hambatan
+                              </Button>
+                            )}
+                            {userRole === 'dokter' && (
+                              <Button
+                                type="button"
+                                className={OUTLINE_BTN_SM_CLASS}
+                                variant="outline"
+                                size="sm"
+                                onClick={() => openDoctorVisitModal(row)}
+                              >
+                                <PenLine size={13} />
+                                Catat Visite
                               </Button>
                             )}
                           </div>
@@ -1585,6 +1810,20 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                         </div>
                       ))}
                     </div>
+                    {userRole === 'dokter' && (
+                      <div className="grid grid-cols-2 gap-2">
+                        {MILESTONE_FIELDS.slice(0, 2).map((field) => (
+                          <div key={field.key} className="flex flex-col gap-1 rounded-xl border border-slate-200 bg-white p-2">
+                            <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">{field.label}</span>
+                            <strong className={`text-[11px] ${
+                              row[field.key] ? 'text-slate-700' : 'text-slate-400'
+                            }`}>
+                              {row[field.key] ? formatTimelineTime(row[field.key]) : 'Belum diisi'}
+                            </strong>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                     <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs">
                       <span className="font-semibold text-slate-500">Hambatan</span>
                       <strong className="text-right text-slate-800">
@@ -1620,6 +1859,18 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                           Lapor Hambatan
                         </Button>
                       )}
+                      {userRole === 'dokter' && (
+                        <Button
+                          type="button"
+                          className={`${OUTLINE_BTN_SM_CLASS} flex-1`}
+                          variant="outline"
+                          size="sm"
+                          onClick={() => openDoctorVisitModal(row)}
+                        >
+                          <PenLine size={13} />
+                          Catat Visite
+                        </Button>
+                      )}
                     </div>
                   </article>
                 );
@@ -1627,6 +1878,222 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
             )}
           </div>
         </section>
+
+        {userRole === 'dokter' && doctorVisitModal && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 print:hidden"
+            role="presentation"
+            onClick={(event) => {
+              if (event.target === event.currentTarget && !saving) setDoctorVisitModal(null);
+            }}
+          >
+            <div
+              className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-5 shadow-xl"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="doctor-visit-title"
+              ref={doctorVisitModalRef}
+            >
+              <div className="mb-4 flex items-start justify-between gap-3">
+                <div>
+                  <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">DOKTER</span>
+                  <h2 id="doctor-visit-title" className="mt-0.5 text-lg font-bold text-slate-900">
+                    Catat Hasil Visite
+                  </h2>
+                  <p className="mt-1 text-xs text-slate-500">
+                    Catat waktu untuk satu episode atau unggah file sementara.
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-900"
+                  variant="secondary"
+                  size="icon"
+                  onClick={() => setDoctorVisitModal(null)}
+                  disabled={saving}
+                  aria-label="Tutup modal hasil visite"
+                >
+                  <X size={18} />
+                </Button>
+              </div>
+
+              <form onSubmit={saveDoctorVisit} className="space-y-4">
+                <label className="flex flex-col gap-1.5 text-xs font-semibold text-slate-700">
+                  Episode
+                  <select
+                    className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm font-normal text-slate-900 outline-none focus:border-[#4b5c2a] focus:ring-2 focus:ring-[#4b5c2a]/15"
+                    value={doctorVisitModal.targetId}
+                    onChange={(event) => selectDoctorVisitTarget(event.target.value)}
+                    disabled={saving}
+                    required
+                  >
+                    <option value="">Pilih kode episode</option>
+                    {targets.map((target) => (
+                      <option key={target.id_target} value={target.id_target}>
+                        {target.episode_code} · {target.nama_poli || 'Unit belum ditentukan'}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <div
+                  className="grid grid-cols-3 gap-1.5 rounded-xl bg-slate-100 p-1"
+                  role="tablist"
+                  aria-label="Sumber hasil visite"
+                >
+                  {([
+                    { key: 'foto' as const, label: 'Foto Lampiran', icon: Camera },
+                    { key: 'dokumen' as const, label: 'Dokumen', icon: FileText },
+                    { key: 'manual' as const, label: 'Input Manual', icon: PenLine },
+                  ]).map(({ key, label, icon: Icon }) => (
+                    <button
+                      key={key}
+                      type="button"
+                      role="tab"
+                      aria-selected={doctorVisitModal.tab === key}
+                      className={`inline-flex min-h-10 items-center justify-center gap-1 rounded-lg px-2 py-2 text-[11px] font-semibold transition-colors ${
+                        doctorVisitModal.tab === key
+                          ? 'bg-white text-[#3f5922] shadow-sm'
+                          : 'text-slate-500 hover:text-slate-800'
+                      }`}
+                      onClick={() => {
+                        setDoctorVisitModal((current) => current && ({
+                          ...current,
+                          tab: key,
+                          file: null,
+                          uploadMessage: '',
+                        }));
+                        setDoctorVisitUploadError('');
+                        if (doctorVisitFileInputRef.current) doctorVisitFileInputRef.current.value = '';
+                      }}
+                      disabled={saving}
+                    >
+                      <Icon size={14} />
+                      {label}
+                    </button>
+                  ))}
+                </div>
+
+                {doctorVisitModal.tab === 'manual' ? (
+                  <div className="space-y-3">
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <label className="flex flex-col gap-1.5 text-xs font-semibold text-slate-700">
+                        Jam Visite Dokter
+                        <input
+                          type="datetime-local"
+                          className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm font-normal text-slate-900 outline-none focus:border-[#4b5c2a] focus:ring-2 focus:ring-[#4b5c2a]/15"
+                          value={doctorVisitModal.doctorVisitAt}
+                          onChange={(event) => setDoctorVisitModal((current) => current && ({
+                            ...current,
+                            doctorVisitAt: event.target.value,
+                          }))}
+                          disabled={saving}
+                        />
+                        <span className="text-[11px] font-normal text-slate-500">Kosongkan jika belum dicatat.</span>
+                      </label>
+                      <label className="flex flex-col gap-1.5 text-xs font-semibold text-slate-700">
+                        Instruksi Pulang
+                        <input
+                          type="datetime-local"
+                          className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm font-normal text-slate-900 outline-none focus:border-[#4b5c2a] focus:ring-2 focus:ring-[#4b5c2a]/15"
+                          value={doctorVisitModal.dischargeOrderAt}
+                          onChange={(event) => setDoctorVisitModal((current) => current && ({
+                            ...current,
+                            dischargeOrderAt: event.target.value,
+                          }))}
+                          disabled={saving}
+                        />
+                        <span className="text-[11px] font-normal text-slate-500">Kosongkan jika belum dicatat.</span>
+                      </label>
+                    </div>
+                    <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-800" role="note">
+                      Dengan menyimpan, Dokter mengonfirmasi bahwa waktu di atas sudah diperiksa dan sesuai catatan visite.
+                    </div>
+                  </div>
+                ) : (
+                  <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
+                    <label className="flex flex-col gap-2 text-xs font-semibold text-slate-700">
+                      {doctorVisitModal.tab === 'foto' ? 'Pilih foto (JPG/PNG)' : 'Pilih dokumen (PDF)'}
+                      <input
+                        ref={doctorVisitFileInputRef}
+                        type="file"
+                        accept={doctorVisitModal.tab === 'foto' ? 'image/jpeg,image/png' : 'application/pdf'}
+                        className="block w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-white file:px-3 file:py-2 file:text-xs file:font-semibold file:text-slate-700"
+                        onChange={handleDoctorVisitFileChange}
+                        disabled={saving}
+                      />
+                    </label>
+                    {doctorVisitModal.file && (
+                      <div className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs">
+                        <span className="min-w-0 truncate text-slate-700">{doctorVisitModal.file.name}</span>
+                        <span className="shrink-0 text-slate-500">
+                          {(doctorVisitModal.file.size / (1024 * 1024)).toFixed(2)} MB
+                        </span>
+                      </div>
+                    )}
+                    {doctorVisitUploadError && (
+                      <p className="m-0 text-xs font-medium text-rose-700" role="alert">
+                        {doctorVisitUploadError}
+                      </p>
+                    )}
+                    {doctorVisitModal.uploadMessage && (
+                      <p className="m-0 text-xs text-emerald-700" role="status">
+                        {doctorVisitModal.uploadMessage}
+                      </p>
+                    )}
+                    <p className="m-0 text-[11px] leading-relaxed text-slate-500">
+                      Maksimal 10 MB. File diperiksa di backend dalam memori dan langsung dibuang; belum ada OCR,
+                      ekstraksi, atau penyimpanan dokumen.
+                    </p>
+                    {usingMock && (
+                      <p className="m-0 text-xs text-amber-700" role="note">
+                        Upload memerlukan koneksi backend aktif; data contoh tidak dapat digunakan.
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                {doctorVisitModal.tab === 'manual' && doctorVisitUploadError && (
+                  <p className="m-0 text-xs font-medium text-rose-700" role="alert">
+                    {doctorVisitUploadError}
+                  </p>
+                )}
+
+                <div className="flex items-center justify-end gap-2 border-t border-slate-200 pt-3">
+                  <Button
+                    type="button"
+                    className={OUTLINE_BTN_CLASS}
+                    variant="secondary"
+                    onClick={() => setDoctorVisitModal(null)}
+                    disabled={saving}
+                  >
+                    Batal
+                  </Button>
+                  {doctorVisitModal.tab === 'manual' ? (
+                    <Button
+                      type="submit"
+                      className={PRIMARY_BTN_CLASS}
+                      variant="primary"
+                      disabled={saving || !doctorVisitModal.targetId}
+                    >
+                      {saving ? 'Menyimpan...' : 'Simpan Hasil Visite'}
+                    </Button>
+                  ) : (
+                    <Button
+                      type="button"
+                      className={PRIMARY_BTN_CLASS}
+                      variant="primary"
+                      onClick={uploadDoctorVisitAttachment}
+                      disabled={saving || usingMock || !doctorVisitModal.targetId || !doctorVisitModal.file}
+                    >
+                      {saving ? 'Mengunggah...' : 'Unggah Sementara'}
+                    </Button>
+                  )}
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
 
         {createModal && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 overflow-y-auto print:hidden" role="presentation">

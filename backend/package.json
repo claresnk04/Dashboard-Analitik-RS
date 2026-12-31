@@ -23,6 +23,7 @@
     "express-rate-limit": "^8.7.6",
     "helmet": "^9.0.0",
     "jsonwebtoken": "^9.0.2",
+    "multer": "^2.5.0",
     "pg": "^8.23.1",
     "proxy-addr": "^2.0.8",
     "web-push": "^4.0.0"
@@ -31,6 +32,7 @@
     "@types/cors": "^2.8.17",
     "@types/express": "^4.17.21",
     "@types/jsonwebtoken": "^9.0.7",
+    "@types/multer": "^2.3.0",
     "@types/node": "^22.10.2",
     "@types/pg": "^8.11.10",
     "@types/proxy-addr": "^2.0.3",

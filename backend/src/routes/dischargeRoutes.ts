@@ -7,9 +7,83 @@ const { buildDischargeTimeline } = require('../services/discharge-timeline');
 const { canResolveDischargeBarrier } = require('../services/discharge-barrier');
 const { getDischargeEditableFields } = require('../services/discharge-permissions');
 const { getDischargeInputSourceUpdates } = require('../services/discharge-input-source');
+const {
+  DOCTOR_VISIT_UPLOAD_MIME_TYPES,
+  MAX_DOCTOR_VISIT_UPLOAD_BYTES,
+  hasValidDoctorVisitUploadSignature,
+} = require('../services/doctor-visit-upload');
 const { updateDischargeConfirmation } = require('../services/discharge-bed');
+const multer = require('multer');
+const { rateLimit, ipKeyGenerator } = require('express-rate-limit');
 
 const DISCHARGE_PUSH_ROLES = ['farmasi', 'kasir'];
+const doctorVisitUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: {
+    fileSize: MAX_DOCTOR_VISIT_UPLOAD_BYTES,
+    files: 1,
+    fields: 0,
+    parts: 1,
+  },
+  fileFilter(_req, file, callback) {
+    if (!DOCTOR_VISIT_UPLOAD_MIME_TYPES.includes(file.mimetype)) {
+      return callback(Object.assign(new Error('Format file harus JPG, PNG, atau PDF.'), { status: 415 }));
+    }
+    return callback(null, true);
+  },
+});
+const doctorVisitUploadRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  keyGenerator: (req) => (
+    req.user?.id_user
+      ? `user:${req.user.id_user}`
+      : `ip:${ipKeyGenerator(req.ip || '')}`
+  ),
+  handler: (_req, res, _next, options) => {
+    res.setHeader('Retry-After', String(Math.max(1, Math.ceil(options.windowMs / 1000))));
+    return res.status(429).json({ error: 'Batas upload sementara tercapai. Coba lagi nanti.' });
+  },
+});
+
+function parseDoctorVisitUpload(req, res, next) {
+  doctorVisitUpload.single('file')(req, res, (err) => {
+    if (!err) return next();
+    if (err instanceof multer.MulterError) {
+      const tooLarge = err.code === 'LIMIT_FILE_SIZE';
+      return res.status(tooLarge ? 413 : 400).json({
+        error: tooLarge
+          ? 'Ukuran file maksimal 10 MB.'
+          : 'Upload hanya menerima satu file tanpa field tambahan.',
+      });
+    }
+    if (err.status === 415) {
+      return res.status(415).json({ error: err.message });
+    }
+    return next(err);
+  });
+}
+
+async function ensureDoctorVisitTarget(req, res, next) {
+  const targetId = Number(req.params.id);
+  if (!Number.isInteger(targetId) || targetId <= 0) {
+    return res.status(400).json({ error: 'ID target tidak valid.' });
+  }
+  try {
+    const [rows] = await db.query(
+      `SELECT id_target FROM public.discharge_targets WHERE id_target = $1`,
+      [targetId]
+    );
+    if (rows.length === 0) {
+      return res.status(404).json({ error: 'Target discharge tidak ditemukan.' });
+    }
+    return next();
+  } catch (err) {
+    return next(err);
+  }
+}
 
 function notifyDischargePlan(episodeCode: string) {
   // Payload non-PII: hanya episode_code (tanpa nama/No. RM/nominal).
@@ -93,6 +167,36 @@ const BARRIER_CATEGORIES = [
 
 // Semua endpoint wajib login
 router.use(authenticateToken);
+
+router.post(
+  '/targets/:id/doctor-visit-attachment',
+  (_req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store');
+    return next();
+  },
+  authorizeRoles('dokter'),
+  doctorVisitUploadRateLimiter,
+  ensureDoctorVisitTarget,
+  parseDoctorVisitUpload,
+  (req, res) => {
+    const file = req.file;
+    if (!file) {
+      return res.status(400).json({ error: 'Pilih satu file untuk diunggah.' });
+    }
+
+    try {
+      if (!hasValidDoctorVisitUploadSignature(file.mimetype, file.buffer)) {
+        return res.status(415).json({ error: 'Isi file tidak sesuai dengan format yang diizinkan.' });
+      }
+      return res.json({
+        data: { received: true, extracted: false, saved: false },
+        message: 'File lolos validasi. OCR belum tersedia; file langsung dibuang setelah request dan tidak disimpan.',
+      });
+    } finally {
+      file.buffer.fill(0);
+    }
+  }
+);
 
 // 1. GET /api/discharge/targets?date=YYYY-MM-DD
 router.get(

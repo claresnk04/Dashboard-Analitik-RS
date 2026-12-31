@@ -69,6 +69,11 @@ Timestamp yang direncanakan:
 - `discharge_order_at`.
 - `actual_discharge_at`.
 
+Input Dokter menyediakan pencatatan manual serta upload sementara satu file JPG/PNG/PDF
+maksimal 10 MB. Upload hanya untuk role Dokter, divalidasi backend, diproses di memori
+request, lalu dibuang tanpa disimpan ke disk atau database. OCR/LLM, preview ekstraksi,
+dan konfirmasi hasil ekstraksi belum tersedia.
+
 Metrik waktu akan menggunakan pola alami, bukan target wajib jam 11:00:
 
 - Sebelum 12:00.
