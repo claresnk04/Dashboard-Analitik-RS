@@ -546,6 +546,11 @@ router.patch(
               error: 'Konfirmasi keluar sudah membebaskan tempat tidur dan tidak dapat dibatalkan.',
             });
           }
+          if (result.kind === 'not_ready') {
+            return res.status(409).json({
+              error: 'Konfirmasi pasien keluar ditolak karena pasien belum berstatus READY.',
+            });
+          }
           return res.json({
             data: result.target,
             bed_released: result.bedReleased,

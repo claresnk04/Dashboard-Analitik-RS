@@ -804,7 +804,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
     : '';
 
   const handleConfirmDischarge = async (row: DischargeTarget) => {
-    if (!canConfirmDischarge || row.actual_discharge_at) return;
+    if (!canConfirmDischarge || getOverallStatus(row) !== 'READY') return;
     let confirmedAt = new Date().toISOString();
     let bedReleased = false;
     let alreadyConfirmed = false;
@@ -1724,7 +1724,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                                 <span className="whitespace-nowrap text-[11px] font-medium text-sky-700">
                                   {formatDateTime(row.actual_discharge_at)}
                                 </span>
-                              ) : canConfirmDischarge ? (
+                              ) : canConfirmDischarge && getOverallStatus(row) === 'READY' ? (
                                 <Button
                                   type="button"
                                   className="inline-flex items-center justify-center gap-1 rounded-lg bg-[#4b5c2a] px-2.5 py-1.5 text-[11px] font-semibold text-white whitespace-nowrap transition-colors hover:bg-[#3e4d23] disabled:opacity-60 disabled:cursor-not-allowed"
@@ -1912,7 +1912,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                       </strong>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
-                      {canConfirmDischarge && !row.actual_discharge_at && (
+                      {canConfirmDischarge && getOverallStatus(row) === 'READY' && (
                         <Button
                           type="button"
                           className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#4b5c2a] px-3 py-1.5 text-xs font-semibold text-white whitespace-nowrap transition-colors hover:bg-[#3e4d23] disabled:opacity-60 disabled:cursor-not-allowed"
@@ -2719,7 +2719,9 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                     >
                       Tutup
                     </Button>
-                    {canConfirmDischarge && detailModal.target && !detailModal.target.actual_discharge_at && (
+                    {canConfirmDischarge
+                      && detailModal.target
+                      && getOverallStatus(detailModal.target) === 'READY' && (
                       <Button
                         type="button"
                         className={PRIMARY_BTN_CLASS}

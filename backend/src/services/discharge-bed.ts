@@ -1,5 +1,9 @@
+import { getDashboardDischargeStatus } from './dashboard-summary';
+
 export type DischargeTargetRow = Record<string, unknown> & {
   id_tt: number | null;
+  status_farmasi: string;
+  status_admin_bpjs: string;
   actual_discharge_at: string | Date | null;
 };
 
@@ -16,6 +20,7 @@ type TransactionConnection = {
 type DischargeConfirmationResult =
   | { kind: 'not_found' }
   | { kind: 'conflict' }
+  | { kind: 'not_ready' }
   | {
     kind: 'updated';
     target: DischargeTargetRow;
@@ -53,6 +58,10 @@ export async function updateDischargeConfirmation(
     if (alreadyConfirmed && !isConfirmed && target.id_tt !== null) {
       await connection.rollback();
       return { kind: 'conflict' };
+    }
+    if (isConfirmed && getDashboardDischargeStatus(target) !== 'READY') {
+      await connection.rollback();
+      return { kind: 'not_ready' };
     }
 
     const [updatedTargets] = await connection.query(
