@@ -63,3 +63,15 @@ test('UI mengirim sumber eksplisit dan backend mencocokkan sumber file dengan MI
   );
   assert.match(ROUTE_SOURCE, /req\.body\?\.input_source !== inputSource/);
 });
+
+test('Dokter wajib mencentang konfirmasi dan persetujuan direset saat waktu berubah', () => {
+  assert.match(DOCTOR_UI_SOURCE, /type="checkbox"[\s\S]*?required/);
+  assert.match(DOCTOR_UI_SOURCE, /checked=\{doctorVisitModal\.confirmed\}/);
+  assert.match(
+    DOCTOR_UI_SOURCE,
+    /disabled=\{saving \|\| !doctorVisitModal\.targetId \|\| !doctorVisitModal\.confirmed\}/
+  );
+  assert.match(DOCTOR_UI_SOURCE, /if \(!doctorVisitModal\.confirmed\)/);
+  assert.match(DOCTOR_UI_SOURCE, /doctorVisitAt: event\.target\.value,[\s\S]*?confirmed: false/);
+  assert.match(DOCTOR_UI_SOURCE, /dischargeOrderAt: event\.target\.value,[\s\S]*?confirmed: false/);
+});

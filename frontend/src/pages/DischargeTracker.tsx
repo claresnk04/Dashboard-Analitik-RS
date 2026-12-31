@@ -92,6 +92,7 @@ type DoctorVisitModalData = {
   episodeCode: string;
   doctorVisitAt: string;
   dischargeOrderAt: string;
+  confirmed: boolean;
   tab: DoctorVisitTab;
   file: File | null;
   uploadMessage: string;
@@ -602,6 +603,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
       episodeCode: row?.episode_code || '',
       doctorVisitAt: toDateTimeLocal(row?.doctor_visit_at),
       dischargeOrderAt: toDateTimeLocal(row?.discharge_order_at),
+      confirmed: false,
       tab: 'manual',
       file: null,
       uploadMessage: '',
@@ -616,6 +618,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
       episodeCode: target?.episode_code || '',
       doctorVisitAt: toDateTimeLocal(target?.doctor_visit_at),
       dischargeOrderAt: toDateTimeLocal(target?.discharge_order_at),
+      confirmed: false,
       file: null,
       uploadMessage: '',
     });
@@ -653,6 +656,10 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
     }
     if (!doctorVisitModal.doctorVisitAt && !doctorVisitModal.dischargeOrderAt) {
       setDoctorVisitUploadError('Isi minimal jam visite atau instruksi pulang.');
+      return;
+    }
+    if (!doctorVisitModal.confirmed) {
+      setDoctorVisitUploadError('Konfirmasi bahwa waktu sudah diperiksa sebelum menyimpan.');
       return;
     }
 
@@ -1961,6 +1968,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                         setDoctorVisitModal((current) => current && ({
                           ...current,
                           tab: key,
+                          confirmed: false,
                           file: null,
                           uploadMessage: '',
                         }));
@@ -1987,6 +1995,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                           onChange={(event) => setDoctorVisitModal((current) => current && ({
                             ...current,
                             doctorVisitAt: event.target.value,
+                            confirmed: false,
                           }))}
                           disabled={saving}
                         />
@@ -2001,15 +2010,29 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                           onChange={(event) => setDoctorVisitModal((current) => current && ({
                             ...current,
                             dischargeOrderAt: event.target.value,
+                            confirmed: false,
                           }))}
                           disabled={saving}
                         />
                         <span className="text-[11px] font-normal text-slate-500">Kosongkan jika belum dicatat.</span>
                       </label>
                     </div>
-                    <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-800" role="note">
-                      Dengan menyimpan, Dokter mengonfirmasi bahwa waktu di atas sudah diperiksa dan sesuai catatan visite.
-                    </div>
+                    <label className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 text-xs text-amber-900">
+                      <input
+                        type="checkbox"
+                        className="mt-0.5 h-4 w-4 shrink-0 accent-[#4b5c2a]"
+                        checked={doctorVisitModal.confirmed}
+                        onChange={(event) => setDoctorVisitModal((current) => current && ({
+                          ...current,
+                          confirmed: event.target.checked,
+                        }))}
+                        disabled={saving}
+                        required
+                      />
+                      <span>
+                        Saya sudah memeriksa dan mengonfirmasi waktu visite/instruksi pulang.
+                      </span>
+                    </label>
                   </div>
                 ) : (
                   <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
@@ -2075,7 +2098,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                       type="submit"
                       className={PRIMARY_BTN_CLASS}
                       variant="primary"
-                      disabled={saving || !doctorVisitModal.targetId}
+                      disabled={saving || !doctorVisitModal.targetId || !doctorVisitModal.confirmed}
                     >
                       {saving ? 'Menyimpan...' : 'Simpan Hasil Visite'}
                     </Button>
