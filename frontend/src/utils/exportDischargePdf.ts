@@ -11,6 +11,7 @@ import type {
   DischargeSummary,
   DischargeTarget,
 } from '../types';
+import { assertExportHeaders } from './exportPrivacy';
 
 export type DischargePdfReadinessCounts = {
   ready: number;
@@ -90,6 +91,25 @@ export function exportDischargePdf({
   const marginX = 14;
   const safeDate = getSafeFileDate(targetDate);
   const fileName = `laporan-pasien-pulang-${safeDate}.pdf`;
+  const kpiHeaders = [
+    'Rencana Pulang',
+    'Siap Pulang',
+    'Terhambat',
+    'Menunggu',
+    'Sudah Pulang',
+    'Rata-rata Durasi Proses',
+  ];
+  const barrierHeaders = ['Kategori Hambatan', 'Jumlah', 'Persentase (%)', 'Kumulatif (%)'];
+  const patientHeaders = [
+    'Kode Pasien',
+    'Status',
+    'Visite Dokter',
+    'Instruksi Pulang',
+    'Jam Keluar Aktual',
+    'Farmasi',
+    'Admin/BPJS',
+  ];
+  [kpiHeaders, barrierHeaders, patientHeaders].forEach(assertExportHeaders);
 
   // Header laporan
   doc.setFont('helvetica', 'bold');
@@ -129,14 +149,7 @@ export function exportDischargePdf({
   autoTable(doc, {
     startY: 38,
     margin: { left: marginX, right: marginX },
-    head: [[
-      'Rencana Pulang',
-      'Siap Pulang',
-      'Terhambat',
-      'Menunggu',
-      'Sudah Pulang',
-      'Rata-rata Durasi Proses',
-    ]],
+    head: [kpiHeaders],
     body: [[
       Number(summary?.total_targets ?? targets.length).toLocaleString('id-ID'),
       readinessSummary.ready.toLocaleString('id-ID'),
@@ -180,7 +193,7 @@ export function exportDischargePdf({
     autoTable(doc, {
       startY: nextY + 2,
       margin: { left: marginX, right: marginX },
-      head: [['Kategori Hambatan', 'Jumlah', 'Persentase (%)', 'Kumulatif (%)']],
+      head: [barrierHeaders],
       body: visiblePareto.map((item) => [
         getBarrierLabel(item.category),
         Number(item.count || 0).toLocaleString('id-ID'),
@@ -220,15 +233,7 @@ export function exportDischargePdf({
   autoTable(doc, {
     startY: nextY + 2,
     margin: { left: marginX, right: marginX, bottom: 14 },
-    head: [[
-      'Kode Pasien',
-      'Status',
-      'Visite Dokter',
-      'Instruksi Pulang',
-      'Jam Keluar Aktual',
-      'Farmasi',
-      'Admin/BPJS',
-    ]],
+    head: [patientHeaders],
     body: targets.length > 0
       ? targets.map((row) => [
         row.episode_code,

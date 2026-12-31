@@ -6,6 +6,7 @@ import {
 } from './dischargeLabels';
 import type { ExportDischargePdfInput } from './exportDischargePdf';
 import type { DischargeTarget } from '../types';
+import { assertExportHeaders, downloadValidatedCsv } from './exportPrivacy';
 
 export type ExportDischargeFormat = 'pdf' | 'docx' | 'xlsx' | 'csv';
 
@@ -58,11 +59,6 @@ function formatBarrierSummary(
     .join('; ');
 }
 
-function escapeCsvValue(value: unknown): string {
-  const text = value === null || value === undefined ? '' : String(value);
-  return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
-}
-
 export function exportDischargeCsv(input: ExportDischargePdfInput): string {
   const barrierLabelFn = input.getBarrierLabel || getDefaultBarrierLabel;
   const safeDate = getSafeFileDate(input.targetDate);
@@ -81,7 +77,7 @@ export function exportDischargeCsv(input: ExportDischargePdfInput): string {
     'Jam Keluar Aktual',
   ];
 
-  const lines = input.targets.map((row) => [
+  return downloadValidatedCsv(fileName, headers, input.targets.map((row) => [
     row.episode_code,
     row.nama_poli || '—',
     getReadinessLabel(row),
@@ -92,19 +88,7 @@ export function exportDischargeCsv(input: ExportDischargePdfInput): string {
     formatJakartaDateTime(row.doctor_visit_at),
     formatJakartaDateTime(row.discharge_order_at),
     row.actual_discharge_at ? formatJakartaDateTime(row.actual_discharge_at) : 'Belum keluar',
-  ].map(escapeCsvValue).join(','));
-
-  const csv = `\uFEFF${[headers.map(escapeCsvValue).join(','), ...lines].join('\r\n')}`;
-  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = fileName;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  URL.revokeObjectURL(url);
-  return fileName;
+  ]));
 }
 
 export async function exportDischargeXlsx(input: ExportDischargePdfInput): Promise<string> {
@@ -133,6 +117,7 @@ export async function exportDischargeXlsx(input: ExportDischargePdfInput): Promi
     ['Sudah Pulang', Number(input.summary?.total_discharged ?? 0)],
     ['Rata-rata Durasi Proses', getMedianLabel(input)],
   ];
+  assertExportHeaders(summaryRows.map((row) => String(row[0] || '')).filter(Boolean));
   const summarySheet = XLSX.utils.aoa_to_sheet(summaryRows);
   summarySheet['!cols'] = [{ wch: 28 }, { wch: 52 }];
   XLSX.utils.book_append_sheet(workbook, summarySheet, 'Ringkasan');
@@ -150,6 +135,7 @@ export async function exportDischargeXlsx(input: ExportDischargePdfInput): Promi
     'Jam Keluar Aktual',
     'Hambatan',
   ];
+  assertExportHeaders(patientHeader);
   const patientRows = input.targets.map((row) => [
     row.episode_code,
     row.nama_poli || '—',
@@ -180,6 +166,7 @@ export async function exportDischargeXlsx(input: ExportDischargePdfInput): Promi
   // Sheet 3: Hambatan
   const visiblePareto = input.pareto.filter((item) => !isHiddenBarrierCategory(item.category));
   const barrierHeader = ['Kategori Hambatan', 'Jumlah', 'Persentase (%)', 'Kumulatif (%)'];
+  assertExportHeaders(barrierHeader);
   const barrierRows = visiblePareto.length > 0
     ? visiblePareto.map((item) => [
       barrierLabelFn(item.category),
@@ -224,6 +211,27 @@ export async function exportDischargeDocx(input: ExportDischargePdfInput): Promi
   const brandFill = '4D6B2A';
   const surfaceFill = 'F7F9F4';
   const barrierFill = 'C7683D';
+  const kpiHeaders = [
+    'Rencana Pulang',
+    'Siap Pulang',
+    'Terhambat',
+    'Menunggu',
+    'Sudah Pulang',
+    'Rata-rata Durasi',
+  ];
+  const barrierHeaders = ['Kategori Hambatan', 'Jumlah', 'Persentase (%)', 'Kumulatif (%)'];
+  const patientHeaders = [
+    'Kode Pasien',
+    'Unit',
+    'Status',
+    'Admin/BPJS',
+    'Farmasi',
+    'Lab',
+    'Visite',
+    'Instruksi Pulang',
+    'Jam Keluar Aktual',
+  ];
+  [kpiHeaders, barrierHeaders, patientHeaders].forEach(assertExportHeaders);
 
   const makeHeaderCell = (text: string, fill = brandFill) => new TableCell({
     shading: { type: ShadingType.CLEAR, color: 'auto', fill },
@@ -258,14 +266,7 @@ export async function exportDischargeDocx(input: ExportDischargePdfInput): Promi
     width: { size: 100, type: WidthType.PERCENTAGE },
     rows: [
       new TableRow({
-        children: [
-          makeHeaderCell('Rencana Pulang'),
-          makeHeaderCell('Siap Pulang'),
-          makeHeaderCell('Terhambat'),
-          makeHeaderCell('Menunggu'),
-          makeHeaderCell('Sudah Pulang'),
-          makeHeaderCell('Rata-rata Durasi'),
-        ],
+        children: kpiHeaders.map((header) => makeHeaderCell(header)),
       }),
       new TableRow({
         children: [
@@ -286,12 +287,7 @@ export async function exportDischargeDocx(input: ExportDischargePdfInput): Promi
       width: { size: 100, type: WidthType.PERCENTAGE },
       rows: [
         new TableRow({
-          children: [
-            makeHeaderCell('Kategori Hambatan', barrierFill),
-            makeHeaderCell('Jumlah', barrierFill),
-            makeHeaderCell('Persentase (%)', barrierFill),
-            makeHeaderCell('Kumulatif (%)', barrierFill),
-          ],
+          children: barrierHeaders.map((header) => makeHeaderCell(header, barrierFill)),
         }),
         ...visiblePareto.map((item, idx) => new TableRow({
           children: [
@@ -309,17 +305,7 @@ export async function exportDischargeDocx(input: ExportDischargePdfInput): Promi
     width: { size: 100, type: WidthType.PERCENTAGE },
     rows: [
       new TableRow({
-        children: [
-          makeHeaderCell('Kode Pasien'),
-          makeHeaderCell('Unit'),
-          makeHeaderCell('Status'),
-          makeHeaderCell('Admin/BPJS'),
-          makeHeaderCell('Farmasi'),
-          makeHeaderCell('Lab'),
-          makeHeaderCell('Visite'),
-          makeHeaderCell('Instruksi Pulang'),
-          makeHeaderCell('Jam Keluar Aktual'),
-        ],
+        children: patientHeaders.map((header) => makeHeaderCell(header)),
       }),
       ...(input.targets.length > 0
         ? input.targets.map((row, idx) => {

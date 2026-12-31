@@ -12,6 +12,7 @@ import apiClient from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { DASHBOARD_PERIODS, useDashboard } from '../context/DashboardContext';
 import { useNotifications } from '../context/NotificationContext';
+import { downloadValidatedCsv, validateExportHeaders } from '../utils/exportPrivacy';
 
 const PAGE_SIZE = 20;
 const PELAYANAN_BUTTON_OUTLINE = 'inline-flex h-[34px] items-center gap-1.5 rounded-[7px] border border-slate-200 bg-white px-3 text-[12.5px] font-semibold text-gray-900 hover:border-gray-300 hover:bg-[#f9faf7] disabled:cursor-not-allowed disabled:opacity-60';
@@ -99,13 +100,6 @@ function wasVisitEdited(record) {
   const createdAt = new Date(record.created_at).getTime();
   const updatedAt = new Date(record.updated_at).getTime();
   return Number.isFinite(createdAt) && Number.isFinite(updatedAt) && updatedAt !== createdAt;
-}
-
-function escapeCsvValue(value) {
-  const text = value === null || value === undefined ? '' : String(value);
-  return /[",\r\n]/.test(text)
-    ? `"${text.replace(/"/g, '""')}"`
-    : text;
 }
 
 function formatAuditSnapshot(snapshot) {
@@ -563,22 +557,17 @@ export default function PelayananPage() {
         'updated_by',
         'updated_at',
       ];
-      const csvContent = [
-        headers.join(','),
-        ...exportItems.map((item) => headers.map((header) => item[header]).map(escapeCsvValue).join(',')),
-      ].join('\r\n');
-      const blob = new Blob([`\uFEFF${csvContent}`], {
-        type: 'text/csv;charset=utf-8;',
-      });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
+      const privacyError = validateExportHeaders(headers);
+      if (privacyError) {
+        setError(privacyError);
+        return;
+      }
       const dateLabel = new Date().toISOString().slice(0, 10);
-      link.href = url;
-      link.download = `data-pelayanan-${dateLabel}.csv`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      URL.revokeObjectURL(url);
+      downloadValidatedCsv(
+        `data-pelayanan-${dateLabel}.csv`,
+        headers,
+        exportItems.map((item) => headers.map((header) => item[header]))
+      );
       setError('');
     } catch (err) {
       if (err.response?.status === 401) return;
@@ -621,30 +610,18 @@ export default function PelayananPage() {
         'jenis_unit',
         'dilakukan_oleh',
         'dilakukan_pada',
-        'data_lama',
-        'data_baru',
       ];
-      const csvContent = [
-        headers.join(','),
-        ...exportItems.map((item) => headers.map((header) => {
-          const value = header === 'data_lama' || header === 'data_baru'
-            ? (item[header] ? JSON.stringify(item[header]) : '')
-            : item[header];
-          return escapeCsvValue(value);
-        }).join(',')),
-      ].join('\r\n');
-      const blob = new Blob([`\uFEFF${csvContent}`], {
-        type: 'text/csv;charset=utf-8;',
-      });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
+      const privacyError = validateExportHeaders(headers);
+      if (privacyError) {
+        setHistoryError(privacyError);
+        return;
+      }
       const dateLabel = new Date().toISOString().slice(0, 10);
-      link.href = url;
-      link.download = `riwayat-pelayanan-${dateLabel}.csv`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      URL.revokeObjectURL(url);
+      downloadValidatedCsv(
+        `riwayat-pelayanan-${dateLabel}.csv`,
+        headers,
+        exportItems.map((item) => headers.map((header) => item[header]))
+      );
       setHistoryError('');
     } catch (err) {
       if (err.response?.status === 401) return;

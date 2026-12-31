@@ -23,6 +23,7 @@ import apiClient from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useNotifications } from '../context/NotificationContext';
 import { getStoredPetugas } from '../utils/auth';
+import { downloadValidatedCsv, validateExportHeaders } from '../utils/exportPrivacy';
 import useAutoRefresh from '../hooks/useAutoRefresh';
 import useModalAccessibility from '../hooks/useModalAccessibility';
 import type { FarmasiAuditRow, InventoryItem, InventoryTransaction } from '../types';
@@ -75,13 +76,6 @@ function wasTransactionEdited(transaction: Pick<InventoryTransaction, 'created_a
 function formatAuditSnapshot(value) {
   if (value === null || value === undefined) return '—';
   return JSON.stringify(value, null, 2);
-}
-
-function escapeCsvValue(value) {
-  const text = value === null || value === undefined ? '' : String(value);
-  return /[",\r\n]/.test(text)
-    ? `"${text.replace(/"/g, '""')}"`
-    : text;
 }
 
 export default function FarmasiPage() {
@@ -606,23 +600,14 @@ export default function FarmasiPage() {
       'updated_by',
       'updated_at',
     ];
+    const privacyError = validateExportHeaders(headers);
+    if (privacyError) {
+      setError(privacyError);
+      return;
+    }
     const csvRows = items.map((item) => headers.map((header) => item[header]));
-    const csvContent = [
-      headers.join(','),
-      ...csvRows.map((row) => row.map(escapeCsvValue).join(',')),
-    ].join('\r\n');
-    const blob = new Blob([`\uFEFF${csvContent}`], {
-      type: 'text/csv;charset=utf-8;',
-    });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
     const dateLabel = new Date().toISOString().slice(0, 10);
-    link.href = url;
-    link.download = `data-stok-farmasi-${dateLabel}.csv`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
+    downloadValidatedCsv(`data-stok-farmasi-${dateLabel}.csv`, headers, csvRows);
     setNotice(`${items.length} data stok berhasil diunduh.`);
   };
 
@@ -655,23 +640,14 @@ export default function FarmasiPage() {
         'updated_by',
         'updated_at',
       ];
+      const privacyError = validateExportHeaders(headers);
+      if (privacyError) {
+        setError(privacyError);
+        return;
+      }
       const csvRows = exportTransactions.map((transaction) => headers.map((header) => transaction[header]));
-      const csvContent = [
-        headers.join(','),
-        ...csvRows.map((row) => row.map(escapeCsvValue).join(',')),
-      ].join('\r\n');
-      const blob = new Blob([`\uFEFF${csvContent}`], {
-        type: 'text/csv;charset=utf-8;',
-      });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
       const dateLabel = new Date().toISOString().slice(0, 10);
-      link.href = url;
-      link.download = `riwayat-restok-farmasi-${dateLabel}.csv`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      URL.revokeObjectURL(url);
+      downloadValidatedCsv(`riwayat-restok-farmasi-${dateLabel}.csv`, headers, csvRows);
       setNotice(`${exportTransactions.length} riwayat restok berhasil diunduh.`);
     } catch (err) {
       if (err.response?.status === 401) return;

@@ -131,6 +131,8 @@ Aturan penting:
 - Menggunakan kode episode pseudonim dengan pembatasan akses role.
 - Menampilkan `Last Update` dengan zona waktu `Asia/Jakarta`.
 - Audit trail tetap bersifat append-only dan read-only bagi runtime backend.
+- Export memvalidasi key, label, header, dan ringkasan terhadap blocklist data pribadi/nominal.
+- Export riwayat tidak menyertakan snapshot audit `data_lama`/`data_baru` mentah.
 
 ### 4. Standar Kualitas BI
 
@@ -138,8 +140,7 @@ Aturan penting:
 - Filter unit/poli.
 - Filter jendela waktu pulang.
 - Pareto barrier dengan frekuensi dan persentase kumulatif.
-- Export CSV untuk target discharge dan rekap barrier.
-- Export PDF dapat ditambahkan setelah format laporan disepakati.
+- Export CSV, PDF, DOCX, dan XLSX untuk target discharge dan rekap barrier.
 
 ### 5. Hourly Level-Load dan Balancing Metrics
 

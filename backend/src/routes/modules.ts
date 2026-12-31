@@ -517,7 +517,7 @@ router.get('/pelayanan/riwayat/export', authorizeRoles('manajemen', 'pelayanan_i
 
     const [rows] = await db.query(
       `SELECT a.id_audit, a.id_kunjungan, a.id_poli, a.aksi,
-              a.data_lama, a.data_baru, a.dilakukan_oleh, a.dilakukan_pada,
+              a.dilakukan_oleh, a.dilakukan_pada,
               COALESCE(a.data_baru->>'nama_poli', u.nama_poli) AS nama_poli,
               COALESCE(a.data_baru->>'jenis_unit', u.jenis_unit) AS jenis_unit
        FROM kunjungan_harian_audit a
@@ -664,7 +664,7 @@ router.get('/tempat-tidur/riwayat/export', authorizeRoles('manajemen', 'pelayana
 
     const [rows] = await db.query(
       `SELECT a.id_audit, a.id_tt, a.id_poli, a.aksi,
-              a.data_lama, a.data_baru, a.dilakukan_oleh, a.dilakukan_pada,
+              a.dilakukan_oleh, a.dilakukan_pada,
               COALESCE(a.data_baru->>'nama_poli', u.nama_poli) AS nama_poli,
               COALESCE(a.data_baru->>'jenis_unit', u.jenis_unit) AS jenis_unit
        FROM tempat_tidur_audit a

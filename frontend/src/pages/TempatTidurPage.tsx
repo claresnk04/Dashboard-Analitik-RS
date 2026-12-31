@@ -8,6 +8,7 @@ import PaginationControls from '../components/PaginationControls';
 import apiClient from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useNotifications } from '../context/NotificationContext';
+import { downloadValidatedCsv, validateExportHeaders } from '../utils/exportPrivacy';
 import useAutoRefresh from '../hooks/useAutoRefresh';
 import useModalAccessibility from '../hooks/useModalAccessibility';
 
@@ -45,13 +46,6 @@ function formatAuditTime(value) {
     hour: '2-digit',
     minute: '2-digit',
   });
-}
-
-function escapeCsvValue(value) {
-  const text = value === null || value === undefined ? '' : String(value);
-  return /[",\r\n]/.test(text)
-    ? `"${text.replace(/"/g, '""')}"`
-    : text;
 }
 
 function formatBedAuditSnapshot(snapshot) {
@@ -295,30 +289,18 @@ export default function TempatTidurPage() {
         'jenis_unit',
         'dilakukan_oleh',
         'dilakukan_pada',
-        'data_lama',
-        'data_baru',
       ];
-      const csvContent = [
-        headers.join(','),
-        ...exportItems.map((item) => headers.map((header) => {
-          const value = header === 'data_lama' || header === 'data_baru'
-            ? (item[header] ? JSON.stringify(item[header]) : '')
-            : item[header];
-          return escapeCsvValue(value);
-        }).join(',')),
-      ].join('\r\n');
-      const blob = new Blob([`\uFEFF${csvContent}`], {
-        type: 'text/csv;charset=utf-8;',
-      });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
+      const privacyError = validateExportHeaders(headers);
+      if (privacyError) {
+        setHistoryError(privacyError);
+        return;
+      }
       const dateLabel = new Date().toISOString().slice(0, 10);
-      link.href = url;
-      link.download = `riwayat-tempat-tidur-${dateLabel}.csv`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      URL.revokeObjectURL(url);
+      downloadValidatedCsv(
+        `riwayat-tempat-tidur-${dateLabel}.csv`,
+        headers,
+        exportItems.map((item) => headers.map((header) => item[header]))
+      );
       setHistoryError('');
     } catch (err) {
       if (err.response?.status === 401) return;

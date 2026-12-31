@@ -2,6 +2,11 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, Download, FileSpreadsheet, FileText, FileType } from 'lucide-react';
 import { saveAs } from 'file-saver';
 import { Button } from './Button';
+import {
+  createValidatedCsvContent,
+  validateExportColumns,
+  validateExportSummary,
+} from '../utils/exportPrivacy';
 
 export type ExportColumn<T> = {
   key: keyof T | string;
@@ -47,11 +52,6 @@ function displayValue(value: unknown): string {
   if (value === null || value === undefined || value === '') return '—';
   if (typeof value === 'object') return JSON.stringify(value);
   return String(value);
-}
-
-function escapeCsv(value: unknown): string {
-  const text = value === null || value === undefined ? '' : displayValue(value);
-  return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
 async function exportPdf<T extends object>(
@@ -166,8 +166,10 @@ export default function ExportMenu<T extends object>({
 }: ExportMenuProps<T>) {
   const [open, setOpen] = useState(false);
   const [loadingFormat, setLoadingFormat] = useState<ExportFormat | null>(null);
+  const [downloadError, setDownloadError] = useState('');
   const menuRef = useRef<HTMLDivElement | null>(null);
   const hasRows = rows.length > 0 && columns.length > 0;
+  const privacyError = validateExportColumns(columns) || validateExportSummary(summary);
   const fileNames = useMemo(() => ({
     pdf: getFileName(fileNamePrefix, 'pdf'),
     docx: getFileName(fileNamePrefix, 'docx'),
@@ -192,15 +194,21 @@ export default function ExportMenu<T extends object>({
   }, [open]);
 
   const download = async (format: ExportFormat) => {
+    const currentPrivacyError = validateExportColumns(columns) || validateExportSummary(summary);
+    if (currentPrivacyError) {
+      setDownloadError(currentPrivacyError);
+      return;
+    }
+    setDownloadError('');
     if (!hasRows) return;
     setLoadingFormat(format);
     try {
       if (format === 'csv') {
-        const lines = [
-          columns.map((column) => escapeCsv(column.label)).join(','),
-          ...rows.map((row) => columns.map((column) => escapeCsv(getValue(row, column))).join(',')),
-        ];
-        saveAs(new Blob([`\uFEFF${lines.join('\r\n')}`], { type: 'text/csv;charset=utf-8' }), fileNames.csv);
+        const csvContent = createValidatedCsvContent(
+          columns.map((column) => column.label),
+          rows.map((row) => columns.map((column) => displayValue(getValue(row, column))))
+        );
+        saveAs(new Blob([csvContent], { type: 'text/csv;charset=utf-8' }), fileNames.csv);
       } else if (format === 'pdf') {
         await exportPdf(title, columns, rows, summary, fileNames.pdf);
       } else if (format === 'docx') {
@@ -209,6 +217,8 @@ export default function ExportMenu<T extends object>({
         await exportExcel(title, columns, rows, summary, fileNames.xlsx);
       }
       setOpen(false);
+    } catch (err) {
+      setDownloadError(err instanceof Error ? err.message : 'Ekspor gagal disiapkan.');
     } finally {
       setLoadingFormat(null);
     }
@@ -229,7 +239,7 @@ export default function ExportMenu<T extends object>({
         size="sm"
         isActive={open}
         onClick={() => setOpen((current) => !current)}
-        disabled={disabled || !hasRows || Boolean(loadingFormat)}
+        disabled={disabled || !hasRows || Boolean(loadingFormat) || Boolean(privacyError)}
         aria-haspopup="menu"
         aria-expanded={open}
       >
@@ -237,6 +247,11 @@ export default function ExportMenu<T extends object>({
         {loadingFormat ? `Menyiapkan ${loadingFormat.toUpperCase()}...` : 'Unduh File'}
         <ChevronDown size={14} className={`transition-transform ${open ? 'rotate-180' : ''}`} />
       </Button>
+      {(privacyError || downloadError) && (
+        <p className="absolute right-0 top-full z-40 mt-1 w-64 max-w-[calc(100vw-2rem)] rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700" role="alert">
+          {privacyError || downloadError}
+        </p>
+      )}
       {open && (
         <div
           role="menu"
