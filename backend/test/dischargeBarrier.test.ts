@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { canResolveDischargeBarrier } from '../src/services/discharge-barrier';
+import { getDischargeInputSourceUpdates } from '../src/services/discharge-input-source';
 import { getDischargeEditableFields } from '../src/services/discharge-permissions';
 
 test('resolusi barrier dibatasi berdasarkan unit dan kategori', () => {
@@ -32,6 +33,28 @@ test('field checklist dokter hanya mengizinkan jam visite dan instruksi pulang',
     'actual_discharge_at',
   ]);
   assert.deepEqual(getDischargeEditableFields('unknown-role'), []);
+});
+
+test('sumber input dikelola backend per timestamp dan perubahan role non-dokter menghapus sumber lama', () => {
+  assert.deepEqual(
+    getDischargeInputSourceUpdates('dokter', {
+      doctor_visit_at: '2026-12-30T02:00:00.000Z',
+      discharge_order_at: '2026-12-30T02:30:00.000Z',
+      doctor_visit_source: 'FOTO',
+    }),
+    {
+      doctor_visit_source: 'MANUAL',
+      discharge_order_source: 'MANUAL',
+    }
+  );
+  assert.deepEqual(
+    getDischargeInputSourceUpdates('dokter', { doctor_visit_at: null }),
+    { doctor_visit_source: null }
+  );
+  assert.deepEqual(
+    getDischargeInputSourceUpdates('pelayanan_igd', { discharge_order_at: '2026-12-30T02:30:00.000Z' }),
+    { discharge_order_source: null }
+  );
 });
 
 export {};

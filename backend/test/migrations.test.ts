@@ -81,6 +81,17 @@ test('migration 018 menghubungkan target discharge ke tempat tidur dan memberi h
   assert.match(migration, /GRANT SELECT, UPDATE ON TABLE public\.tempat_tidur TO dashboard_app/);
 });
 
+test('migration 019 menambahkan sumber input per timestamp dengan nilai yang dibatasi', () => {
+  const migration = fs.readFileSync(
+    path.join(MIGRATIONS_DIR, '019_add_discharge_input_sources.sql'),
+    'utf8'
+  );
+  assert.match(migration, /ADD COLUMN IF NOT EXISTS doctor_visit_source VARCHAR\(10\) NULL/);
+  assert.match(migration, /ADD COLUMN IF NOT EXISTS discharge_order_source VARCHAR\(10\) NULL/);
+  assert.match(migration, /CHECK \(doctor_visit_source IN \('MANUAL', 'FOTO', 'DOKUMEN'\)\)/);
+  assert.match(migration, /CHECK \(discharge_order_source IN \('MANUAL', 'FOTO', 'DOKUMEN'\)\)/);
+});
+
 test('migration 015 menambahkan status dan waktu selesai pada barrier discharge', () => {
   const migrationPath = path.join(MIGRATIONS_DIR, '015_add_discharge_barrier_status.sql');
   const migration = fs.readFileSync(migrationPath, 'utf8');

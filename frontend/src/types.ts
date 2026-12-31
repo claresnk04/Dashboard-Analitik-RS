@@ -70,7 +70,9 @@ export type DischargeTarget = {
   status_transportasi: DischargeStatus;
   admin_ready_at?: string | null;
   doctor_visit_at?: string | null;
+  doctor_visit_source?: 'MANUAL' | 'FOTO' | 'DOKUMEN' | null;
   discharge_order_at?: string | null;
+  discharge_order_source?: 'MANUAL' | 'FOTO' | 'DOKUMEN' | null;
   actual_discharge_at?: string | null;
   created_at?: string | null;
   barriers: DischargeBarrier[];
@@ -104,6 +106,7 @@ export type DischargeTimelineEvent = {
     | 'bed_released';
   label: string;
   at: string;
+  source?: 'MANUAL' | 'FOTO' | 'DOKUMEN';
 };
 
 export type DischargeTimeline = {

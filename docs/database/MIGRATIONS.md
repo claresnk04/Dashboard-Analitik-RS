@@ -34,6 +34,12 @@ Runner akan:
 
 Jangan mengubah file migration yang sudah tercatat. Buat file baru dengan nomor berikutnya.
 
+Migration `019_add_discharge_input_sources.sql` menambahkan sumber input terpisah untuk waktu visite
+dan instruksi pulang. Sumber `MANUAL`, `FOTO`, atau `DOKUMEN` disimpan pada data target sehingga
+trigger audit discharge turut merekam perubahan sumber. Nilai lama tetap `NULL` (belum diketahui);
+jalur Dokter saat ini mengisi `MANUAL`, sedangkan sumber foto/dokumen baru boleh diisi setelah alur
+ekstraksi dan konfirmasi Dokter tersedia.
+
 ## Baseline database lama
 
 Jika database sudah dibangun sebelumnya melalui eksekusi manual, buat baseline satu kali:

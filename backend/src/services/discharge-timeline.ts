@@ -1,4 +1,5 @@
 export type DischargeOverallStatus = 'PENDING' | 'BLOCKED' | 'READY' | 'DISCHARGED';
+export type DischargeTimelineSource = 'MANUAL' | 'FOTO' | 'DOKUMEN';
 
 export type DischargeTimelineEvent = {
   type:
@@ -11,6 +12,7 @@ export type DischargeTimelineEvent = {
     | 'bed_released';
   label: string;
   at: string;
+  source?: DischargeTimelineSource;
 };
 
 type TimestampValue = Date | string | null | undefined;
@@ -22,7 +24,9 @@ type TimelineTarget = {
   status_farmasi: string;
   actual_discharge_at: TimestampValue;
   doctor_visit_at: TimestampValue;
+  doctor_visit_source?: DischargeTimelineSource | null;
   discharge_order_at: TimestampValue;
+  discharge_order_source?: DischargeTimelineSource | null;
   admin_ready_at: TimestampValue;
 };
 
@@ -63,14 +67,25 @@ export function buildDischargeTimeline(
   const addEvent = (
     type: DischargeTimelineEvent['type'],
     label: string,
-    value: TimestampValue
+    value: TimestampValue,
+    source?: DischargeTimelineSource | null
   ) => {
     const at = toIsoTimestamp(value);
-    if (at) events.push({ type, label, at });
+    if (at) events.push({ type, label, at, ...(source ? { source } : {}) });
   };
 
-  addEvent('doctor_visit', 'Visite Dokter', target.doctor_visit_at);
-  addEvent('discharge_order', 'Instruksi Pulang', target.discharge_order_at);
+  addEvent(
+    'doctor_visit',
+    'Visite Dokter',
+    target.doctor_visit_at,
+    target.doctor_visit_source
+  );
+  addEvent(
+    'discharge_order',
+    'Instruksi Pulang',
+    target.discharge_order_at,
+    target.discharge_order_source
+  );
   addEvent('admin_ready', 'Admin/BPJS selesai', target.admin_ready_at);
   addEvent('actual_discharge', 'Pasien dikonfirmasi keluar', target.actual_discharge_at);
   if (target.id_tt !== null && target.id_tt !== undefined) {

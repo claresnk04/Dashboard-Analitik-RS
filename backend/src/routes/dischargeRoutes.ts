@@ -6,6 +6,7 @@ const { sendCriticalPushNotification } = require('../services/push-notifications
 const { buildDischargeTimeline } = require('../services/discharge-timeline');
 const { canResolveDischargeBarrier } = require('../services/discharge-barrier');
 const { getDischargeEditableFields } = require('../services/discharge-permissions');
+const { getDischargeInputSourceUpdates } = require('../services/discharge-input-source');
 const { updateDischargeConfirmation } = require('../services/discharge-bed');
 
 const DISCHARGE_PUSH_ROLES = ['farmasi', 'kasir'];
@@ -230,7 +231,7 @@ router.get(
 
       const [targetRows] = await db.query(
         `SELECT episode_code, id_tt, status_admin_bpjs, status_farmasi, actual_discharge_at,
-                doctor_visit_at, discharge_order_at, admin_ready_at
+                doctor_visit_at, doctor_visit_source, discharge_order_at, discharge_order_source, admin_ready_at
          FROM public.discharge_targets
          WHERE id_target = $1`,
         [targetId]
@@ -448,6 +449,12 @@ router.patch(
       payloadKeys.forEach((field, idx) => {
         setClauses.push(`${field} = $${idx + 1}`);
         values.push(req.body[field]);
+      });
+
+      const sourceUpdates = getDischargeInputSourceUpdates(userRole, req.body || {});
+      Object.entries(sourceUpdates).forEach(([field, source]) => {
+        setClauses.push(`${field} = $${values.length + 1}`);
+        values.push(source);
       });
 
       // admin_ready_at selalu diisi oleh backend, bukan dikirim dari frontend.

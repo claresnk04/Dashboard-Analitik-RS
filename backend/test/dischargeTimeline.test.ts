@@ -10,7 +10,9 @@ test('membangun lini masa operasional secara kronologis tanpa data selain kode e
       status_farmasi: 'READY',
       actual_discharge_at: '2026-12-30T05:00:00.000Z',
       doctor_visit_at: '2026-12-30T02:00:00.000Z',
+      doctor_visit_source: 'MANUAL',
       discharge_order_at: '2026-12-30T02:30:00.000Z',
+      discharge_order_source: 'DOKUMEN',
       admin_ready_at: '2026-12-30T03:20:00.000Z',
     },
     [
@@ -42,6 +44,8 @@ test('membangun lini masa operasional secara kronologis tanpa data selain kode e
     ['Pasien dikonfirmasi keluar', '2026-12-30T05:00:00.000Z'],
   ]);
   assert.deepEqual(Object.keys(timeline).sort(), ['episode_code', 'events', 'overall_status']);
+  assert.equal(timeline.events[0].source, 'MANUAL');
+  assert.equal(timeline.events[1].source, 'DOKUMEN');
 });
 
 test('menghitung status keseluruhan sesuai prioritas status pulang, terhambat, siap, dan menunggu', () => {
