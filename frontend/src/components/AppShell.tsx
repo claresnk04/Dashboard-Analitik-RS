@@ -157,6 +157,8 @@ export default function AppShell({
   const canViewFarmasi = user?.role === 'manajemen'
     || user?.role === 'farmasi'
     || user?.role === 'pelayanan_igd'
+    || user?.role === 'dokter'
+    || user?.role === 'kasir'
     || user?.role === 'admin_it';
   const canViewDischarge = ['manajemen', 'farmasi', 'pelayanan_igd', 'kasir', 'dokter', 'admin_it'].includes(user?.role);
 

@@ -15,7 +15,7 @@ const { getDischargeEditableFields } = require('../src/services/discharge-permis
 
 const ROOT = path.resolve(__dirname, '..');
 const ALL_ROLES = [...VALID_ROLES];
-const NON_KASIR_ROLES = ['manajemen', 'farmasi', 'pelayanan_igd', 'admin_it'];
+const FARMASI_READ_ROLES = ['manajemen', 'farmasi', 'pelayanan_igd', 'dokter', 'kasir', 'admin_it'];
 const HOME_READ_ROLES = ['manajemen', 'farmasi', 'pelayanan_igd', 'kasir', 'dokter', 'admin_it'];
 
 function runAuthorization(allowedRoles, role) {
@@ -197,28 +197,28 @@ const routePolicies = [
     file: 'modules.ts',
     method: 'get',
     path: '/farmasi',
-    allowed: NON_KASIR_ROLES,
+    allowed: FARMASI_READ_ROLES,
   },
   {
     name: 'Riwayat transaksi Farmasi dapat dibaca semua role terkait',
     file: 'farmasi.ts',
     method: 'get',
     path: '/transaksi',
-    allowed: NON_KASIR_ROLES,
+    allowed: FARMASI_READ_ROLES,
   },
   {
     name: 'Export riwayat transaksi Farmasi dapat dibaca semua role terkait',
     file: 'farmasi.ts',
     method: 'get',
     path: '/transaksi/export',
-    allowed: NON_KASIR_ROLES,
+    allowed: FARMASI_READ_ROLES,
   },
   {
     name: 'Audit Farmasi dapat dibaca semua role terkait',
     file: 'farmasi.ts',
     method: 'get',
     path: '/audit',
-    allowed: NON_KASIR_ROLES,
+    allowed: FARMASI_READ_ROLES,
   },
   {
     name: 'Master Farmasi hanya dapat diedit farmasi/admin IT',
@@ -399,6 +399,23 @@ test('Kasir dapat membuka Beranda dan discharge tracker tanpa mengubah Beranda',
     'admin_it',
     'dokter',
   ]);
+});
+
+test('Dokter dan Kasir dapat membuka Farmasi dalam mode read-only', () => {
+  const frontendRoot = path.resolve(ROOT, '..', 'frontend', 'src');
+  const app = fs.readFileSync(path.join(frontendRoot, 'App.tsx'), 'utf8');
+  const appShell = fs.readFileSync(path.join(frontendRoot, 'components', 'AppShell.tsx'), 'utf8');
+  const farmasiPage = fs.readFileSync(path.join(frontendRoot, 'pages', 'FarmasiPage.tsx'), 'utf8');
+
+  assert.match(
+    app,
+    /path="\/farmasi"[\s\S]*?allowedRoles=\{\['manajemen', 'farmasi', 'pelayanan_igd', 'dokter', 'kasir', 'admin_it'\]\}/
+  );
+  assert.match(
+    appShell,
+    /const canViewFarmasi = user\?\.role === 'manajemen'[\s\S]*user\?\.role === 'dokter'[\s\S]*user\?\.role === 'kasir'/
+  );
+  assert.match(farmasiPage, /const canEdit = user\?\.role === 'farmasi' \|\| user\?\.role === 'admin_it';/);
 });
 
 test.describe('CSRF middleware', () => {

@@ -163,7 +163,7 @@ async function setAuditActor(connection, actor) {
 router.use(authenticateToken);
 
 // Riwayat transaksi pembelian / masuk untuk fitur update buy
-router.get('/transaksi', authorizeRoles('manajemen', 'farmasi', 'pelayanan_igd', 'admin_it'), async (req, res) => {
+router.get('/transaksi', authorizeRoles('manajemen', 'farmasi', 'pelayanan_igd', 'dokter', 'kasir', 'admin_it'), async (req, res) => {
   try {
     const pagination = parseTransactionPagination(req.query);
     if (!pagination) {
@@ -212,7 +212,7 @@ router.get('/transaksi', authorizeRoles('manajemen', 'farmasi', 'pelayanan_igd',
 });
 
 // Export selalu mengambil seluruh riwayat sesuai filter, tanpa LIMIT halaman.
-router.get('/transaksi/export', authorizeRoles('manajemen', 'farmasi', 'pelayanan_igd', 'admin_it'), async (req, res) => {
+router.get('/transaksi/export', authorizeRoles('manajemen', 'farmasi', 'pelayanan_igd', 'dokter', 'kasir', 'admin_it'), async (req, res) => {
   try {
     const filter = getTransactionFilter(req.query);
     if (filter.error) {
@@ -237,7 +237,7 @@ router.get('/transaksi/export', authorizeRoles('manajemen', 'farmasi', 'pelayana
 });
 
 // Audit Farmasi read-only untuk seluruh role yang dapat membaca data Farmasi.
-router.get('/audit', authorizeRoles('manajemen', 'farmasi', 'pelayanan_igd', 'admin_it'), async (req, res) => {
+router.get('/audit', authorizeRoles('manajemen', 'farmasi', 'pelayanan_igd', 'dokter', 'kasir', 'admin_it'), async (req, res) => {
   try {
     const pagination = parseFarmasiAuditPagination(req.query);
     if (!pagination) {
