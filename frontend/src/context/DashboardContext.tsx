@@ -39,7 +39,7 @@ export function DashboardProvider({ children }: { children: React.ReactNode }) {
   const [unitsError, setUnitsError] = useState('');
 
   useEffect(() => {
-    if (!isAuthenticated || !['manajemen', 'farmasi', 'pelayanan_igd', 'dokter', 'admin_it'].includes(user?.role)) {
+    if (!isAuthenticated || !['manajemen', 'farmasi', 'pelayanan_igd', 'kasir', 'dokter', 'admin_it'].includes(user?.role)) {
       setUnits([]);
       setUnitsError('');
       setUnitsLoading(false);

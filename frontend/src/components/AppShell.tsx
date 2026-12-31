@@ -149,7 +149,7 @@ export default function AppShell({
     navigate('/pilih-petugas');
   };
 
-  const canViewBeranda = ['manajemen', 'farmasi', 'pelayanan_igd', 'dokter', 'admin_it'].includes(user?.role);
+  const canViewBeranda = ['manajemen', 'farmasi', 'pelayanan_igd', 'kasir', 'dokter', 'admin_it'].includes(user?.role);
   const canViewPelayanan = user?.role === 'manajemen'
     || user?.role === 'pelayanan_igd'
     || user?.role === 'dokter'

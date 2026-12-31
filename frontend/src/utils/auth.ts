@@ -22,7 +22,7 @@ export const ROLE_HOME_ROUTES: Record<UserRole, string> = {
   farmasi: '/farmasi',
   pelayanan_igd: '/pelayanan',
   dokter: '/discharge-tracker',
-  kasir: '/discharge-tracker',
+  kasir: '/beranda',
   admin_it: '/beranda',
 };
 

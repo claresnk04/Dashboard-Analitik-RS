@@ -16,7 +16,7 @@ const { getDischargeEditableFields } = require('../src/services/discharge-permis
 const ROOT = path.resolve(__dirname, '..');
 const ALL_ROLES = [...VALID_ROLES];
 const NON_KASIR_ROLES = ['manajemen', 'farmasi', 'pelayanan_igd', 'admin_it'];
-const HOME_READ_ROLES = ['manajemen', 'farmasi', 'pelayanan_igd', 'dokter', 'admin_it'];
+const HOME_READ_ROLES = ['manajemen', 'farmasi', 'pelayanan_igd', 'kasir', 'dokter', 'admin_it'];
 
 function runAuthorization(allowedRoles, role) {
   let statusCode = null;
@@ -83,7 +83,14 @@ function getRouteRoles(file, method, routePath) {
   );
   const match = source.match(routePattern);
   assert.ok(match, `Deklarasi role untuk ${method.toUpperCase()} ${file}:${routePath} tidak ditemukan.`);
-  return [...match[1].matchAll(/['"]([^'"]+)['"]/g)].map((item) => item[1]);
+  const roles = [...match[1].matchAll(/['"]([^'"]+)['"]/g)].map((item) => item[1]);
+  for (const [, roleConstant] of match[1].matchAll(/\.\.\.(\w+)/g)) {
+    const constantPattern = new RegExp(`const\\s+${roleConstant}\\s*=\\s*\\[([\\s\\S]*?)\\]`);
+    const roleConstantMatch = source.match(constantPattern);
+    assert.ok(roleConstantMatch, `Konstanta role ${roleConstant} tidak ditemukan di ${file}.`);
+    roles.push(...[...roleConstantMatch[1].matchAll(/['"]([^'"]+)['"]/g)].map((item) => item[1]));
+  }
+  return roles;
 }
 
 const routePolicies = [
@@ -95,17 +102,24 @@ const routePolicies = [
     allowed: ['farmasi', 'kasir', 'pelayanan_igd', 'admin_it', 'dokter'],
   },
   {
-    name: 'Beranda dapat dibaca semua role operasional non-kasir',
+    name: 'Beranda dapat dibaca semua role yang diizinkan',
     file: 'beranda.ts',
     method: 'get',
     path: '/',
     allowed: HOME_READ_ROLES,
   },
   {
-    name: 'Daftar unit dapat dibaca semua role operasional non-kasir',
+    name: 'Daftar unit dapat dibaca semua role dashboard',
     file: 'modules.ts',
     method: 'get',
     path: '/pelayanan/units',
+    allowed: HOME_READ_ROLES,
+  },
+  {
+    name: 'Dashboard summary dapat dibaca semua role dashboard',
+    file: 'dashboardSummary.ts',
+    method: 'get',
+    path: '/summary',
     allowed: HOME_READ_ROLES,
   },
   {
@@ -339,6 +353,52 @@ test.describe('RBAC middleware', () => {
       assert.equal(missingTokenResult.statusCode, 403);
     });
   }
+});
+
+test('Kasir dapat membuka Beranda dan discharge tracker tanpa mengubah Beranda', () => {
+  const frontendRoot = path.resolve(ROOT, '..', 'frontend', 'src');
+  const auth = fs.readFileSync(path.join(frontendRoot, 'utils', 'auth.ts'), 'utf8');
+  const app = fs.readFileSync(path.join(frontendRoot, 'App.tsx'), 'utf8');
+  const appShell = fs.readFileSync(path.join(frontendRoot, 'components', 'AppShell.tsx'), 'utf8');
+  const dashboardContext = fs.readFileSync(path.join(frontendRoot, 'context', 'DashboardContext.tsx'), 'utf8');
+  const berandaPage = fs.readFileSync(path.join(frontendRoot, 'pages', 'BerandaPage.tsx'), 'utf8');
+
+  assert.match(auth, /kasir:\s*'\/beranda'/);
+  for (const [role, route] of [
+    ['manajemen', '/beranda'],
+    ['farmasi', '/farmasi'],
+    ['pelayanan_igd', '/pelayanan'],
+    ['dokter', '/discharge-tracker'],
+    ['admin_it', '/beranda'],
+  ]) {
+    assert.match(auth, new RegExp(`${role}:\\s*'${escapeRegExp(route)}'`));
+  }
+  assert.match(app, /path="\/beranda"[\s\S]*?allowedRoles=\{\['manajemen', 'farmasi', 'pelayanan_igd', 'kasir', 'dokter', 'admin_it'\]\}/);
+  assert.match(app, /path="\/discharge-tracker"[\s\S]*?allowedRoles=\{\['manajemen', 'farmasi', 'pelayanan_igd', 'kasir', 'dokter', 'admin_it'\]\}/);
+  assert.match(appShell, /const canViewBeranda = \['manajemen', 'farmasi', 'pelayanan_igd', 'kasir', 'dokter', 'admin_it'\]/);
+  assert.equal([...appShell.matchAll(/\{canViewBeranda && \(/g)].length, 2);
+  assert.match(
+    appShell,
+    /const canViewDischarge = \['manajemen', 'farmasi', 'pelayanan_igd', 'kasir', 'dokter', 'admin_it'\]/
+  );
+  assert.match(
+    dashboardContext,
+    /!isAuthenticated \|\| !\['manajemen', 'farmasi', 'pelayanan_igd', 'kasir', 'dokter', 'admin_it'\]/
+  );
+  assert.match(berandaPage, /<AppShell canEdit=\{false\}/);
+  assert.match(berandaPage, /apiClient\.get<DashboardSummary>\('\/dashboard\/summary'/);
+  assert.doesNotMatch(berandaPage, /apiClient\.(post|put|patch|delete)\(/);
+
+  assert.deepEqual(getRouteRoles('beranda.ts', 'get', '/'), HOME_READ_ROLES);
+  assert.deepEqual(getRouteRoles('dashboardSummary.ts', 'get', '/summary'), HOME_READ_ROLES);
+  assert.deepEqual(getRouteRoles('dischargeRoutes.ts', 'get', '/targets'), [
+    'manajemen',
+    'pelayanan_igd',
+    'farmasi',
+    'kasir',
+    'admin_it',
+    'dokter',
+  ]);
 });
 
 test.describe('CSRF middleware', () => {
