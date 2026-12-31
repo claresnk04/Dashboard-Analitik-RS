@@ -5,6 +5,7 @@ import test from 'node:test';
 import {
   DOCTOR_VISIT_UPLOAD_MIME_TYPES,
   MAX_DOCTOR_VISIT_UPLOAD_BYTES,
+  getDoctorVisitUploadSource,
   hasValidDoctorVisitUploadSignature,
 } from '../src/services/doctor-visit-upload';
 
@@ -12,10 +13,18 @@ const ROUTE_SOURCE = fs.readFileSync(
   path.resolve(__dirname, '../src/routes/dischargeRoutes.ts'),
   'utf8'
 );
+const DOCTOR_UI_SOURCE = fs.readFileSync(
+  path.resolve(__dirname, '../../frontend/src/pages/DischargeTracker.tsx'),
+  'utf8'
+);
 
 test('upload Dokter menerima signature JPEG, PNG, dan PDF yang sesuai MIME', () => {
   assert.deepEqual(DOCTOR_VISIT_UPLOAD_MIME_TYPES, ['image/jpeg', 'image/png', 'application/pdf']);
   assert.equal(MAX_DOCTOR_VISIT_UPLOAD_BYTES, 10 * 1024 * 1024);
+  assert.equal(getDoctorVisitUploadSource('image/jpeg'), 'FOTO');
+  assert.equal(getDoctorVisitUploadSource('image/png'), 'FOTO');
+  assert.equal(getDoctorVisitUploadSource('application/pdf'), 'DOKUMEN');
+  assert.equal(getDoctorVisitUploadSource('image/svg+xml'), null);
   assert.equal(hasValidDoctorVisitUploadSignature('image/jpeg', Buffer.from([0xff, 0xd8, 0xff])), true);
   assert.equal(
     hasValidDoctorVisitUploadSignature(
@@ -44,4 +53,13 @@ test('upload lampiran hanya untuk Dokter, memakai memori, dan menghapus buffer s
   assert.match(uploadRoute, /file\.buffer\.fill\(0\)/);
   assert.match(ROUTE_SOURCE, /storage:\s*multer\.memoryStorage\(\)/);
   assert.match(ROUTE_SOURCE, /fileSize:\s*MAX_DOCTOR_VISIT_UPLOAD_BYTES/);
+});
+
+test('UI mengirim sumber eksplisit dan backend mencocokkan sumber file dengan MIME', () => {
+  assert.match(DOCTOR_UI_SOURCE, /input_source: 'MANUAL'/);
+  assert.match(
+    DOCTOR_UI_SOURCE,
+    /formData\.append\('input_source', doctorVisitModal\.tab === 'foto' \? 'FOTO' : 'DOKUMEN'\)/
+  );
+  assert.match(ROUTE_SOURCE, /req\.body\?\.input_source !== inputSource/);
 });

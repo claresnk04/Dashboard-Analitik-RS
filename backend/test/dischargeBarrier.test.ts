@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { canResolveDischargeBarrier } from '../src/services/discharge-barrier';
-import { getDischargeInputSourceUpdates } from '../src/services/discharge-input-source';
+import {
+  getDischargeInputSourceUpdates,
+  validateDischargeInputSource,
+} from '../src/services/discharge-input-source';
 import { getDischargeEditableFields } from '../src/services/discharge-permissions';
 
 test('resolusi barrier dibatasi berdasarkan unit dan kategori', () => {
@@ -54,6 +57,43 @@ test('sumber input dikelola backend per timestamp dan perubahan role non-dokter 
   assert.deepEqual(
     getDischargeInputSourceUpdates('pelayanan_igd', { discharge_order_at: '2026-12-30T02:30:00.000Z' }),
     { discharge_order_source: null }
+  );
+});
+
+test('request Dokter harus menyatakan MANUAL dan role lain tidak boleh mengirim sumber eksplisit', () => {
+  assert.equal(
+    validateDischargeInputSource('dokter', {
+      input_source: 'MANUAL',
+      doctor_visit_at: '2026-12-30T02:00:00.000Z',
+    }),
+    null
+  );
+  assert.deepEqual(
+    validateDischargeInputSource('dokter', { doctor_visit_at: '2026-12-30T02:00:00.000Z' }),
+    {
+      status: 400,
+      error: 'input_source wajib dikirim dengan nilai MANUAL untuk input manual Dokter.',
+    }
+  );
+  assert.equal(
+    validateDischargeInputSource('dokter', {
+      input_source: 'FOTO',
+      doctor_visit_at: '2026-12-30T02:00:00.000Z',
+    })?.status,
+    400
+  );
+  assert.equal(
+    validateDischargeInputSource('pelayanan_igd', {
+      input_source: 'MANUAL',
+      doctor_visit_at: '2026-12-30T02:00:00.000Z',
+    })?.status,
+    403
+  );
+  assert.equal(
+    validateDischargeInputSource('pelayanan_igd', {
+      doctor_visit_at: '2026-12-30T02:00:00.000Z',
+    }),
+    null
   );
 });
 

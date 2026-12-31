@@ -6,10 +6,14 @@ const { sendCriticalPushNotification } = require('../services/push-notifications
 const { buildDischargeTimeline } = require('../services/discharge-timeline');
 const { canResolveDischargeBarrier } = require('../services/discharge-barrier');
 const { getDischargeEditableFields } = require('../services/discharge-permissions');
-const { getDischargeInputSourceUpdates } = require('../services/discharge-input-source');
+const {
+  getDischargeInputSourceUpdates,
+  validateDischargeInputSource,
+} = require('../services/discharge-input-source');
 const {
   DOCTOR_VISIT_UPLOAD_MIME_TYPES,
   MAX_DOCTOR_VISIT_UPLOAD_BYTES,
+  getDoctorVisitUploadSource,
   hasValidDoctorVisitUploadSignature,
 } = require('../services/doctor-visit-upload');
 const { updateDischargeConfirmation } = require('../services/discharge-bed');
@@ -22,8 +26,9 @@ const doctorVisitUpload = multer({
   limits: {
     fileSize: MAX_DOCTOR_VISIT_UPLOAD_BYTES,
     files: 1,
-    fields: 0,
-    parts: 1,
+    fieldSize: 16,
+    fields: 1,
+    parts: 2,
   },
   fileFilter(_req, file, callback) {
     if (!DOCTOR_VISIT_UPLOAD_MIME_TYPES.includes(file.mimetype)) {
@@ -188,8 +193,12 @@ router.post(
       if (!hasValidDoctorVisitUploadSignature(file.mimetype, file.buffer)) {
         return res.status(415).json({ error: 'Isi file tidak sesuai dengan format yang diizinkan.' });
       }
+      const inputSource = getDoctorVisitUploadSource(file.mimetype);
+      if (!inputSource || req.body?.input_source !== inputSource) {
+        return res.status(400).json({ error: 'input_source tidak sesuai dengan format file.' });
+      }
       return res.json({
-        data: { received: true, extracted: false, saved: false },
+        data: { input_source: inputSource, received: true, extracted: false, saved: false },
         message: 'File lolos validasi. OCR belum tersedia; file langsung dibuang setelah request dan tidak disimpan.',
       });
     } finally {
@@ -469,7 +478,12 @@ router.patch(
 
       const userRole = req.user.role;
       const allowedFields = getDischargeEditableFields(userRole);
-      const payloadKeys = Object.keys(req.body || {});
+      const requestBody = req.body || {};
+      const sourceValidation = validateDischargeInputSource(userRole, requestBody);
+      if (sourceValidation) {
+        return res.status(sourceValidation.status).json({ error: sourceValidation.error });
+      }
+      const payloadKeys = Object.keys(requestBody).filter((field) => field !== 'input_source');
 
       if (payloadKeys.length === 0) {
         return res.status(400).json({ error: 'Tidak ada field yang dikirim untuk diperbarui.' });

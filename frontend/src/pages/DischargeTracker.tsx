@@ -673,7 +673,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
       if (!usingMock) {
         const { data } = await apiClient.patch(
           `/discharge/targets/${targetId}/checklist`,
-          payload
+          { ...payload, input_source: 'MANUAL' }
         );
         updatedTarget = data?.data || updatedTarget;
       }
@@ -726,6 +726,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
     setDoctorVisitUploadError('');
     const formData = new FormData();
     formData.append('file', doctorVisitModal.file);
+    formData.append('input_source', doctorVisitModal.tab === 'foto' ? 'FOTO' : 'DOKUMEN');
     try {
       const { data } = await apiClient.post(
         `/discharge/targets/${doctorVisitModal.targetId}/doctor-visit-attachment`,

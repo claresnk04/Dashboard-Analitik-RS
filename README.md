@@ -73,6 +73,8 @@ Input Dokter menyediakan pencatatan manual serta upload sementara satu file JPG/
 maksimal 10 MB. Upload hanya untuk role Dokter, divalidasi backend, diproses di memori
 request, lalu dibuang tanpa disimpan ke disk atau database. OCR/LLM, preview ekstraksi,
 dan konfirmasi hasil ekstraksi belum tersedia.
+Frontend mengirim `input_source` (`MANUAL`, `FOTO`, atau `DOKUMEN`); backend memvalidasi
+sumber manual berdasarkan role dan sumber file terhadap tipe MIME sebelum menerimanya.
 
 Metrik waktu akan menggunakan pola alami, bukan target wajib jam 11:00:
 

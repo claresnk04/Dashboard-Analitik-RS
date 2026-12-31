@@ -8,6 +8,12 @@ export const DOCTOR_VISIT_UPLOAD_MIME_TYPES = [
   'application/pdf',
 ] as const;
 
+export function getDoctorVisitUploadSource(mimetype: string): 'FOTO' | 'DOKUMEN' | null {
+  if (mimetype === 'image/jpeg' || mimetype === 'image/png') return 'FOTO';
+  if (mimetype === 'application/pdf') return 'DOKUMEN';
+  return null;
+}
+
 export function hasValidDoctorVisitUploadSignature(mimetype: string, buffer: Buffer): boolean {
   if (mimetype === 'image/jpeg') {
     return buffer.length >= 3
