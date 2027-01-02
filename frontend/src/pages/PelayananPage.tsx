@@ -15,11 +15,11 @@ import { useNotifications } from '../context/NotificationContext';
 import { downloadValidatedCsv, validateExportHeaders } from '../utils/exportPrivacy';
 
 const PAGE_SIZE = 20;
-const PELAYANAN_BUTTON_OUTLINE = 'inline-flex h-[34px] items-center gap-1.5 rounded-[7px] border border-slate-200 bg-white px-3 text-[12.5px] font-semibold text-gray-900 hover:border-gray-300 hover:bg-[#f9faf7] disabled:cursor-not-allowed disabled:opacity-60';
+const PELAYANAN_BUTTON_OUTLINE = 'inline-flex h-[34px] items-center gap-1.5 rounded-[7px] border border-slate-200 bg-white px-3 text-sm font-semibold text-gray-900 hover:border-gray-300 hover:bg-[#f9faf7] disabled:cursor-not-allowed disabled:opacity-60';
 const PELAYANAN_BUTTON_PRIMARY = 'inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-[#4d6b2a] px-4 text-sm font-semibold text-white transition hover:bg-[#3f5922] disabled:cursor-not-allowed disabled:opacity-70';
-const PELAYANAN_STATUS_BASE = 'inline-flex w-fit max-w-full items-center rounded-full border px-2 py-1 text-[10px] font-bold leading-tight';
+const PELAYANAN_STATUS_BASE = 'inline-flex w-fit max-w-full items-center rounded-full border px-2 py-1 text-xs font-bold leading-tight';
 const PELAYANAN_TABLE_WRAP = 'w-full max-w-full overflow-x-auto overscroll-x-contain [-webkit-overflow-scrolling:touch]';
-const PELAYANAN_TABLE = 'w-full min-w-[1040px] border-collapse text-[13.5px] [&_th]:border-b [&_th]:border-[#e6eadd] [&_th]:bg-[#f9faf7] [&_th]:px-3 [&_th]:py-[11px] [&_th]:text-left [&_th]:text-xs [&_th]:font-semibold [&_th]:text-gray-500 [&_td]:border-b [&_td]:border-[#e6eadd] [&_td]:px-3 [&_td]:py-[11px] [&_td]:text-left [&_tbody_tr:last-child_td]:border-b-0';
+const PELAYANAN_TABLE = 'w-full min-w-[1040px] border-collapse text-sm [&_th]:border-b [&_th]:border-[#e6eadd] [&_th]:bg-[#f9faf7] [&_th]:px-3 [&_th]:py-[11px] [&_th]:text-left [&_th]:text-xs [&_th]:font-semibold [&_th]:text-gray-500 [&_td]:border-b [&_td]:border-[#e6eadd] [&_td]:px-3 [&_td]:py-[11px] [&_td]:text-left [&_tbody_tr:last-child_td]:border-b-0';
 
 function getTodayDate() {
   const date = new Date();
@@ -191,7 +191,7 @@ function WaitingTimeChart({ items }) {
     }));
 
   if (values.length === 0) {
-    return <div className="px-3.5 py-9 text-center text-[12.5px] text-gray-500">Belum ada data waktu tunggu IGD pada periode ini.</div>;
+    return <div className="px-3.5 py-9 text-center text-xs text-gray-500">Belum ada data waktu tunggu IGD pada periode ini.</div>;
   }
 
   const width = 640;
@@ -211,7 +211,7 @@ function WaitingTimeChart({ items }) {
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-3 text-[9.5px] text-[#6b7460]">
+      <div className="flex flex-wrap items-center gap-3 text-xs text-[#6b7460]">
         <span className="inline-flex items-center gap-[5px] whitespace-nowrap"><i className="inline-block h-2 w-2 rounded-full bg-[var(--chart-brand)]" />Waktu tunggu</span>
         <span className="inline-flex items-center gap-[5px] whitespace-nowrap"><i className="inline-block h-0 w-[14px] border-t-2 border-dashed border-[var(--color-warning)]" />Standar ≤ 5 mnt</span>
       </div>
@@ -251,7 +251,7 @@ function WaitingTimeChart({ items }) {
           </g>
         ))}
       </svg>
-      <p className="mb-0 mt-0.5 text-[9.5px] text-[#89917e]">Data tersedia per hari; pencatatan per shift belum tersedia.</p>
+      <p className="mb-0 mt-0.5 text-xs text-[#89917e]">Data tersedia per hari; pencatatan per shift belum tersedia.</p>
     </>
   );
 }
@@ -449,7 +449,7 @@ export default function PelayananPage() {
 
   const unitFilterContent = (
     <div className="mt-3.5 border-t border-[#edf0e9] pt-3">
-      <div className="mb-2 text-[11px] font-bold text-[#4b5541]">Poli / Unit</div>
+      <div className="mb-2 text-xs font-bold text-[#4b5541]">Poli / Unit</div>
       <UnitFilterControl
         units={units}
         value={unitFilter}
@@ -665,8 +665,8 @@ export default function PelayananPage() {
     <AppShell canEdit={canEdit} unitFilterContent={unitFilterContent}>
       <div className="mb-5 flex flex-wrap items-start justify-between gap-4 max-[480px]:mb-4 max-[480px]:gap-3">
         <div>
-          <h2 className="mb-1 text-[22px] font-bold text-gray-900 max-[768px]:text-xl max-[480px]:text-lg">Pelayanan dan IGD</h2>
-          <p className="m-0 text-[13.5px] text-gray-500 max-[480px]:text-[12.5px]">
+          <h1 className="mb-1 text-2xl font-bold text-gray-900">Pelayanan dan IGD</h1>
+          <p className="m-0 text-sm text-gray-500 max-[480px]:text-xs">
             Pantau kunjungan, waktu tunggu IGD, dan performa unit.
           </p>
         </div>
@@ -718,7 +718,7 @@ export default function PelayananPage() {
             type="button"
             role="tab"
             aria-selected={period === option.value}
-            className={`min-h-[34px] whitespace-nowrap rounded-[7px] border-0 bg-transparent px-3 text-[11px] font-semibold text-[#68715f] hover:bg-[#eef3e6] hover:text-[#355017] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d6b2a] ${
+            className={`min-h-[34px] whitespace-nowrap rounded-[7px] border-0 bg-transparent px-3 text-xs font-semibold text-[#68715f] hover:bg-[#eef3e6] hover:text-[#355017] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d6b2a] ${
               period === option.value ? 'bg-[#4d6b2a] text-white shadow-sm hover:bg-[#4d6b2a] hover:text-white' : ''
             }`}
             variant="outline"
@@ -732,7 +732,7 @@ export default function PelayananPage() {
       </div>
 
       {error && (
-        <div className="mb-3.5 mt-1.5 flex items-start gap-2 rounded-lg border border-[#edc2b7] bg-[#fdf0ed] px-3 py-2.5 text-[12.5px] leading-[1.4] text-[#9f3f36]" role="alert">
+        <div className="mb-3.5 mt-1.5 flex items-start gap-2 rounded-lg border border-[#edc2b7] bg-[#fdf0ed] px-3 py-2.5 text-xs leading-[1.4] text-[#9f3f36]" role="alert">
           <AlertCircle size={16} />
           <span>{error}</span>
         </div>
@@ -751,21 +751,21 @@ export default function PelayananPage() {
           <span className="text-xs font-medium text-gray-500">Statistik Pasien Masuk</span>
           <div className="my-0.5 grid grid-cols-2 gap-2.5 max-[420px]:gap-1.5">
             <span className="flex min-w-0 flex-col gap-px">
-              <strong className="[overflow-wrap:anywhere] text-[22px] font-bold tracking-tight text-gray-900">{loading ? '—' : igdPatients.toLocaleString('id-ID')}</strong>
-              <small className="text-[10px] font-semibold text-[#77806b]">IGD</small>
+              <strong className="[overflow-wrap:anywhere] text-4xl font-bold tracking-tight text-gray-900">{loading ? '—' : igdPatients.toLocaleString('id-ID')}</strong>
+              <small className="text-xs font-semibold text-[#77806b]">IGD</small>
             </span>
             <span className="flex min-w-0 flex-col gap-px border-l border-slate-200 pl-4 max-[420px]:pl-2.5">
-              <strong className="[overflow-wrap:anywhere] text-[22px] font-bold tracking-tight text-gray-900">{loading ? '—' : poliPatients.toLocaleString('id-ID')}</strong>
-              <small className="text-[10px] font-semibold text-[#77806b]">Poli</small>
+              <strong className="[overflow-wrap:anywhere] text-4xl font-bold tracking-tight text-gray-900">{loading ? '—' : poliPatients.toLocaleString('id-ID')}</strong>
+              <small className="text-xs font-semibold text-[#77806b]">Poli</small>
             </span>
           </div>
-          <span className="text-[10.5px] leading-[1.4] text-[#77806b]">
+          <span className="text-xs leading-[1.4] text-[#77806b]">
             Total {loading ? '—' : totalPatients.toLocaleString('id-ID')} pasien pada periode ini
           </span>
         </article>
         <article className="flex min-w-0 flex-col gap-1 rounded-lg border border-slate-200 bg-white px-3.5 py-3 shadow-[0_2px_12px_rgba(17,24,39,0.05)]">
           <span className="text-xs font-medium text-gray-500">Rata-rata Waktu Tunggu IGD</span>
-          <strong className="[overflow-wrap:anywhere] text-[22px] font-bold tracking-tight text-gray-900">
+          <strong className="[overflow-wrap:anywhere] text-4xl font-bold tracking-tight text-gray-900">
             {loading || averageWait === null ? '—' : `${averageWait.toFixed(1)} mnt`}
           </strong>
           <span
@@ -782,10 +782,10 @@ export default function PelayananPage() {
         </article>
         <article className="flex min-w-0 flex-col gap-1 rounded-lg border border-slate-200 bg-white px-3.5 py-3 shadow-[0_2px_12px_rgba(17,24,39,0.05)]">
           <span className="text-xs font-medium text-gray-500">Unit Aktif</span>
-          <strong className="[overflow-wrap:anywhere] text-[22px] font-bold tracking-tight text-gray-900">
+          <strong className="[overflow-wrap:anywhere] text-4xl font-bold tracking-tight text-gray-900">
             {loading ? '—' : unitSummaries.length}
           </strong>
-          <span className="text-[10.5px] leading-[1.4] text-[#77806b]">Jumlah poli/unit pada filter periode ini</span>
+          <span className="text-xs leading-[1.4] text-[#77806b]">Jumlah poli/unit pada filter periode ini</span>
         </article>
       </section>
 
@@ -793,10 +793,10 @@ export default function PelayananPage() {
         <article className="min-w-0 rounded-[10px] border border-slate-200 bg-white p-3.5 shadow-[0_2px_12px_rgba(17,24,39,0.05)]">
           <div className="mb-2.5 flex items-center justify-between gap-2">
             <div>
-              <span className="mb-1 block text-[9px] font-bold tracking-[0.1em] text-[#78816f]">IGD</span>
-              <h2 className="m-0 text-sm font-bold text-gray-900">Waktu Tunggu IGD</h2>
+              <span className="mb-1 block text-xs font-bold tracking-[0.1em] text-[#78816f]">IGD</span>
+              <h2 className="m-0 text-base font-semibold text-gray-900">Waktu Tunggu IGD</h2>
             </div>
-            <span className="text-[10px] font-semibold text-[#7a8371]">Menit</span>
+            <span className="text-xs font-semibold text-[#7a8371]">Menit</span>
           </div>
           <WaitingTimeChart items={filteredItems} />
         </article>
@@ -804,21 +804,21 @@ export default function PelayananPage() {
         <article className="min-w-0 rounded-[10px] border border-slate-200 bg-white p-3.5 shadow-[0_2px_12px_rgba(17,24,39,0.05)]">
           <div className="mb-2.5 flex items-center justify-between gap-2">
             <div>
-              <span className="mb-1 block text-[9px] font-bold tracking-[0.1em] text-[#78816f]">RAWAT JALAN</span>
-              <h2 className="m-0 text-sm font-bold text-gray-900">Produktivitas Poli vs Target</h2>
+              <span className="mb-1 block text-xs font-bold tracking-[0.1em] text-[#78816f]">RAWAT JALAN</span>
+              <h2 className="m-0 text-base font-semibold text-gray-900">Produktivitas Poli vs Target</h2>
             </div>
-            <div className="flex flex-wrap items-center gap-3 text-[9.5px] text-[#6b7460]">
+            <div className="flex flex-wrap items-center gap-3 text-xs text-[#6b7460]">
               <span className="inline-flex items-center gap-[5px] whitespace-nowrap"><i className="inline-block h-2 w-2 rounded-full bg-[var(--chart-brand)]" />Aktual</span>
               <span className="inline-flex items-center gap-[5px] whitespace-nowrap"><i className="inline-block h-2 w-2 rounded-full bg-[var(--color-neutral)]" />Target</span>
             </div>
           </div>
           {unitSummaries.length === 0 ? (
-            <div className="px-3.5 py-9 text-center text-[12.5px] text-gray-500">Belum ada data pada unit dan periode ini.</div>
+            <div className="px-3.5 py-9 text-center text-xs text-gray-500">Belum ada data pada unit dan periode ini.</div>
           ) : (
             <div className="flex flex-col gap-3.5 py-2">
               {unitSummaries.map((unit) => (
                 <div className="grid grid-cols-[minmax(76px,120px)_minmax(0,1fr)_64px] items-center gap-2.5" key={unit.id}>
-                  <span className="overflow-hidden text-ellipsis whitespace-nowrap text-[10px] font-semibold text-[#59624e]" title={unit.nama}>{unit.nama}</span>
+                  <span className="overflow-hidden text-ellipsis whitespace-nowrap text-xs font-semibold text-[#59624e]" title={unit.nama}>{unit.nama}</span>
                   <div className="flex min-w-0 flex-col gap-1">
                     <span
                       className="block h-2 min-w-[2px] rounded-full bg-[var(--chart-brand)]"
@@ -829,7 +829,7 @@ export default function PelayananPage() {
                       style={{ width: `${(unit.target / chartMax) * 100}%` }}
                     />
                   </div>
-                  <span className="whitespace-nowrap text-right font-mono text-[9px] text-[#59624e]">{unit.pasien}/{unit.target || '—'}</span>
+                  <span className="whitespace-nowrap text-right font-mono text-xs text-[#59624e]">{unit.pasien}/{unit.target || '—'}</span>
                 </div>
               ))}
             </div>
@@ -840,10 +840,10 @@ export default function PelayananPage() {
       <section className="min-w-0 rounded-[10px] border border-slate-200 bg-white p-3.5 shadow-[0_2px_12px_rgba(17,24,39,0.05)]">
         <div className="mb-2.5 flex items-center justify-between gap-2">
           <div>
-            <span className="mb-1 block text-[9px] font-bold tracking-[0.1em] text-[#78816f]">EVALUASI OPERASIONAL</span>
-            <h2 className="m-0 text-sm font-bold text-gray-900">Evaluasi Performa Tim &amp; Unit Poli</h2>
+            <span className="mb-1 block text-xs font-bold tracking-[0.1em] text-[#78816f]">EVALUASI OPERASIONAL</span>
+            <h2 className="m-0 text-base font-semibold text-gray-900">Evaluasi Performa Tim &amp; Unit Poli</h2>
           </div>
-          <span className="text-[10px] font-semibold text-[#7a8371]">
+          <span className="text-xs font-semibold text-[#7a8371]">
             {visibleUnitSummaries.length} unit · {itemsTotal} catatan
           </span>
         </div>
@@ -869,7 +869,7 @@ export default function PelayananPage() {
               <Button
                 key={option.value}
                 type="button"
-                className={`min-h-8 rounded-full border border-[#dfe5d6] bg-white px-2.5 text-[10.5px] font-semibold text-[#67705f] hover:border-[#b9c9a7] hover:bg-[#f5f8f0] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d6b2a] ${
+                className={`min-h-8 rounded-full border border-[#dfe5d6] bg-white px-2.5 text-xs font-semibold text-[#67705f] hover:border-[#b9c9a7] hover:bg-[#f5f8f0] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d6b2a] ${
                   statusFilter === option.value ? 'border-[#45651e] bg-[#45651e] text-white hover:bg-[#45651e] hover:text-white' : ''
                 }`}
                 variant="outline"
@@ -914,7 +914,7 @@ export default function PelayananPage() {
                       <td><span className={`${PELAYANAN_STATUS_BASE} ${status.className}`}>{status.label}</span></td>
                       <td className="text-xs leading-[1.3] text-gray-900">
                         <span>{unit.latestRecord?.created_by || '—'}</span>
-                        <small className="block text-[10.5px] text-gray-500">{formatAuditTime(unit.latestRecord?.created_at) || 'Waktu: —'}</small>
+                        <small className="block text-xs text-gray-500">{formatAuditTime(unit.latestRecord?.created_at) || 'Waktu: —'}</small>
                       </td>
                       <td className="text-xs leading-[1.3] text-gray-900">
                         <span>
@@ -922,7 +922,7 @@ export default function PelayananPage() {
                             ? (unit.latestRecord.updated_by || '—')
                             : 'Belum pernah diedit'}
                         </span>
-                        <small className="block text-[10.5px] text-gray-500">
+                        <small className="block text-xs text-gray-500">
                           {wasVisitEdited(unit.latestRecord)
                             ? formatAuditTime(unit.latestRecord.updated_at)
                             : 'Waktu: —'}
@@ -963,11 +963,11 @@ export default function PelayananPage() {
       <section className="min-w-0 rounded-[10px] border border-slate-200 bg-white p-3.5 shadow-[0_2px_12px_rgba(17,24,39,0.05)]">
         <div className="mb-2.5 flex items-center justify-between gap-2">
           <div>
-            <span className="mb-1 block text-[9px] font-bold tracking-[0.1em] text-[#78816f]">RIWAYAT PERUBAHAN</span>
-            <h2 className="m-0 text-sm font-bold text-gray-900">Riwayat Perubahan Pelayanan</h2>
+            <span className="mb-1 block text-xs font-bold tracking-[0.1em] text-[#78816f]">RIWAYAT PERUBAHAN</span>
+            <h2 className="m-0 text-base font-semibold text-gray-900">Riwayat Perubahan Pelayanan</h2>
           </div>
           <div className="flex flex-wrap items-center justify-end gap-2.5">
-            <span className="text-[10px] font-semibold text-[#7a8371]">{historyTotal} perubahan</span>
+            <span className="text-xs font-semibold text-[#7a8371]">{historyTotal} perubahan</span>
             <Button
               type="button"
               className={PELAYANAN_BUTTON_OUTLINE}
@@ -982,7 +982,7 @@ export default function PelayananPage() {
           </div>
         </div>
         {historyError && (
-          <div className="mb-3.5 mt-1.5 flex items-start gap-2 rounded-lg border border-[#edc2b7] bg-[#fdf0ed] px-3 py-2.5 text-[12.5px] leading-[1.4] text-[#9f3f36]" role="alert">
+          <div className="mb-3.5 mt-1.5 flex items-start gap-2 rounded-lg border border-[#edc2b7] bg-[#fdf0ed] px-3 py-2.5 text-xs leading-[1.4] text-[#9f3f36]" role="alert">
             <AlertCircle size={16} />
             <span>{historyError}</span>
           </div>
@@ -1026,10 +1026,10 @@ export default function PelayananPage() {
                     </td>
                     <td className="font-semibold text-[#293320]">{audit.nama_poli || '—'}</td>
                     <td>{audit.dilakukan_oleh || '—'}</td>
-                    <td className="max-w-[250px] text-[11px] leading-[1.45] text-gray-500">
+                    <td className="max-w-[250px] text-xs leading-[1.45] text-gray-500">
                       {formatAuditSnapshot(audit.data_lama)}
                     </td>
-                    <td className="max-w-[250px] text-[11px] leading-[1.45] text-gray-500">
+                    <td className="max-w-[250px] text-xs leading-[1.45] text-gray-500">
                       {formatAuditSnapshot(audit.data_baru)}
                     </td>
                     {canEdit && (
@@ -1061,7 +1061,7 @@ export default function PelayananPage() {
           total={historyTotal}
           onPageChange={loadHistory}
         />
-        <p className="mb-0 mt-3 text-[10.5px] leading-[1.45] text-[#78816f]">
+        <p className="mb-0 mt-3 text-xs leading-[1.45] text-[#78816f]">
           Riwayat mulai tercatat setelah fitur audit diaktifkan. Data sebelum itu tidak dapat dipulihkan.
         </p>
       </section>
@@ -1099,7 +1099,7 @@ export default function PelayananPage() {
           >
             <div className="mb-4 flex items-start justify-between gap-3">
               <div>
-                <span className="mb-1 block text-[9px] font-bold tracking-[0.1em] text-[#78816f]">DATA PELAYANAN</span>
+                <span className="mb-1 block text-xs font-bold tracking-[0.1em] text-[#78816f]">DATA PELAYANAN</span>
                 <h2 id="visit-entry-title" className="m-0 text-lg font-bold text-[#293320]">
                   {editingRecord ? 'Edit Kunjungan Harian' : 'Input Kunjungan Harian'}
                 </h2>
@@ -1117,16 +1117,16 @@ export default function PelayananPage() {
               </Button>
             </div>
             {error && (
-              <div className="mb-3.5 mt-1.5 flex items-start gap-2 rounded-lg border border-[#edc2b7] bg-[#fdf0ed] px-3 py-2.5 text-[12.5px] leading-[1.4] text-[#9f3f36]" role="alert">
+              <div className="mb-3.5 mt-1.5 flex items-start gap-2 rounded-lg border border-[#edc2b7] bg-[#fdf0ed] px-3 py-2.5 text-xs leading-[1.4] text-[#9f3f36]" role="alert">
                 <AlertCircle size={16} />
                 <span>{error}</span>
               </div>
             )}
             <form className="flex flex-col" onSubmit={submitVisit}>
-              <label className="mb-1.5 block text-[12.5px] font-semibold text-gray-900" htmlFor="visit-unit">Poli / Unit</label>
+              <label className="mb-1.5 block text-xs font-semibold text-gray-900" htmlFor="visit-unit">Poli / Unit</label>
               <select
                 id="visit-unit"
-                className="mb-4 h-11 w-full rounded-lg border border-[#d1d5db] bg-[#f9faf7] px-3 text-[13.5px] text-gray-900 outline-none transition focus:border-[#4d6b2a] focus:bg-white focus:ring-[3px] focus:ring-[#4d6b2a]/15 disabled:cursor-not-allowed disabled:opacity-70"
+                className="mb-4 h-11 w-full rounded-lg border border-[#d1d5db] bg-[#f9faf7] px-3 text-sm text-gray-900 outline-none transition focus:border-[#4d6b2a] focus:bg-white focus:ring-[3px] focus:ring-[#4d6b2a]/15 disabled:cursor-not-allowed disabled:opacity-70"
                 value={visitForm.id_poli}
                 onChange={(event) => setVisitForm((current) => ({ ...current, id_poli: event.target.value }))}
                 required
@@ -1138,24 +1138,24 @@ export default function PelayananPage() {
                 ))}
               </select>
 
-              <label className="mb-1.5 block text-[12.5px] font-semibold text-gray-900" htmlFor="visit-date">Tanggal</label>
+              <label className="mb-1.5 block text-xs font-semibold text-gray-900" htmlFor="visit-date">Tanggal</label>
               <input
                 id="visit-date"
                 type="date"
-                className="mb-4 h-11 w-full rounded-lg border border-[#d1d5db] bg-[#f9faf7] px-3 text-[13.5px] text-gray-900 outline-none transition focus:border-[#4d6b2a] focus:bg-white focus:ring-[3px] focus:ring-[#4d6b2a]/15 disabled:cursor-not-allowed disabled:opacity-70"
+                className="mb-4 h-11 w-full rounded-lg border border-[#d1d5db] bg-[#f9faf7] px-3 text-sm text-gray-900 outline-none transition focus:border-[#4d6b2a] focus:bg-white focus:ring-[3px] focus:ring-[#4d6b2a]/15 disabled:cursor-not-allowed disabled:opacity-70"
                 value={visitForm.tanggal}
                 onChange={(event) => setVisitForm((current) => ({ ...current, tanggal: event.target.value }))}
                 required
                 disabled={savingVisit}
               />
 
-              <label className="mb-1.5 block text-[12.5px] font-semibold text-gray-900" htmlFor="visit-patients">Jumlah pasien</label>
+              <label className="mb-1.5 block text-xs font-semibold text-gray-900" htmlFor="visit-patients">Jumlah pasien</label>
               <input
                 id="visit-patients"
                 type="number"
                 min="0"
                 step="1"
-                className="mb-4 h-11 w-full rounded-lg border border-[#d1d5db] bg-[#f9faf7] px-3 text-[13.5px] text-gray-900 outline-none transition focus:border-[#4d6b2a] focus:bg-white focus:ring-[3px] focus:ring-[#4d6b2a]/15 disabled:cursor-not-allowed disabled:opacity-70"
+                className="mb-4 h-11 w-full rounded-lg border border-[#d1d5db] bg-[#f9faf7] px-3 text-sm text-gray-900 outline-none transition focus:border-[#4d6b2a] focus:bg-white focus:ring-[3px] focus:ring-[#4d6b2a]/15 disabled:cursor-not-allowed disabled:opacity-70"
                 value={visitForm.jumlah_pasien}
                 onChange={(event) => setVisitForm((current) => ({ ...current, jumlah_pasien: event.target.value }))}
                 required
@@ -1164,14 +1164,14 @@ export default function PelayananPage() {
 
               {selectedUnit?.jenis_unit === 'igd' && (
                 <>
-                  <label className="mb-1.5 block text-[12.5px] font-semibold text-gray-900" htmlFor="visit-wait">Rata-rata Tunggu IGD (menit)</label>
+                  <label className="mb-1.5 block text-xs font-semibold text-gray-900" htmlFor="visit-wait">Rata-rata Tunggu IGD (menit)</label>
                   <input
                     id="visit-wait"
                     type="number"
                     min="0"
                     max="1440"
                     step="0.1"
-                    className="mb-4 h-11 w-full rounded-lg border border-[#d1d5db] bg-[#f9faf7] px-3 text-[13.5px] text-gray-900 outline-none transition focus:border-[#4d6b2a] focus:bg-white focus:ring-[3px] focus:ring-[#4d6b2a]/15 disabled:cursor-not-allowed disabled:opacity-70"
+                    className="mb-4 h-11 w-full rounded-lg border border-[#d1d5db] bg-[#f9faf7] px-3 text-sm text-gray-900 outline-none transition focus:border-[#4d6b2a] focus:bg-white focus:ring-[3px] focus:ring-[#4d6b2a]/15 disabled:cursor-not-allowed disabled:opacity-70"
                     value={visitForm.rata_rata_tunggu_menit}
                     onChange={(event) => setVisitForm((current) => ({
                       ...current,
@@ -1182,13 +1182,13 @@ export default function PelayananPage() {
                 </>
               )}
 
-              <label className="mb-1.5 block text-[12.5px] font-semibold text-gray-900" htmlFor="visit-staff">Jumlah Staf Jaga</label>
+              <label className="mb-1.5 block text-xs font-semibold text-gray-900" htmlFor="visit-staff">Jumlah Staf Jaga</label>
               <input
                 id="visit-staff"
                 type="number"
                 min="0"
                 step="1"
-                className="mb-4 h-11 w-full rounded-lg border border-[#d1d5db] bg-[#f9faf7] px-3 text-[13.5px] text-gray-900 outline-none transition focus:border-[#4d6b2a] focus:bg-white focus:ring-[3px] focus:ring-[#4d6b2a]/15 disabled:cursor-not-allowed disabled:opacity-70"
+                className="mb-4 h-11 w-full rounded-lg border border-[#d1d5db] bg-[#f9faf7] px-3 text-sm text-gray-900 outline-none transition focus:border-[#4d6b2a] focus:bg-white focus:ring-[3px] focus:ring-[#4d6b2a]/15 disabled:cursor-not-allowed disabled:opacity-70"
                 value={visitForm.jumlah_staf_jaga}
                 onChange={(event) => setVisitForm((current) => ({ ...current, jumlah_staf_jaga: event.target.value }))}
                 required
@@ -1196,9 +1196,9 @@ export default function PelayananPage() {
               />
 
               <div className="mb-4 mt-0.5 rounded-[10px] border border-[#dce5cd] bg-[#f7f9f4] px-3 py-[11px]" role="status" aria-live="polite">
-                <div className="flex items-center justify-between gap-2.5 text-[11px] font-semibold text-[#58614d]">
+                <div className="flex items-center justify-between gap-2.5 text-xs font-semibold text-[#58614d]">
                   <span>Preview Rasio Beban Kerja</span>
-                  <strong className="text-right text-[13px] text-[#293320]">
+                  <strong className="text-right text-sm text-[#293320]">
                     {previewRatio === null ? '—' : `${previewRatio.toFixed(1)} pasien/staf`}
                   </strong>
                 </div>
@@ -1207,7 +1207,7 @@ export default function PelayananPage() {
                     ? 'Isi pasien & staf untuk melihat status'
                     : previewStatus.label}
                 </span>
-                <p className="mb-0 mt-[7px] text-[10.5px] leading-[1.4] text-[#78816f]">
+                <p className="mb-0 mt-[7px] text-xs leading-[1.4] text-[#78816f]">
                   {previewRatio === null
                     ? 'Rasio dihitung dari jumlah pasien dibagi jumlah staf jaga.'
                     : 'Aman di bawah 15, waspada mulai 15, dan kritis mulai 20 pasien per staf.'}

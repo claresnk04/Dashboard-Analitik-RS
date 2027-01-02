@@ -21,8 +21,8 @@ const VARIANT_CLASSES: Record<ButtonVariant, string> = {
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
-  md: '!h-10 !px-4 !py-2 !text-sm',
-  sm: '!h-8 !px-3 !py-1.5 !text-xs !gap-1.5',
+  md: '!h-11 !px-4 !py-2.5 !text-base',
+  sm: '!h-10 !px-3.5 !py-2 !text-base !gap-1.5',
   icon: '!h-9 !w-9 !p-0 !gap-0',
 };
 
@@ -40,7 +40,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
   ) => (
     <button
       ref={ref}
-      className={`inline-flex items-center justify-center gap-2 rounded-lg border text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50 ${SIZE_CLASSES[size]} ${VARIANT_CLASSES[variant]} ${
+      className={`inline-flex items-center justify-center gap-2 rounded-lg border text-base font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50 ${SIZE_CLASSES[size]} ${VARIANT_CLASSES[variant]} ${
         isActive ? '!border-emerald-600 !bg-white !text-emerald-700 ring-2 ring-emerald-200' : ''
       } ${className}`}
       {...props}

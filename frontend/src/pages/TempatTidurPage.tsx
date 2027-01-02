@@ -13,11 +13,11 @@ import useAutoRefresh from '../hooks/useAutoRefresh';
 import useModalAccessibility from '../hooks/useModalAccessibility';
 
 const PAGE_SIZE = 20;
-const BED_BUTTON_OUTLINE = 'inline-flex h-[34px] items-center gap-1.5 rounded-[7px] border border-slate-200 bg-white px-3 text-[12.5px] font-semibold text-gray-900 hover:border-gray-300 hover:bg-[#f9faf7] disabled:cursor-not-allowed disabled:opacity-60';
+const BED_BUTTON_OUTLINE = 'inline-flex h-[34px] items-center gap-1.5 rounded-[7px] border border-slate-200 bg-white px-3 text-sm font-semibold text-gray-900 hover:border-gray-300 hover:bg-[#f9faf7] disabled:cursor-not-allowed disabled:opacity-60';
 const BED_BUTTON_PRIMARY = 'inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-[#4d6b2a] px-4 text-sm font-semibold text-white transition hover:bg-[#3f5922] disabled:cursor-not-allowed disabled:opacity-70';
 const BED_TABLE_WRAP = 'w-full max-w-full overflow-x-auto overscroll-x-contain [-webkit-overflow-scrolling:touch]';
-const BED_TABLE = 'w-full min-w-[780px] border-collapse text-[13.5px] [&_th]:border-b [&_th]:border-[#e6eadd] [&_th]:bg-[#f9faf7] [&_th]:px-3 [&_th]:py-[11px] [&_th]:text-left [&_th]:text-xs [&_th]:font-semibold [&_th]:text-gray-500 [&_td]:border-b [&_td]:border-[#e6eadd] [&_td]:px-3 [&_td]:py-[11px] [&_td]:text-left [&_tbody_tr:last-child_td]:border-b-0';
-const BED_STATUS_BASE = 'inline-flex w-fit max-w-full items-center rounded-full border px-2 py-1 text-[10px] font-bold leading-tight';
+const BED_TABLE = 'w-full min-w-[780px] border-collapse text-sm [&_th]:border-b [&_th]:border-[#e6eadd] [&_th]:bg-[#f9faf7] [&_th]:px-3 [&_th]:py-[11px] [&_th]:text-left [&_th]:text-xs [&_th]:font-semibold [&_th]:text-gray-500 [&_td]:border-b [&_td]:border-[#e6eadd] [&_td]:px-3 [&_td]:py-[11px] [&_td]:text-left [&_tbody_tr:last-child_td]:border-b-0';
+const BED_STATUS_BASE = 'inline-flex w-fit max-w-full items-center rounded-full border px-2 py-1 text-xs font-bold leading-tight';
 
 const BED_SCOPE_OPTIONS = [
   { value: 'semua', label: 'Semua' },
@@ -336,8 +336,8 @@ export default function TempatTidurPage() {
     <AppShell canEdit={canEdit} showGlobalFilter={false}>
       <div className="mb-5 flex flex-wrap items-start justify-between gap-4 max-[480px]:mb-4 max-[480px]:gap-3">
         <div>
-          <h2 className="mb-1 text-[22px] font-bold text-gray-900 max-[768px]:text-xl max-[480px]:text-lg">Tempat Tidur (SIRS)</h2>
-          <p className="m-0 text-[13.5px] text-gray-500 max-[480px]:text-[12.5px]">
+          <h1 className="mb-1 text-2xl font-bold text-gray-900">Tempat Tidur (SIRS)</h1>
+          <p className="m-0 text-sm text-gray-500 max-[480px]:text-xs">
             Ringkasan kapasitas IGD, ICU, dan bangsal rawat inap berdasarkan kategori.
           </p>
         </div>
@@ -370,12 +370,12 @@ export default function TempatTidurPage() {
       </div>
 
       {error && (
-        <div className="mb-3.5 mt-1.5 flex items-start gap-2 rounded-lg border border-[#edc2b7] bg-[#fdf0ed] px-3 py-2.5 text-[12.5px] leading-[1.4] text-[#9f3f36]" role="alert">
+        <div className="mb-3.5 mt-1.5 flex items-start gap-2 rounded-lg border border-[#edc2b7] bg-[#fdf0ed] px-3 py-2.5 text-xs leading-[1.4] text-[#9f3f36]" role="alert">
           <AlertCircle size={16} />
           <span>{error}</span>
         </div>
       )}
-      <p className="mb-0 mt-2 text-[10.5px] leading-[1.45] text-[#78816f]">
+      <p className="mb-0 mt-2 text-xs leading-[1.45] text-[#78816f]">
         Data tempat tidur merupakan snapshot terkini; filter periode tidak mengubah data ini.
       </p>
 
@@ -386,7 +386,7 @@ export default function TempatTidurPage() {
             type="button"
             role="tab"
             aria-selected={scopeFilter === option.value}
-            className={`min-h-[34px] whitespace-nowrap rounded-[7px] border-0 bg-transparent px-[13px] text-[11px] font-semibold text-[#68715f] hover:bg-[#eef3e6] hover:text-[#355017] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d6b2a] ${
+            className={`min-h-[34px] whitespace-nowrap rounded-[7px] border-0 bg-transparent px-[13px] text-xs font-semibold text-[#68715f] hover:bg-[#eef3e6] hover:text-[#355017] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d6b2a] ${
               scopeFilter === option.value ? 'bg-[#4d6b2a] text-white shadow-sm hover:bg-[#4d6b2a] hover:text-white' : ''
             }`}
             variant="outline"
@@ -402,28 +402,28 @@ export default function TempatTidurPage() {
       <section className="grid grid-cols-2 gap-2 min-[720px]:grid-cols-3 min-[1024px]:gap-3.5 min-[1440px]:grid-cols-4" aria-label="Ringkasan tempat tidur">
         <article className="flex min-w-0 flex-col gap-1 rounded-lg border border-slate-200 bg-white px-3.5 py-3 shadow-[0_2px_12px_rgba(17,24,39,0.05)]">
           <span className="text-xs font-medium text-gray-500">Total Tempat Tidur</span>
-          <strong className="[overflow-wrap:anywhere] text-[22px] font-bold tracking-tight text-gray-900">
+          <strong className="[overflow-wrap:anywhere] text-4xl font-bold tracking-tight text-gray-900">
             {loading ? '—' : summary.kapasitas.toLocaleString('id-ID')}
           </strong>
-          <span className="text-[10.5px] leading-[1.4] text-[#77806b]">Kapasitas seluruh kelas</span>
+          <span className="text-xs leading-[1.4] text-[#77806b]">Kapasitas seluruh kelas</span>
         </article>
         <article className="flex min-w-0 flex-col gap-1 rounded-lg border border-slate-200 bg-white px-3.5 py-3 shadow-[0_2px_12px_rgba(17,24,39,0.05)]">
           <span className="text-xs font-medium text-gray-500">Tempat Tidur Terisi</span>
-          <strong className="[overflow-wrap:anywhere] text-[22px] font-bold tracking-tight text-gray-900">
+          <strong className="[overflow-wrap:anywhere] text-4xl font-bold tracking-tight text-gray-900">
             {loading ? '—' : summary.terisi.toLocaleString('id-ID')}
           </strong>
-          <span className="text-[10.5px] leading-[1.4] text-[#77806b]">Terakhir diperbarui dari data SIRS</span>
+          <span className="text-xs leading-[1.4] text-[#77806b]">Terakhir diperbarui dari data SIRS</span>
         </article>
         <article className="flex min-w-0 flex-col gap-1 rounded-lg border border-slate-200 bg-white px-3.5 py-3 shadow-[0_2px_12px_rgba(17,24,39,0.05)]">
           <span className="text-xs font-medium text-gray-500">Tempat Tidur Tersedia</span>
-          <strong className="[overflow-wrap:anywhere] text-[22px] font-bold tracking-tight text-gray-900">
+          <strong className="[overflow-wrap:anywhere] text-4xl font-bold tracking-tight text-gray-900">
             {loading ? '—' : summary.tersedia.toLocaleString('id-ID')}
           </strong>
-          <span className="text-[10.5px] leading-[1.4] text-[#77806b]">Sisa kapasitas</span>
+          <span className="text-xs leading-[1.4] text-[#77806b]">Sisa kapasitas</span>
         </article>
         <article className="flex min-w-0 flex-col gap-1 rounded-lg border border-slate-200 bg-white px-3.5 py-3 shadow-[0_2px_12px_rgba(17,24,39,0.05)] min-[720px]:col-span-full min-[1440px]:col-auto">
           <span className="text-xs font-medium text-gray-500">BOR Gabungan</span>
-          <strong className="[overflow-wrap:anywhere] text-[22px] font-bold tracking-tight text-gray-900">
+          <strong className="[overflow-wrap:anywhere] text-4xl font-bold tracking-tight text-gray-900">
             {loading ? '—' : `${summary.bor.toFixed(1)}%`}
           </strong>
           <span className={`${BED_STATUS_BASE} ${summaryStatus.className}`}>
@@ -435,12 +435,12 @@ export default function TempatTidurPage() {
       <section className="flex min-w-0 flex-col gap-3">
         <div className="flex items-center justify-between gap-3">
           <div>
-            <span className="mb-1 block text-[9px] font-bold tracking-[0.1em] text-[#78816f]">KETERSEDIAAN RUANG</span>
-            <h2 className="m-0 text-sm font-bold text-gray-900">
+            <span className="mb-1 block text-xs font-bold tracking-[0.1em] text-[#78816f]">KETERSEDIAAN RUANG</span>
+            <h2 className="m-0 text-base font-semibold text-gray-900">
               Kapasitas {scopeFilter === 'semua' ? 'Tempat Tidur' : selectedScopeLabel}
             </h2>
           </div>
-          <span className="text-[10px] font-semibold text-[#7a8371]">{visibleItems.length} dari {scopedItems.length} unit</span>
+          <span className="text-xs font-semibold text-[#7a8371]">{visibleItems.length} dari {scopedItems.length} unit</span>
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2.5">
@@ -465,7 +465,7 @@ export default function TempatTidurPage() {
               <Button
                 key={option.value}
                 type="button"
-                className={`min-h-8 rounded-full border border-[#dfe5d6] bg-white px-2.5 text-[10.5px] font-semibold text-[#67705f] hover:border-[#b9c9a7] hover:bg-[#f5f8f0] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d6b2a] ${
+                className={`min-h-8 rounded-full border border-[#dfe5d6] bg-white px-2.5 text-xs font-semibold text-[#67705f] hover:border-[#b9c9a7] hover:bg-[#f5f8f0] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d6b2a] ${
                   statusFilter === option.value ? 'border-[#45651e] bg-[#45651e] text-white hover:bg-[#45651e] hover:text-white' : ''
                 }`}
                 variant="outline"
@@ -507,16 +507,16 @@ export default function TempatTidurPage() {
                     <div className="grid h-[34px] w-[34px] shrink-0 place-items-center rounded-[9px] bg-[#f0f4e9] text-[#45651e]"><BedDouble size={17} /></div>
                     <div className="flex min-w-0 flex-1 flex-col">
                       <strong className="overflow-hidden text-ellipsis whitespace-nowrap text-xs text-[#293320]">{item.kelas_ruang}</strong>
-                      <span className="mt-0.5 overflow-hidden text-ellipsis whitespace-nowrap text-[10px] text-[#78816f]">{item.nama_poli}</span>
+                      <span className="mt-0.5 overflow-hidden text-ellipsis whitespace-nowrap text-xs text-[#78816f]">{item.nama_poli}</span>
                     </div>
                     <span className={`${BED_STATUS_BASE} ${status.className}`}>
                       {status.label}
                     </span>
                   </div>
-                  <div className="my-4 mb-2 flex items-center justify-between gap-3 text-[10px] text-[#77806b]">
-                    <span><strong className="text-[13px] text-[#303a28]">{item.terisi}</strong> terisi</span>
+                  <div className="my-4 mb-2 flex items-center justify-between gap-3 text-xs text-[#77806b]">
+                    <span><strong className="text-sm text-[#303a28]">{item.terisi}</strong> terisi</span>
                     <span>{item.total_kapasitas} kapasitas</span>
-                    <strong className="text-[13px] text-[#303a28]">{bor.toFixed(1)}%</strong>
+                    <strong className="text-sm text-[#303a28]">{bor.toFixed(1)}%</strong>
                   </div>
                   <div
                     className="h-2 overflow-hidden rounded-full bg-[#edf0e9]"
@@ -580,8 +580,8 @@ export default function TempatTidurPage() {
       <section className="min-w-0 rounded-[10px] border border-slate-200 bg-white p-3.5 shadow-[0_2px_12px_rgba(17,24,39,0.05)]">
         <div className="mb-2.5 flex items-center justify-between gap-2">
           <div>
-            <span className="mb-1 block text-[9px] font-bold tracking-[0.1em] text-[#78816f]">FORMAT PELAPORAN</span>
-            <h2 className="m-0 text-sm font-bold text-gray-900">Rekap Tempat Tidur — Selaras SIRS</h2>
+            <span className="mb-1 block text-xs font-bold tracking-[0.1em] text-[#78816f]">FORMAT PELAPORAN</span>
+            <h2 className="m-0 text-base font-semibold text-gray-900">Rekap Tempat Tidur — Selaras SIRS</h2>
           </div>
         </div>
         <div className={BED_TABLE_WRAP}>
@@ -623,11 +623,11 @@ export default function TempatTidurPage() {
                           {status.label}
                         </span>
                       </td>
-                      <td className="max-w-[250px] text-[11px] leading-[1.45] text-gray-500">
+                      <td className="max-w-[250px] text-xs leading-[1.45] text-gray-500">
                         <span>
                           {item.updated_by ? `Diubah oleh: ${item.updated_by}` : 'Belum ada catatan perubahan'}
                         </span>
-                        <small className="block text-[10.5px] text-gray-500">
+                        <small className="block text-xs text-gray-500">
                           {formatAuditTime(item.updated_at)
                             || (item.tanggal_update ? `Tanggal: ${String(item.tanggal_update).slice(0, 10)}` : '—')}
                         </small>
@@ -693,11 +693,11 @@ export default function TempatTidurPage() {
       <section className="min-w-0 rounded-[10px] border border-slate-200 bg-white p-3.5 shadow-[0_2px_12px_rgba(17,24,39,0.05)]">
         <div className="mb-2.5 flex items-center justify-between gap-2">
           <div>
-            <span className="mb-1 block text-[9px] font-bold tracking-[0.1em] text-[#78816f]">RIWAYAT PERUBAHAN</span>
-            <h2 className="m-0 text-sm font-bold text-gray-900">Riwayat Perubahan Tempat Tidur</h2>
+            <span className="mb-1 block text-xs font-bold tracking-[0.1em] text-[#78816f]">RIWAYAT PERUBAHAN</span>
+            <h2 className="m-0 text-base font-semibold text-gray-900">Riwayat Perubahan Tempat Tidur</h2>
           </div>
           <div className="flex flex-wrap items-center justify-end gap-2.5">
-            <span className="text-[10px] font-semibold text-[#7a8371]">{historyTotal} perubahan</span>
+            <span className="text-xs font-semibold text-[#7a8371]">{historyTotal} perubahan</span>
             <Button
               type="button"
               className={BED_BUTTON_OUTLINE}
@@ -712,7 +712,7 @@ export default function TempatTidurPage() {
           </div>
         </div>
         {historyError && (
-          <div className="mb-3.5 mt-1.5 flex items-start gap-2 rounded-lg border border-[#edc2b7] bg-[#fdf0ed] px-3 py-2.5 text-[12.5px] leading-[1.4] text-[#9f3f36]" role="alert">
+          <div className="mb-3.5 mt-1.5 flex items-start gap-2 rounded-lg border border-[#edc2b7] bg-[#fdf0ed] px-3 py-2.5 text-xs leading-[1.4] text-[#9f3f36]" role="alert">
             <AlertCircle size={16} />
             <span>{historyError}</span>
           </div>
@@ -750,10 +750,10 @@ export default function TempatTidurPage() {
                       </td>
                       <td>{audit.nama_poli || '—'}</td>
                       <td>{audit.dilakukan_oleh || '—'}</td>
-                      <td className="max-w-[250px] text-[11px] leading-[1.45] text-gray-500">
+                      <td className="max-w-[250px] text-xs leading-[1.45] text-gray-500">
                         {formatBedAuditSnapshot(audit.data_lama)}
                       </td>
-                      <td className="max-w-[250px] text-[11px] leading-[1.45] text-gray-500">
+                      <td className="max-w-[250px] text-xs leading-[1.45] text-gray-500">
                         {formatBedAuditSnapshot(audit.data_baru)}
                       </td>
                       {canEdit && (
@@ -785,12 +785,12 @@ export default function TempatTidurPage() {
           total={historyTotal}
           onPageChange={loadBedHistory}
         />
-        <p className="mb-0 mt-3 text-[10.5px] leading-[1.45] text-[#78816f]">
+        <p className="mb-0 mt-3 text-xs leading-[1.45] text-[#78816f]">
           Riwayat mulai tercatat setelah fitur riwayat perubahan diaktifkan.
         </p>
       </section>
 
-      {notice && <div className="mb-3.5 mt-1.5 flex items-start gap-2 rounded-lg border border-[#b9d9bd] bg-[#edf7ee] px-3 py-2.5 text-[12.5px] leading-[1.4] text-[#367349]" role="status">{notice}</div>}
+      {notice && <div className="mb-3.5 mt-1.5 flex items-start gap-2 rounded-lg border border-[#b9d9bd] bg-[#edf7ee] px-3 py-2.5 text-xs leading-[1.4] text-[#367349]" role="status">{notice}</div>}
 
       <ImportModal
         open={showBulkImport && canEdit}
@@ -821,7 +821,7 @@ export default function TempatTidurPage() {
           >
             <div className="mb-4 flex items-start justify-between gap-3">
               <div>
-                <span className="mb-1 block text-[9px] font-bold tracking-[0.1em] text-[#78816f]">KOREKSI KAPASITAS</span>
+                <span className="mb-1 block text-xs font-bold tracking-[0.1em] text-[#78816f]">KOREKSI KAPASITAS</span>
                 <h2 id="bed-edit-title" className="m-0 text-lg font-bold text-[#293320]">Update Tempat Tidur</h2>
               </div>
               <Button
@@ -840,7 +840,7 @@ export default function TempatTidurPage() {
               {editingItem.kelas_ruang} · kapasitas {editingItem.total_kapasitas}
             </p>
             {error && (
-              <div className="mb-3.5 mt-1.5 flex items-start gap-2 rounded-lg border border-[#edc2b7] bg-[#fdf0ed] px-3 py-2.5 text-[12.5px] leading-[1.4] text-[#9f3f36]" role="alert">
+              <div className="mb-3.5 mt-1.5 flex items-start gap-2 rounded-lg border border-[#edc2b7] bg-[#fdf0ed] px-3 py-2.5 text-xs leading-[1.4] text-[#9f3f36]" role="alert">
                 <AlertCircle size={16} />
                 <span>{error}</span>
               </div>
@@ -852,14 +852,14 @@ export default function TempatTidurPage() {
                 saveOccupancy(editingItem, draftTerisi);
               }}
             >
-              <label className="mb-1.5 block text-[12.5px] font-semibold text-gray-900" htmlFor="bed-occupied-count">Tempat tidur terisi</label>
+              <label className="mb-1.5 block text-xs font-semibold text-gray-900" htmlFor="bed-occupied-count">Tempat tidur terisi</label>
               <input
                 id="bed-occupied-count"
                 type="number"
                 min="0"
                 max={editingItem.total_kapasitas}
                 step="1"
-                className="mb-4 h-11 w-full rounded-lg border border-[#d1d5db] bg-[#f9faf7] px-3 text-[13.5px] text-gray-900 outline-none transition focus:border-[#4d6b2a] focus:bg-white focus:ring-[3px] focus:ring-[#4d6b2a]/15 disabled:cursor-not-allowed disabled:opacity-70"
+                className="mb-4 h-11 w-full rounded-lg border border-[#d1d5db] bg-[#f9faf7] px-3 text-sm text-gray-900 outline-none transition focus:border-[#4d6b2a] focus:bg-white focus:ring-[3px] focus:ring-[#4d6b2a]/15 disabled:cursor-not-allowed disabled:opacity-70"
                 value={draftTerisi}
                 onChange={(event) => setDraftTerisi(event.target.value)}
                 autoFocus

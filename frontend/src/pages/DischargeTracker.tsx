@@ -123,14 +123,14 @@ const BARRIER_CATEGORIES = [
   { value: 'OTHER', label: getBarrierLabel('OTHER') },
 ];
 const STATUS_CLASS = {
-  READY: 'inline-flex items-center justify-center rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 whitespace-nowrap',
-  PENDING: 'inline-flex items-center justify-center rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-700 whitespace-nowrap',
-  BLOCKED: 'inline-flex items-center justify-center rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-[11px] font-semibold text-rose-700 whitespace-nowrap',
-  NA: 'inline-flex items-center justify-center rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600 whitespace-nowrap',
+  READY: 'inline-flex items-center justify-center rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 whitespace-nowrap',
+  PENDING: 'inline-flex items-center justify-center rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 whitespace-nowrap',
+  BLOCKED: 'inline-flex items-center justify-center rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-xs font-semibold text-rose-700 whitespace-nowrap',
+  NA: 'inline-flex items-center justify-center rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 whitespace-nowrap',
 };
 const PRIMARY_BTN_CLASS = 'inline-flex items-center justify-center gap-1.5 bg-[#4b5c2a] text-white hover:bg-[#3e4d23] px-3.5 py-2 rounded-xl text-sm font-semibold whitespace-nowrap transition-colors disabled:opacity-60 disabled:cursor-not-allowed';
-const OUTLINE_BTN_CLASS = 'inline-flex items-center justify-center gap-1.5 border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 px-3.5 py-2 rounded-xl text-sm font-medium whitespace-nowrap transition-colors disabled:opacity-60 disabled:cursor-not-allowed';
-const OUTLINE_BTN_SM_CLASS = 'inline-flex items-center justify-center gap-1 border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 px-2.5 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors disabled:opacity-60 disabled:cursor-not-allowed';
+const OUTLINE_BTN_CLASS = 'inline-flex items-center justify-center gap-1.5 border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 !px-4 !py-2.5 rounded-xl text-sm font-medium whitespace-nowrap transition-colors disabled:opacity-60 disabled:cursor-not-allowed';
+const OUTLINE_BTN_SM_CLASS = 'inline-flex items-center justify-center gap-1 border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 !px-3.5 !py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-colors disabled:opacity-60 disabled:cursor-not-allowed';
 const CARD_CLASS = 'bg-white rounded-2xl border border-slate-200 p-5 shadow-sm';
 const ROLE_CONFIG = {
   admin_it: {
@@ -1342,25 +1342,25 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
     <AppShell canEdit={canEdit} showGlobalFilter={false}>
       <div className="flex flex-col gap-3.5 min-w-0">
         <header className="hidden print:block mb-3.5 pb-2.5 border-b-2 border-slate-900" aria-hidden="true">
-          <h1 className="m-0 mb-1 text-lg font-bold text-slate-900">Laporan Pelacakan Pasien Pulang</h1>
-          <p className="m-0.5 text-[11px] text-slate-600">
+           <h1 className="m-0 mb-1 text-2xl font-bold text-slate-900">Laporan Pelacakan Pasien Pulang</h1>
+          <p className="m-0.5 text-xs text-slate-600">
             Tanggal rencana pulang: <strong>{targetDate}</strong> · Unit: <strong>{activeUnitLabel}</strong> · Waktu pulang: <strong>{activeWindowLabel}</strong>
           </p>
-          <p className="m-0.5 text-[11px] text-slate-600">
+          <p className="m-0.5 text-xs text-slate-600">
             Dicetak: <strong>{printedAtLabel} WIB</strong> · Diperbarui: <strong>{formatDateTime(lastUpdated)} WIB</strong> · Total: <strong>{targets.length} pasien</strong> · Tanpa data identitas pasien
           </p>
         </header>
 
         <div className="flex flex-wrap items-end justify-between gap-3 print:hidden">
           <div className="min-w-0">
-            <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">PELAYANAN OPERASIONAL</span>
-            <h2 className="mt-0.5 text-xl font-bold text-slate-900">Pelacakan Pasien Pulang</h2>
+            <span className="block text-xs font-bold uppercase tracking-wider text-slate-500">PELAYANAN OPERASIONAL</span>
+            <h1 className="mt-0.5 text-2xl font-bold text-slate-900">Pelacakan Pasien Pulang</h1>
             <p className="mt-1 text-xs text-slate-500">
               Pantau kesiapan pasien pulang menggunakan kode samaran tanpa nama atau nomor rekam medis.
             </p>
           </div>
           <div className="flex flex-wrap items-end gap-2 print:hidden">
-            <label className="flex flex-col gap-1 text-[11px] font-semibold text-slate-600 flex-1 sm:flex-initial">
+            <label className="flex flex-col gap-1 text-xs font-semibold text-slate-600 flex-1 sm:flex-initial">
               <span>Target tanggal</span>
               <input
                 type="date"
@@ -1436,10 +1436,10 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
             Diperbarui: <strong className="text-slate-800">{formatDateTime(lastUpdated)}</strong> WIB
           </span>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
+            <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700">
               {roleConfig.label}
             </span>
-            <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
+            <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
               usingMock
                 ? 'border-amber-200 bg-amber-50 text-amber-700'
                 : 'border-emerald-200 bg-emerald-50 text-emerald-700'
@@ -1461,7 +1461,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
         </div>
 
         <section className="flex flex-wrap items-end gap-3 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm print:hidden" aria-label="Filter discharge">
-          <label className="flex min-w-[160px] flex-1 sm:flex-initial flex-col gap-1 text-[11px] font-semibold text-slate-600">
+          <label className="flex min-w-[160px] flex-1 sm:flex-initial flex-col gap-1 text-xs font-semibold text-slate-600">
             <span>Unit/Poli</span>
             <select
               className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none focus:border-[#4b5c2a] focus:ring-2 focus:ring-[#4b5c2a]/15"
@@ -1474,7 +1474,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
               ))}
             </select>
           </label>
-          <label className="flex min-w-[180px] flex-1 sm:flex-initial flex-col gap-1 text-[11px] font-semibold text-slate-600">
+          <label className="flex min-w-[180px] flex-1 sm:flex-initial flex-col gap-1 text-xs font-semibold text-slate-600">
             <span>Jendela waktu pulang</span>
             <select
               className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none focus:border-[#4b5c2a] focus:ring-2 focus:ring-[#4b5c2a]/15"
@@ -1487,7 +1487,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
               <option value="MALAM">Malam · ≥ 18:00</option>
             </select>
           </label>
-          <label className="flex min-w-[180px] flex-1 sm:flex-initial flex-col gap-1 text-[11px] font-semibold text-slate-600">
+          <label className="flex min-w-[180px] flex-1 sm:flex-initial flex-col gap-1 text-xs font-semibold text-slate-600">
             <span>Status Pulang</span>
             <select
               className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none focus:border-[#4b5c2a] focus:ring-2 focus:ring-[#4b5c2a]/15"
@@ -1539,38 +1539,38 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
 
         <section className="grid grid-cols-1 gap-3 min-[421px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-6 print:grid-cols-6 print:break-inside-avoid" aria-label="Ringkasan discharge">
           <article className={`${CARD_CLASS} flex flex-col gap-1 p-4 print:shadow-none print:break-inside-avoid`}>
-            <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Target Pulang</span>
-            <strong className="text-2xl font-bold text-slate-900">{loading ? '—' : Number(summary?.total_targets ?? targets.length).toLocaleString('id-ID')}</strong>
-            <span className="text-[11px] text-slate-500">Episode pada tanggal terpilih</span>
+            <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">Target Pulang</span>
+            <strong className="text-4xl font-bold text-slate-900">{loading ? '—' : Number(summary?.total_targets ?? targets.length).toLocaleString('id-ID')}</strong>
+            <span className="text-xs text-slate-500">Episode pada tanggal terpilih</span>
           </article>
           <article className={`${CARD_CLASS} flex flex-col gap-1 p-4 print:shadow-none print:break-inside-avoid`}>
-            <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Siap Pulang</span>
-            <strong className="text-2xl font-bold text-emerald-700">{loading ? '—' : readinessSummary.ready.toLocaleString('id-ID')}</strong>
-            <span className="text-[11px] text-slate-500">Farmasi &amp; Kasir siap</span>
+            <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">Siap Pulang</span>
+            <strong className="text-4xl font-bold text-emerald-700">{loading ? '—' : readinessSummary.ready.toLocaleString('id-ID')}</strong>
+            <span className="text-xs text-slate-500">Farmasi &amp; Kasir siap</span>
           </article>
           <article className={`${CARD_CLASS} flex flex-col gap-1 p-4 print:shadow-none print:break-inside-avoid`}>
-            <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Terhambat</span>
-            <strong className="text-2xl font-bold text-rose-700">{loading ? '—' : readinessSummary.blocked.toLocaleString('id-ID')}</strong>
-            <span className="text-[11px] text-slate-500">Perlu tindak lanjut segera</span>
+            <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">Terhambat</span>
+            <strong className="text-4xl font-bold text-rose-700">{loading ? '—' : readinessSummary.blocked.toLocaleString('id-ID')}</strong>
+            <span className="text-xs text-slate-500">Perlu tindak lanjut segera</span>
           </article>
           <article className={`${CARD_CLASS} flex flex-col gap-1 p-4 print:shadow-none print:break-inside-avoid`}>
-            <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Menunggu</span>
-            <strong className="text-2xl font-bold text-amber-700">{loading ? '—' : readinessSummary.pending.toLocaleString('id-ID')}</strong>
-            <span className="text-[11px] text-slate-500">Farmasi atau Kasir belum siap</span>
+            <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">Menunggu</span>
+            <strong className="text-4xl font-bold text-amber-700">{loading ? '—' : readinessSummary.pending.toLocaleString('id-ID')}</strong>
+            <span className="text-xs text-slate-500">Farmasi atau Kasir belum siap</span>
           </article>
           <article className={`${CARD_CLASS} flex flex-col gap-1 p-4 print:shadow-none print:break-inside-avoid`}>
-            <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Sudah Pulang</span>
-            <strong className="text-2xl font-bold text-sky-700">{loading ? '—' : readinessSummary.discharged.toLocaleString('id-ID')}</strong>
-            <span className="text-[11px] text-slate-500">Sudah dikonfirmasi keluar</span>
+            <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">Sudah Pulang</span>
+            <strong className="text-4xl font-bold text-sky-700">{loading ? '—' : readinessSummary.discharged.toLocaleString('id-ID')}</strong>
+            <span className="text-xs text-slate-500">Sudah dikonfirmasi keluar</span>
           </article>
           <article className={`${CARD_CLASS} flex flex-col gap-1 p-4 print:shadow-none print:break-inside-avoid`}>
-            <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Rata-rata Durasi</span>
-            <strong className="text-2xl font-bold text-slate-900">
+            <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">Rata-rata Durasi</span>
+            <strong className="text-4xl font-bold text-slate-900">
               {loading || summary?.median_turnaround_minutes === null || summary?.median_turnaround_minutes === undefined
                 ? '—'
                 : `${Number(summary.median_turnaround_minutes).toLocaleString('id-ID')} mnt`}
             </strong>
-            <span className="text-[11px] text-slate-500">Instruksi pulang sampai keluar</span>
+            <span className="text-xs text-slate-500">Instruksi pulang sampai keluar</span>
           </article>
         </section>
 
@@ -1578,21 +1578,37 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
           <article className={`${CARD_CLASS} print:shadow-none print:break-inside-avoid`}>
             <div className="mb-3 flex items-center justify-between">
               <div>
-                <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">WAKTU PULANG</span>
+                <span className="block text-xs font-bold uppercase tracking-wider text-slate-500">WAKTU PULANG</span>
                 <h2 className="text-xl font-bold text-slate-900">Jendela Waktu Pulang</h2>
               </div>
             </div>
             {windows.length === 0 ? (
-              <div className="flex h-[220px] items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50 text-xs text-slate-500">Belum ada data waktu pulang.</div>
+              <div className="flex h-[250px] items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50 text-xs text-slate-500">Belum ada data waktu pulang.</div>
             ) : (
-              <div className="relative h-[220px] w-full">
+              <div className="relative h-[250px] w-full">
                 <Bar
                   data={windowChartData}
                   options={{
                     responsive: true,
                     maintainAspectRatio: false,
-                    plugins: { legend: { display: false } },
-                    scales: { y: { beginAtZero: true, ticks: { precision: 0 } } },
+                    plugins: {
+                      legend: { display: false },
+                      tooltip: {
+                        titleFont: { size: 13, weight: 600 },
+                        bodyFont: { size: 13 },
+                      },
+                    },
+                    scales: {
+                      x: {
+                        ticks: { color: '#475569', font: { size: 13, weight: 600 }, padding: 8 },
+                        grid: { display: false },
+                      },
+                      y: {
+                        beginAtZero: true,
+                        ticks: { precision: 0, color: '#475569', font: { size: 12, weight: 600 }, padding: 6 },
+                        grid: { color: '#e2e8f0' },
+                      },
+                    },
                   }}
                 />
               </div>
@@ -1601,14 +1617,14 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
           <article className={`${CARD_CLASS} print:shadow-none print:break-inside-avoid`}>
             <div className="mb-3 flex items-center justify-between">
               <div>
-                <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">ANALISIS HAMBATAN</span>
+                <span className="block text-xs font-bold uppercase tracking-wider text-slate-500">ANALISIS HAMBATAN</span>
                 <h2 className="text-xl font-bold text-slate-900">Hambatan Terbanyak</h2>
               </div>
             </div>
             {pareto.length === 0 ? (
-              <div className="flex h-[220px] items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50 text-xs text-slate-500">Belum ada data hambatan.</div>
+              <div className="flex h-[250px] items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50 text-xs text-slate-500">Belum ada data hambatan.</div>
             ) : (
-              <div className="relative h-[220px] w-full">
+              <div className="relative h-[250px] w-full">
                 <Chart
                   type="bar"
                   data={paretoChartData}
@@ -1616,9 +1632,38 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                     responsive: true,
                     maintainAspectRatio: false,
                     interaction: { mode: 'index', intersect: false },
+                    plugins: {
+                      legend: {
+                        position: 'bottom',
+                        labels: { color: '#334155', font: { size: 13, weight: 600 }, padding: 16 },
+                      },
+                      tooltip: {
+                        titleFont: { size: 13, weight: 600 },
+                        bodyFont: { size: 13 },
+                      },
+                    },
                     scales: {
-                      y: { beginAtZero: true, ticks: { precision: 0 } },
-                      y1: { beginAtZero: true, max: 100, position: 'right', grid: { drawOnChartArea: false } },
+                      x: {
+                        ticks: {
+                          color: '#475569',
+                          font: { size: 12, weight: 600 },
+                          maxRotation: 25,
+                          minRotation: 0,
+                        },
+                        grid: { display: false },
+                      },
+                      y: {
+                        beginAtZero: true,
+                        ticks: { precision: 0, color: '#475569', font: { size: 12, weight: 600 }, padding: 6 },
+                        grid: { color: '#e2e8f0' },
+                      },
+                      y1: {
+                        beginAtZero: true,
+                        max: 100,
+                        position: 'right',
+                        ticks: { color: '#475569', font: { size: 12, weight: 600 }, padding: 6 },
+                        grid: { drawOnChartArea: false },
+                      },
                     },
                   }}
                 />
@@ -1630,7 +1675,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
         <section className={`${CARD_CLASS} print:shadow-none print:break-inside-avoid`}>
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div>
-              <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">DAFTAR PASIEN</span>
+              <span className="block text-xs font-bold uppercase tracking-wider text-slate-500">DAFTAR PASIEN</span>
               <h2 className="text-xl font-bold text-slate-900">Kesiapan Pulang</h2>
             </div>
             <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">
@@ -1645,9 +1690,9 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
           </div>
           <div className="hidden md:block print:block">
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[980px] border-collapse text-left text-xs print:min-w-0 print:text-[9.5px]">
+              <table className="w-full min-w-[980px] border-collapse text-left text-sm print:min-w-0 print:text-sm">
                 <thead>
-                  <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase tracking-wide text-slate-600">
+                  <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-600">
                     <th className="px-3 py-2.5">Kode Pasien</th>
                     <th className="px-3 py-2.5">Unit/Poli</th>
                     <th className="px-3 py-2.5">Kesiapan</th>
@@ -1684,7 +1729,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                               {getReadinessMeta(row).label}
                             </span>
                             {needsLabCheck(row) && (
-                              <span className="whitespace-nowrap text-[10px] font-medium text-amber-700">
+                              <span className="whitespace-nowrap text-xs font-medium text-amber-700">
                                 Cek hasil lab
                               </span>
                             )}
@@ -1708,7 +1753,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                                 <span className={getInitialsStatus(row[field.key])}>{getStatusLabel(row[field.key] || 'PENDING')}</span>
                               )}
                               {field.key === 'status_admin_bpjs' && (
-                                <small className={`whitespace-nowrap text-[10px] ${
+                                <small className={`whitespace-nowrap text-xs ${
                                   row.status_admin_bpjs === 'READY' ? 'text-emerald-700' : 'text-slate-500'
                                 }`}>
                                   {formatAdminReadyLabel(row)}
@@ -1721,13 +1766,13 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                           <td key={field.key} className="px-3 py-2.5">
                             {field.key === 'actual_discharge_at' ? (
                               row.actual_discharge_at ? (
-                                <span className="whitespace-nowrap text-[11px] font-medium text-sky-700">
+                                <span className="whitespace-nowrap text-xs font-medium text-sky-700">
                                   {formatDateTime(row.actual_discharge_at)}
                                 </span>
                               ) : canConfirmDischarge && getOverallStatus(row) === 'READY' ? (
                                 <Button
                                   type="button"
-                                  className="inline-flex items-center justify-center gap-1 rounded-lg bg-[#4b5c2a] px-2.5 py-1.5 text-[11px] font-semibold text-white whitespace-nowrap transition-colors hover:bg-[#3e4d23] disabled:opacity-60 disabled:cursor-not-allowed"
+                                  className="inline-flex items-center justify-center gap-1 rounded-lg bg-[#4b5c2a] px-2.5 py-1.5 text-xs font-semibold text-white whitespace-nowrap transition-colors hover:bg-[#3e4d23] disabled:opacity-60 disabled:cursor-not-allowed"
                                   variant="primary"
                                   size="sm"
                                   disabled={saving}
@@ -1737,10 +1782,10 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                                   Konfirmasi Pasien Keluar
                                 </Button>
                               ) : (
-                                <span className="whitespace-nowrap text-[11px] text-slate-400">Belum keluar</span>
+                                <span className="whitespace-nowrap text-xs text-slate-400">Belum keluar</span>
                               )
                             ) : userRole === 'dokter' ? (
-                              <span className={`whitespace-nowrap text-[11px] ${
+                              <span className={`whitespace-nowrap text-xs ${
                                 row[field.key] ? 'font-semibold text-slate-700' : 'text-slate-400'
                               }`}>
                                 {row[field.key] ? formatTimelineTime(row[field.key]) : 'Belum diisi'}
@@ -1748,14 +1793,14 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                             ) : canEditField(field.key) ? (
                               <input
                                 type="datetime-local"
-                                className="h-8 rounded-lg border border-slate-200 bg-white px-2 text-[11px] text-slate-800 outline-none focus:border-[#4b5c2a] focus:ring-2 focus:ring-[#4b5c2a]/15"
+                                className="h-8 rounded-lg border border-slate-200 bg-white px-2 text-xs text-slate-800 outline-none focus:border-[#4b5c2a] focus:ring-2 focus:ring-[#4b5c2a]/15"
                                 value={toDateTimeLocal(row[field.key])}
                                 disabled={saving}
                                 aria-label={`${field.label} ${row.episode_code}`}
                                 onChange={(event) => handleStatusChange(row.id_target, field.key, event.target.value)}
                               />
                             ) : (
-                              <span className="whitespace-nowrap text-[11px] text-slate-600">
+                              <span className="whitespace-nowrap text-xs text-slate-600">
                                 {formatDateTime(row[field.key])}
                               </span>
                             )}
@@ -1765,7 +1810,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                           {(() => {
                              const visibleBarriers = getActiveVisibleBarriers(row.barriers || []);
                             return visibleBarriers.length ? (
-                              <span className="inline-flex items-center rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 text-[11px] font-medium text-rose-700 whitespace-nowrap">
+                              <span className="inline-flex items-center rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 text-xs font-medium text-rose-700 whitespace-nowrap">
                                 {visibleBarriers.length} · {getBarrierLabel(visibleBarriers[0].category)}
                               </span>
                             ) : <span className="text-slate-400">—</span>;
@@ -1842,13 +1887,13 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                           {readiness.label}
                         </span>
                         {needsLabCheck(row) && (
-                          <span className="whitespace-nowrap text-[10px] font-medium text-amber-700">
+                          <span className="whitespace-nowrap text-xs font-medium text-amber-700">
                             Cek hasil lab
                           </span>
                         )}
                       </div>
                     </div>
-                    <div className="flex items-center gap-2 text-[11px] font-medium text-slate-600">
+                    <div className="flex items-center gap-2 text-xs font-medium text-slate-600">
                       <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-200">
                         <span
                           className={`block h-full rounded-full transition-all ${progressColor}`}
@@ -1860,7 +1905,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                     <div className="grid grid-cols-2 gap-2">
                       {CHECKLIST_FIELDS.map((field) => (
                         <div key={field.key} className="flex flex-col gap-1 rounded-xl border border-slate-200 bg-white p-2">
-                          <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">{field.label}</span>
+                          <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">{field.label}</span>
                           {canEditField(field.key) ? (
                             <select
                               className={`${getInitialsStatus(row[field.key])} w-full cursor-pointer outline-none`}
@@ -1877,7 +1922,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                             <strong className={`${getInitialsStatus(row[field.key])} self-start`}>{getStatusLabel(row[field.key] || 'PENDING')}</strong>
                           )}
                           {field.key === 'status_admin_bpjs' && (
-                            <small className={`text-[10px] ${
+                            <small className={`text-xs ${
                               row.status_admin_bpjs === 'READY' ? 'text-emerald-700' : 'text-slate-500'
                             }`}>
                               {formatAdminReadyLabel(row)}
@@ -1890,8 +1935,8 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                       <div className="grid grid-cols-2 gap-2">
                         {MILESTONE_FIELDS.slice(0, 2).map((field) => (
                           <div key={field.key} className="flex flex-col gap-1 rounded-xl border border-slate-200 bg-white p-2">
-                            <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">{field.label}</span>
-                            <strong className={`text-[11px] ${
+                            <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">{field.label}</span>
+                            <strong className={`text-xs ${
                               row[field.key] ? 'text-slate-700' : 'text-slate-400'
                             }`}>
                               {row[field.key] ? formatTimelineTime(row[field.key]) : 'Belum diisi'}
@@ -1972,7 +2017,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
             >
               <div className="mb-4 flex items-start justify-between gap-3">
                 <div>
-                  <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">DOKTER</span>
+                  <span className="block text-xs font-bold uppercase tracking-wider text-slate-500">DOKTER</span>
                   <h2 id="doctor-visit-title" className="mt-0.5 text-lg font-bold text-slate-900">
                     Catat Hasil Visite
                   </h2>
@@ -2027,7 +2072,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                       type="button"
                       role="tab"
                       aria-selected={doctorVisitModal.tab === key}
-                      className={`inline-flex min-h-10 items-center justify-center gap-1 rounded-lg px-2 py-2 text-[11px] font-semibold transition-colors ${
+                      className={`inline-flex min-h-10 items-center justify-center gap-1 rounded-lg px-2 py-2 text-xs font-semibold transition-colors ${
                         doctorVisitModal.tab === key
                           ? 'bg-white text-[#3f5922] shadow-sm'
                           : 'text-slate-500 hover:text-slate-800'
@@ -2070,7 +2115,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                           }}
                           disabled={saving}
                         />
-                        <span className="text-[11px] font-normal text-slate-500">Kosongkan jika belum dicatat.</span>
+                        <span className="text-xs font-normal text-slate-500">Kosongkan jika belum dicatat.</span>
                       </label>
                       <label className="flex flex-col gap-1.5 text-xs font-semibold text-slate-700">
                         Instruksi Pulang
@@ -2088,7 +2133,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                           }}
                           disabled={saving}
                         />
-                        <span className="text-[11px] font-normal text-slate-500">Kosongkan jika belum dicatat.</span>
+                        <span className="text-xs font-normal text-slate-500">Kosongkan jika belum dicatat.</span>
                       </label>
                     </div>
                     {doctorVisitTimeError && (
@@ -2144,7 +2189,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                         {doctorVisitModal.uploadMessage}
                       </p>
                     )}
-                    <p className="m-0 text-[11px] leading-relaxed text-slate-500">
+                    <p className="m-0 text-xs leading-relaxed text-slate-500">
                       Maksimal 10 MB. File diperiksa di backend dalam memori dan langsung dibuang; belum ada OCR,
                       ekstraksi, atau penyimpanan dokumen.
                     </p>
@@ -2214,7 +2259,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
             >
               <div className="mb-4 flex items-start justify-between gap-3">
                 <div>
-                  <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">TARGET BARU</span>
+                  <span className="block text-xs font-bold uppercase tracking-wider text-slate-500">TARGET BARU</span>
                   <h2 id="discharge-create-title" className="text-lg font-bold text-slate-900">Buat target pulang</h2>
                 </div>
                 <Button
@@ -2245,7 +2290,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                     disabled={saving}
                     required
                   />
-                  <small className="text-[11px] text-slate-500">Gunakan kode samaran; jangan masukkan nama atau nomor rekam medis.</small>
+                  <small className="text-xs text-slate-500">Gunakan kode samaran; jangan masukkan nama atau nomor rekam medis.</small>
                 </div>
                 <div className="flex flex-col gap-1">
                   <label htmlFor="discharge-target-unit" className="text-xs font-semibold text-slate-700">Unit/Poli</label>
@@ -2294,7 +2339,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                       <option value="" disabled>Tidak ada tempat tidur yang sedang terisi</option>
                     )}
                   </select>
-                  <small className="text-[11px] text-slate-500">
+                  <small className="text-xs text-slate-500">
                     Saat pasien dikonfirmasi keluar, keterisian ruangan ini akan dikurangi otomatis.
                   </small>
                 </div>
@@ -2311,7 +2356,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                     }))}
                     disabled={saving}
                   />
-                  <small className="text-[11px] text-slate-500">Diisi oleh perawat sesuai instruksi dokter.</small>
+                  <small className="text-xs text-slate-500">Diisi oleh perawat sesuai instruksi dokter.</small>
                 </div>
                 <div className="flex flex-col gap-1">
                   <label htmlFor="discharge-order-time" className="text-xs font-semibold text-slate-700">Instruksi Pulang (opsional)</label>
@@ -2326,7 +2371,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                     }))}
                     disabled={saving}
                   />
-                  <small className="text-[11px] text-slate-500">Diisi berdasarkan instruksi dokter.</small>
+                  <small className="text-xs text-slate-500">Diisi berdasarkan instruksi dokter.</small>
                 </div>
                 {createMilestoneError && (
                   <p className="m-0 text-xs font-medium text-rose-700" role="alert">
@@ -2392,7 +2437,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
             >
               <div className="mb-4 flex items-start justify-between gap-3">
                 <div>
-                  <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">IMPOR DATA</span>
+                  <span className="block text-xs font-bold uppercase tracking-wider text-slate-500">IMPOR DATA</span>
                   <h2 id="discharge-import-title" className="text-lg font-bold text-slate-900">Impor target discharge</h2>
                 </div>
                 <Button
@@ -2449,8 +2494,8 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
 
               {importRows.length > 0 && (
                 <div className="mb-4 overflow-x-auto rounded-xl border border-slate-200">
-                  <table className="min-w-full divide-y divide-slate-200 text-left text-[11px]">
-                    <thead className="bg-slate-50 text-[10px] font-semibold uppercase tracking-wide text-slate-600">
+                  <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
+                    <thead className="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-600">
                       <tr>
                         {DISCHARGE_IMPORT_COLUMNS.map((column) => (
                           <th key={column} className="whitespace-nowrap px-2.5 py-2">{column}</th>
@@ -2470,7 +2515,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                     </tbody>
                   </table>
                   {importRows.length > 10 && (
-                    <p className="border-t border-slate-200 bg-slate-50 px-3 py-2 text-[11px] text-slate-500">
+                    <p className="border-t border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-500">
                       Pratinjau menampilkan 10 dari {importRows.length} baris.
                     </p>
                   )}
@@ -2512,7 +2557,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
             >
               <div className="mb-4 flex items-start justify-between gap-3">
                 <div>
-                  <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">LAPOR HAMBATAN</span>
+                  <span className="block text-xs font-bold uppercase tracking-wider text-slate-500">LAPOR HAMBATAN</span>
                   <h2 id="discharge-barrier-title" className="text-lg font-bold text-slate-900">Pasien {barrierModal.episodeCode}</h2>
                 </div>
                 <Button
@@ -2584,7 +2629,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
             >
               <div className="mb-4 flex items-start justify-between gap-3">
                 <div>
-                  <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">DETAIL PASIEN</span>
+                  <span className="block text-xs font-bold uppercase tracking-wider text-slate-500">DETAIL PASIEN</span>
                   <div className="mt-0.5 flex flex-wrap items-center gap-2">
                     <h2 id="discharge-detail-title" className="m-0 text-xl font-bold text-slate-900">{detailModal.target?.episode_code}</h2>
                     {detailReadiness && (
@@ -2593,7 +2638,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                       </span>
                     )}
                     {detailModal.target && needsLabCheck(detailModal.target) && (
-                      <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-medium text-amber-700 whitespace-nowrap">
+                      <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-700 whitespace-nowrap">
                         Cek hasil lab
                       </span>
                     )}
@@ -2628,7 +2673,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                   <div className="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-3">
                     {CHECKLIST_FIELDS.map((field) => (
                       <div key={field.key} className="flex min-w-0 flex-col gap-1.5 rounded-xl border border-slate-200 bg-slate-50 p-2.5">
-                        <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">{field.label}</span>
+                        <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">{field.label}</span>
                         <strong className={`${getInitialsStatus(detailModal.target?.[field.key])} self-start`}>
                           {getStatusLabel(detailModal.target?.[field.key] || 'PENDING')}
                         </strong>
@@ -2637,7 +2682,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                   </div>
 
                   <div className="border-t border-slate-200 pt-3.5">
-                    <h3 className="mb-2.5 text-sm font-bold text-slate-900">Lini Masa &amp; Riwayat Perubahan</h3>
+                    <h3 className="mb-2.5 text-base font-semibold text-slate-900">Lini Masa &amp; Riwayat Perubahan</h3>
                     {!timeline?.events.length ? (
                       <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-xs text-slate-500">Belum ada aktivitas yang tercatat.</div>
                     ) : (
@@ -2660,7 +2705,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                   </div>
 
                   <div className="mt-4 border-t border-slate-200 pt-3.5">
-                    <h3 className="mb-2.5 text-sm font-bold text-slate-900">Hambatan</h3>
+                    <h3 className="mb-2.5 text-base font-semibold text-slate-900">Hambatan</h3>
                     {(detailModal.barriers || []).length === 0 ? (
                       <p className="text-xs text-slate-500">Belum ada hambatan yang dilaporkan.</p>
                     ) : (
@@ -2677,14 +2722,14 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                               </div>
                               <span className="break-words text-slate-800">{barrier.catatan || 'Tanpa catatan'}</span>
                               <div className="flex flex-wrap items-center gap-1.5 sm:flex-col sm:items-end">
-                                <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+                                <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-semibold ${
                                   isResolved
                                     ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
                                     : 'border-rose-200 bg-white text-rose-700'
                                 }`}>
                                   {isResolved ? 'Selesai' : 'Aktif'}
                                 </span>
-                                <small className="whitespace-nowrap text-[11px] text-slate-500">
+                                <small className="whitespace-nowrap text-xs text-slate-500">
                                   {isResolved
                                     ? `Diselesaikan ${formatTimelineTime(barrier.resolved_at || '')}`
                                     : `Dilaporkan ${formatTimelineTime(barrier.reported_at || '')}`}

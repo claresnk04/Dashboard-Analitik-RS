@@ -39,12 +39,12 @@ const INVENTORY_FILTERS = [
 const TRANSACTION_PAGE_SIZE = 20;
 const AUDIT_PAGE_SIZE = 20;
 
-const FARMASI_BUTTON_OUTLINE = 'inline-flex h-[34px] items-center gap-1.5 rounded-[7px] border border-slate-200 bg-white px-3 text-[12.5px] font-semibold text-gray-900 hover:border-gray-300 hover:bg-[#f9faf7] disabled:cursor-not-allowed disabled:opacity-60';
-const FARMASI_BUTTON_PRIMARY = 'inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg border border-[#4d6b2a] bg-[#4d6b2a] px-[13px] text-xs font-semibold text-white hover:border-[#3f5922] hover:bg-[#3f5922] disabled:cursor-not-allowed disabled:opacity-60';
+const FARMASI_BUTTON_OUTLINE = 'inline-flex h-[34px] items-center gap-1.5 rounded-[7px] border border-slate-200 bg-white px-3 text-sm font-semibold text-gray-900 hover:border-gray-300 hover:bg-[#f9faf7] disabled:cursor-not-allowed disabled:opacity-60';
+const FARMASI_BUTTON_PRIMARY = 'inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg border border-[#4d6b2a] bg-[#4d6b2a] px-[13px] text-sm font-semibold text-white hover:border-[#3f5922] hover:bg-[#3f5922] disabled:cursor-not-allowed disabled:opacity-60';
 const FARMASI_TABLE_WRAP = 'w-full max-w-full overflow-x-auto overscroll-x-contain [-webkit-overflow-scrolling:touch]';
-const FARMASI_TABLE = 'w-full min-w-max border-collapse text-[13.5px] [&_th]:border-b [&_th]:border-[#e6eadd] [&_th]:bg-[#f9faf7] [&_th]:px-3 [&_th]:py-[11px] [&_th]:text-left [&_th]:text-xs [&_th]:font-semibold [&_th]:text-gray-500 [&_td]:border-b [&_td]:border-[#e6eadd] [&_td]:px-3 [&_td]:py-[11px] [&_td]:text-left [&_tbody_tr:last-child_td]:border-b-0';
+const FARMASI_TABLE = 'w-full min-w-max border-collapse text-sm [&_th]:border-b [&_th]:border-[#e6eadd] [&_th]:bg-[#f9faf7] [&_th]:px-3 [&_th]:py-[11px] [&_th]:text-left [&_th]:text-xs [&_th]:font-semibold [&_th]:text-gray-500 [&_td]:border-b [&_td]:border-[#e6eadd] [&_td]:px-3 [&_td]:py-[11px] [&_td]:text-left [&_tbody_tr:last-child_td]:border-b-0';
 const FARMASI_SECTION = 'min-w-0 rounded-[10px] border border-slate-200 bg-white p-3.5 shadow-[0_2px_12px_rgba(17,24,39,0.05)]';
-const FARMASI_STATUS_BASE = 'inline-flex w-fit max-w-full items-center rounded-full border px-2 py-1 text-[10px] font-bold leading-tight';
+const FARMASI_STATUS_BASE = 'inline-flex w-fit max-w-full items-center rounded-full border px-2 py-1 text-xs font-bold leading-tight';
 
 function getStockStatus(item: Pick<InventoryItem, 'jumlah' | 'stock_threshold'>) {
   const quantity = Number(item.jumlah);
@@ -687,8 +687,8 @@ export default function FarmasiPage() {
     <AppShell canEdit={canEdit} showGlobalFilter={false}>
       <div className="mb-5 flex flex-wrap items-start justify-between gap-4 max-[480px]:mb-4 max-[480px]:gap-3">
         <div>
-          <h1 className="mb-1 text-[22px] font-bold text-gray-900 max-[768px]:text-xl max-[480px]:text-lg">Farmasi &amp; Logistik</h1>
-          <p className="m-0 text-[13.5px] text-gray-500 max-[480px]:text-[12.5px]">
+          <h1 className="mb-1 text-2xl font-bold text-gray-900">Farmasi &amp; Logistik</h1>
+          <p className="m-0 text-sm text-gray-500 max-[480px]:text-xs">
             {canEdit
               ? 'Pantau dan perbarui stok obat serta alat kesehatan. Setiap perubahan tercatat otomatis.'
               : 'Pemantauan ketersediaan stok obat dan alat kesehatan.'}
@@ -717,30 +717,30 @@ export default function FarmasiPage() {
       </div>
 
       {error && (
-        <div className="mb-3.5 mt-1.5 flex items-start gap-2 rounded-lg border border-[#edc2b7] bg-[#fdf0ed] px-3 py-2.5 text-[12.5px] leading-[1.4] text-[#9f3f36]" role="alert">
+        <div className="mb-3.5 mt-1.5 flex items-start gap-2 rounded-lg border border-[#edc2b7] bg-[#fdf0ed] px-3 py-2.5 text-xs leading-[1.4] text-[#9f3f36]" role="alert">
           <AlertCircle size={16} />
           <span>{error}</span>
         </div>
       )}
 
-      {notice && <div className="mb-3.5 mt-1.5 flex items-start gap-2 rounded-lg border border-[#b9d9bd] bg-[#edf7ee] px-3 py-2.5 text-[12.5px] leading-[1.4] text-[#367349]" role="status">{notice}</div>}
+      {notice && <div className="mb-3.5 mt-1.5 flex items-start gap-2 rounded-lg border border-[#b9d9bd] bg-[#edf7ee] px-3 py-2.5 text-xs leading-[1.4] text-[#367349]" role="status">{notice}</div>}
 
       <section className="mb-2 grid grid-cols-2 gap-2 min-[720px]:grid-cols-3" aria-label="Ringkasan farmasi">
         <article className="flex flex-col gap-1 rounded-lg border border-slate-200 bg-white px-3.5 py-3 shadow-[0_2px_12px_rgba(17,24,39,0.05)]">
           <span className="text-xs font-medium text-gray-500">Total Jenis Item</span>
-          <strong className="text-[22px] font-bold tracking-tight text-gray-900">{loading ? '—' : items.length}</strong>
-          <span className="text-[10.5px] leading-[1.4] text-[#77806b]">Obat dan alat kesehatan</span>
+          <strong className="text-4xl font-bold tracking-tight text-gray-900">{loading ? '—' : items.length}</strong>
+          <span className="text-xs leading-[1.4] text-[#77806b]">Obat dan alat kesehatan</span>
         </article>
         <article className="flex flex-col gap-1 rounded-lg border border-slate-200 bg-white px-3.5 py-3 shadow-[0_2px_12px_rgba(17,24,39,0.05)]">
           <span className="text-xs font-medium text-gray-500">Total Stok</span>
-          <strong className="text-[22px] font-bold tracking-tight text-gray-900">
+          <strong className="text-4xl font-bold tracking-tight text-gray-900">
             {loading ? '—' : totalQuantity.toLocaleString('id-ID')}
           </strong>
-          <span className="text-[10.5px] leading-[1.4] text-[#77806b]">Akumulasi satuan stok</span>
+          <span className="text-xs leading-[1.4] text-[#77806b]">Akumulasi satuan stok</span>
         </article>
         <article className="flex flex-col gap-1 rounded-lg border border-slate-200 bg-white px-3.5 py-3 shadow-[0_2px_12px_rgba(17,24,39,0.05)]">
           <span className="text-xs font-medium text-gray-500">Stok Kritis</span>
-          <strong className="text-[22px] font-bold tracking-tight text-gray-900">{loading ? '—' : criticalCount}</strong>
+          <strong className="text-4xl font-bold tracking-tight text-gray-900">{loading ? '—' : criticalCount}</strong>
           <span className={`${FARMASI_STATUS_BASE} ${
             criticalCount > 0
               ? 'border-[#edc2b7] bg-[#fdf0ed] text-[#9f3f36]'
@@ -750,7 +750,7 @@ export default function FarmasiPage() {
           </span>
         </article>
       </section>
-      <p className="mb-0 mt-2 text-[10.5px] leading-[1.45] text-[#78816f]">
+      <p className="mb-0 mt-2 text-xs leading-[1.45] text-[#78816f]">
         Data stok merupakan snapshot terkini; filter periode tidak mengubah persediaan.
       </p>
 
@@ -759,7 +759,7 @@ export default function FarmasiPage() {
           type="button"
           role="tab"
           aria-selected={activeTab === 'inventory'}
-          className={`inline-flex min-h-[34px] items-center gap-1.5 whitespace-nowrap rounded-[7px] px-3 text-[11px] font-semibold text-gray-500 hover:bg-[#eef3e6] hover:text-[#4d6b2a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d6b2a] ${
+          className={`inline-flex min-h-[34px] items-center gap-1.5 whitespace-nowrap rounded-[7px] px-3 text-xs font-semibold text-gray-500 hover:bg-[#eef3e6] hover:text-[#4d6b2a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d6b2a] ${
             activeTab === 'inventory' ? 'bg-[#4d6b2a] text-white shadow-sm hover:bg-[#4d6b2a] hover:text-white' : ''
           }`}
           variant="outline"
@@ -773,7 +773,7 @@ export default function FarmasiPage() {
           type="button"
           role="tab"
           aria-selected={activeTab === 'transactions'}
-          className={`inline-flex min-h-[34px] items-center gap-1.5 whitespace-nowrap rounded-[7px] px-3 text-[11px] font-semibold text-gray-500 hover:bg-[#eef3e6] hover:text-[#4d6b2a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d6b2a] ${
+          className={`inline-flex min-h-[34px] items-center gap-1.5 whitespace-nowrap rounded-[7px] px-3 text-xs font-semibold text-gray-500 hover:bg-[#eef3e6] hover:text-[#4d6b2a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d6b2a] ${
             activeTab === 'transactions' ? 'bg-[#4d6b2a] text-white shadow-sm hover:bg-[#4d6b2a] hover:text-white' : ''
           }`}
           variant="outline"
@@ -787,7 +787,7 @@ export default function FarmasiPage() {
           type="button"
           role="tab"
           aria-selected={activeTab === 'audit'}
-          className={`inline-flex min-h-[34px] items-center gap-1.5 whitespace-nowrap rounded-[7px] px-3 text-[11px] font-semibold text-gray-500 hover:bg-[#eef3e6] hover:text-[#4d6b2a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d6b2a] ${
+          className={`inline-flex min-h-[34px] items-center gap-1.5 whitespace-nowrap rounded-[7px] px-3 text-xs font-semibold text-gray-500 hover:bg-[#eef3e6] hover:text-[#4d6b2a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d6b2a] ${
             activeTab === 'audit' ? 'bg-[#4d6b2a] text-white shadow-sm hover:bg-[#4d6b2a] hover:text-white' : ''
           }`}
           variant="outline"
@@ -804,8 +804,8 @@ export default function FarmasiPage() {
       <section className={FARMASI_SECTION}>
         <div className="mb-2.5 flex h-auto min-h-0 flex-none flex-wrap items-start justify-start gap-3">
           <div>
-            <span className="mb-1 block text-[9px] font-bold tracking-[0.1em] text-[#78816f]">PERSEDIAAN</span>
-            <h2 className="m-0 text-sm font-bold text-gray-900">Stok Obat &amp; Alat Kesehatan</h2>
+            <span className="mb-1 block text-xs font-bold tracking-[0.1em] text-[#78816f]">PERSEDIAAN</span>
+            <h2 className="m-0 text-base font-semibold text-gray-900">Stok Obat &amp; Alat Kesehatan</h2>
           </div>
         </div>
 
@@ -816,7 +816,7 @@ export default function FarmasiPage() {
               type="search"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-               className="h-9 min-w-0 w-full border-0 bg-transparent text-[11px] text-[#30382a] outline-none placeholder:text-[#959c8b] focus:ring-0"
+               className="h-9 min-w-0 w-full border-0 bg-transparent text-xs text-[#30382a] outline-none placeholder:text-[#959c8b] focus:ring-0"
                placeholder="Cari nama obat, alat kesehatan, atau satuan..."
                aria-label="Cari obat atau alat kesehatan"
             />
@@ -826,7 +826,7 @@ export default function FarmasiPage() {
               <Button
                 key={option.value}
                 type="button"
-                className={`min-h-[34px] shrink-0 rounded-full border px-3 text-[11px] font-semibold text-[#67705f] transition-colors hover:border-[#b9c9a7] hover:bg-[#f5f8f0] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d6b2a] disabled:cursor-not-allowed disabled:text-[#a4aa9a] ${
+                className={`min-h-[34px] shrink-0 rounded-full border px-3 text-xs font-semibold text-[#67705f] transition-colors hover:border-[#b9c9a7] hover:bg-[#f5f8f0] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d6b2a] disabled:cursor-not-allowed disabled:text-[#a4aa9a] ${
                   filter === option.value ? 'border-[#45651e] bg-[#45651e] text-white hover:bg-[#45651e] hover:text-white' : 'border-[#dfe5d6] bg-white'
                 }`}
                 variant="outline"
@@ -891,7 +891,7 @@ export default function FarmasiPage() {
             )}
           </div>
           {canEdit && (
-            <div className="mt-[7px] flex flex-wrap items-center gap-x-4 gap-y-2 text-[10.5px] leading-[1.35] text-gray-500">
+            <div className="mt-[7px] flex flex-wrap items-center gap-x-4 gap-y-2 text-xs leading-[1.35] text-gray-500">
               {!loading && items.length === 0 && (
                 <span role="status">Tambahkan obat terlebih dahulu sebelum melakukan restok.</span>
               )}
@@ -931,7 +931,7 @@ export default function FarmasiPage() {
                   return (
                     <tr key={item.id_item}>
                       <td className="font-semibold text-[#293320]">{item.nama_item}</td>
-                      <td><span className="rounded-full bg-[#f1f4ec] px-[7px] py-[3px] text-[9.5px] font-bold capitalize text-[#5e6e4b]">{item.kategori}</span></td>
+                      <td><span className="rounded-full bg-[#f1f4ec] px-[7px] py-[3px] text-xs font-bold capitalize text-[#5e6e4b]">{item.kategori}</span></td>
                       <td className="tabular-nums">
                         <strong>{item.jumlah}</strong> {item.satuan}
                       </td>
@@ -950,7 +950,7 @@ export default function FarmasiPage() {
                       <td className="text-xs leading-[1.3] text-gray-900">
                         <span>{item.updated_by || item.created_by || '—'}</span>
                         {item.updated_at && (
-                          <small className="block text-[10.5px] text-gray-500">{formatAuditTime(item.updated_at)}</small>
+                          <small className="block text-xs text-gray-500">{formatAuditTime(item.updated_at)}</small>
                         )}
                       </td>
                       {canEdit && (
@@ -1003,7 +1003,7 @@ export default function FarmasiPage() {
           </table>
         </div>
         {canEdit && (
-          <p className="mb-0 mt-2 text-[10.5px] leading-[1.45] text-[#78816f]">
+          <p className="mb-0 mt-2 text-xs leading-[1.45] text-[#78816f]">
                 File stok harus berisi Kode Item dan Jumlah Stok. Status waspada berarti stok
                 berada di atas batas minimum hingga 1,5 kali batas minimum.
           </p>
@@ -1016,14 +1016,14 @@ export default function FarmasiPage() {
       <section className={FARMASI_SECTION}>
         <div className="mb-2.5 flex items-center justify-between gap-2">
           <div>
-            <span className="mb-1 block text-[9px] font-bold tracking-[0.1em] text-[#78816f]">RIWAYAT PERUBAHAN</span>
-            <h2 className="m-0 text-sm font-bold text-gray-900">
+            <span className="mb-1 block text-xs font-bold tracking-[0.1em] text-[#78816f]">RIWAYAT PERUBAHAN</span>
+            <h2 className="m-0 text-base font-semibold text-gray-900">
               <History size={15} className="mr-1 inline align-[-2px]" />
               Riwayat Restok
             </h2>
           </div>
           <div className="flex flex-wrap items-center justify-end gap-2.5">
-            <span className="text-[10px] font-semibold text-[#7a8371]">{transactionTotal} transaksi</span>
+            <span className="text-xs font-semibold text-[#7a8371]">{transactionTotal} transaksi</span>
             <Button
               type="button"
               className={FARMASI_BUTTON_OUTLINE}
@@ -1072,7 +1072,7 @@ export default function FarmasiPage() {
                       <span>
                         Dicatat oleh: {trx.created_by || '—'}
                       </span>
-                      <small className="block text-[10.5px] text-gray-500">
+                      <small className="block text-xs text-gray-500">
                         {formatAuditTime(trx.created_at)
                           ? `Waktu dicatat: ${formatAuditTime(trx.created_at)}`
                           : 'Waktu dicatat: —'}
@@ -1082,7 +1082,7 @@ export default function FarmasiPage() {
                           ? `Diubah oleh: ${trx.updated_by}`
                           : 'Belum pernah diedit'}
                       </span>
-                      <small className="block text-[10.5px] text-gray-500">
+                      <small className="block text-xs text-gray-500">
                         {wasTransactionEdited(trx)
                           ? `Waktu diubah: ${formatAuditTime(trx.updated_at)}`
                           : 'Waktu diubah: —'}
@@ -1123,20 +1123,20 @@ export default function FarmasiPage() {
         <section className={FARMASI_SECTION}>
           <div className="mb-2.5 flex items-center justify-between gap-2">
             <div>
-              <span className="mb-1 block text-[9px] font-bold tracking-[0.1em] text-[#78816f]">RIWAYAT PERUBAHAN PERMANEN</span>
-              <h2 className="m-0 text-sm font-bold text-gray-900">
+              <span className="mb-1 block text-xs font-bold tracking-[0.1em] text-[#78816f]">RIWAYAT PERUBAHAN PERMANEN</span>
+              <h2 className="m-0 text-base font-semibold text-gray-900">
                 <History size={15} className="mr-1 inline align-[-2px]" />
                 Riwayat Perubahan Farmasi
               </h2>
             </div>
-            <span className="text-[10px] font-semibold text-[#7a8371]">{auditTotal} perubahan</span>
+            <span className="text-xs font-semibold text-[#7a8371]">{auditTotal} perubahan</span>
           </div>
 
           <div className="mb-3.5 flex flex-wrap items-end gap-2.5 rounded-[9px] border border-slate-200 bg-[#eef3e6] p-2.5" aria-label="Filter riwayat perubahan Farmasi">
-            <label className="flex min-w-[150px] flex-col gap-[5px] text-[10.5px] font-bold text-gray-500">
+            <label className="flex min-w-[150px] flex-col gap-[5px] text-xs font-bold text-gray-500">
               <span>Sumber</span>
               <select
-                className="min-h-[34px] rounded-[7px] border border-slate-200 bg-white px-[9px] py-1.5 text-[11.5px] font-normal text-gray-900 focus:border-[#4d6b2a] focus:outline-none focus:ring-2 focus:ring-[#4d6b2a]/15"
+                className="min-h-[34px] rounded-[7px] border border-slate-200 bg-white px-[9px] py-1.5 text-xs font-normal text-gray-900 focus:border-[#4d6b2a] focus:outline-none focus:ring-2 focus:ring-[#4d6b2a]/15"
                 value={auditFilters.source}
                 onChange={(event) => setAuditFilters((current) => ({
                   ...current,
@@ -1148,10 +1148,10 @@ export default function FarmasiPage() {
                 <option value="transaksi">Transaksi restok</option>
               </select>
             </label>
-            <label className="flex min-w-[150px] flex-col gap-[5px] text-[10.5px] font-bold text-gray-500">
+            <label className="flex min-w-[150px] flex-col gap-[5px] text-xs font-bold text-gray-500">
               <span>Aksi</span>
               <select
-                className="min-h-[34px] rounded-[7px] border border-slate-200 bg-white px-[9px] py-1.5 text-[11.5px] font-normal text-gray-900 focus:border-[#4d6b2a] focus:outline-none focus:ring-2 focus:ring-[#4d6b2a]/15"
+                className="min-h-[34px] rounded-[7px] border border-slate-200 bg-white px-[9px] py-1.5 text-xs font-normal text-gray-900 focus:border-[#4d6b2a] focus:outline-none focus:ring-2 focus:ring-[#4d6b2a]/15"
                 value={auditFilters.aksi}
                 onChange={(event) => setAuditFilters((current) => ({
                   ...current,
@@ -1164,10 +1164,10 @@ export default function FarmasiPage() {
                 <option value="hapus">Hapus</option>
               </select>
             </label>
-            <label className="flex min-w-[150px] flex-1 basis-[190px] flex-col gap-[5px] text-[10.5px] font-bold text-gray-500">
+            <label className="flex min-w-[150px] flex-1 basis-[190px] flex-col gap-[5px] text-xs font-bold text-gray-500">
               <span>Actor</span>
               <input
-                className="min-h-[34px] rounded-[7px] border border-slate-200 bg-white px-[9px] py-1.5 text-[11.5px] font-normal text-gray-900 focus:border-[#4d6b2a] focus:outline-none focus:ring-2 focus:ring-[#4d6b2a]/15"
+                className="min-h-[34px] rounded-[7px] border border-slate-200 bg-white px-[9px] py-1.5 text-xs font-normal text-gray-900 focus:border-[#4d6b2a] focus:outline-none focus:ring-2 focus:ring-[#4d6b2a]/15"
                 type="search"
                 value={auditFilters.actor}
                 onChange={(event) => setAuditFilters((current) => ({
@@ -1191,7 +1191,7 @@ export default function FarmasiPage() {
           </div>
 
           {auditError && (
-            <div className="mb-3.5 mt-1.5 flex items-start gap-2 rounded-lg border border-[#edc2b7] bg-[#fdf0ed] px-3 py-2.5 text-[12.5px] leading-[1.4] text-[#9f3f36]" role="alert">
+            <div className="mb-3.5 mt-1.5 flex items-start gap-2 rounded-lg border border-[#edc2b7] bg-[#fdf0ed] px-3 py-2.5 text-xs leading-[1.4] text-[#9f3f36]" role="alert">
               <AlertCircle size={16} />
               <span>{auditError}</span>
             </div>
@@ -1229,10 +1229,10 @@ export default function FarmasiPage() {
                         <td>{audit.sumber === 'master' ? 'Master stok' : 'Transaksi restok'}</td>
                         <td className="font-semibold text-[#293320]">
                           {itemName}
-                          <small className="mt-[3px] block text-[10px] font-normal text-gray-500">ID item: {audit.id_item || '—'}</small>
+                          <small className="mt-[3px] block text-xs font-normal text-gray-500">ID item: {audit.id_item || '—'}</small>
                         </td>
                         <td>
-                          <span className={`inline-flex rounded-full px-[7px] py-[3px] text-[10.5px] font-bold capitalize ${
+                          <span className={`inline-flex rounded-full px-[7px] py-[3px] text-xs font-bold capitalize ${
                             audit.aksi === 'tambah'
                               ? 'bg-[#e5f4e9] text-[#286642]'
                               : audit.aksi === 'ubah'
@@ -1245,15 +1245,15 @@ export default function FarmasiPage() {
                         <td>{audit.dilakukan_oleh || '—'}</td>
                         <td>
                           <details>
-                            <summary className="cursor-pointer text-[11px] font-bold text-[#4d6b2a]">Lihat snapshot</summary>
+                            <summary className="cursor-pointer text-xs font-bold text-[#4d6b2a]">Lihat snapshot</summary>
                             <div className="mt-2 grid min-w-[380px] grid-cols-2 gap-2">
                               <div>
-                                <strong className="text-[10.5px] text-gray-500">Sebelum</strong>
-                                <pre className="my-1 max-h-[150px] max-w-[260px] overflow-auto whitespace-pre-wrap break-words rounded-md border border-slate-200 bg-[#eef3e6] p-[7px] text-[9.5px] leading-[1.35] text-gray-900">{formatAuditSnapshot(audit.data_lama)}</pre>
+                                <strong className="text-xs text-gray-500">Sebelum</strong>
+                                <pre className="my-1 max-h-[150px] max-w-[260px] overflow-auto whitespace-pre-wrap break-words rounded-md border border-slate-200 bg-[#eef3e6] p-[7px] text-xs leading-[1.35] text-gray-900">{formatAuditSnapshot(audit.data_lama)}</pre>
                               </div>
                               <div>
-                                <strong className="text-[10.5px] text-gray-500">Sesudah</strong>
-                                <pre className="my-1 max-h-[150px] max-w-[260px] overflow-auto whitespace-pre-wrap break-words rounded-md border border-slate-200 bg-[#eef3e6] p-[7px] text-[9.5px] leading-[1.35] text-gray-900">{formatAuditSnapshot(audit.data_baru)}</pre>
+                                <strong className="text-xs text-gray-500">Sesudah</strong>
+                                <pre className="my-1 max-h-[150px] max-w-[260px] overflow-auto whitespace-pre-wrap break-words rounded-md border border-slate-200 bg-[#eef3e6] p-[7px] text-xs leading-[1.35] text-gray-900">{formatAuditSnapshot(audit.data_baru)}</pre>
                               </div>
                             </div>
                           </details>
@@ -1316,7 +1316,7 @@ export default function FarmasiPage() {
           >
             <div className="mb-4 flex items-start justify-between gap-3">
               <div>
-                <span className="mb-1 block text-[9px] font-bold tracking-[0.1em] text-[#78816f]">PERIKSA DATA</span>
+                <span className="mb-1 block text-xs font-bold tracking-[0.1em] text-[#78816f]">PERIKSA DATA</span>
                 <h2 id="farmasi-import-preview-title" className="m-0 text-lg font-bold text-[#293320]">Pratinjau Unggah Stok</h2>
               </div>
               <Button
@@ -1331,7 +1331,7 @@ export default function FarmasiPage() {
                 <X size={17} />
               </Button>
             </div>
-            <p className="mb-3 mt-0 text-[11.5px] leading-[1.4] text-gray-500">
+            <p className="mb-3 mt-0 text-xs leading-[1.4] text-gray-500">
               {importFileName} · {importPreview.length} baris. Jumlah Stok akan menjadi stok akhir.
             </p>
             <div className="my-3 max-h-[300px] overflow-auto rounded-lg border border-slate-200">
@@ -1361,7 +1361,7 @@ export default function FarmasiPage() {
               </table>
             </div>
             {importPreview.length > 10 && (
-              <p className="mb-0 mt-2 text-[10.5px] leading-[1.45] text-[#78816f]">Menampilkan 10 baris pertama dari {importPreview.length} baris.</p>
+              <p className="mb-0 mt-2 text-xs leading-[1.45] text-[#78816f]">Menampilkan 10 baris pertama dari {importPreview.length} baris.</p>
             )}
             <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
               <Button type="button" className={FARMASI_BUTTON_OUTLINE} variant="outline" onClick={closeImportPreview} disabled={importing}>

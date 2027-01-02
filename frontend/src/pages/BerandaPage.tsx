@@ -67,33 +67,87 @@ const DISCHARGE_STATUS_LABELS = [
 const lineOptions: ChartOptions<'line'> = {
   responsive: true,
   maintainAspectRatio: false,
-  plugins: { legend: { display: false } },
+  plugins: {
+    legend: { display: false },
+    tooltip: {
+      titleFont: { size: 13, weight: 600 },
+      bodyFont: { size: 13 },
+    },
+  },
   scales: {
-    x: { grid: { display: false } },
-    y: { beginAtZero: true, ticks: { precision: 0 } },
+    x: {
+      grid: { display: false },
+      ticks: { color: '#475569', font: { size: 12, weight: 600 }, padding: 6 },
+    },
+    y: {
+      beginAtZero: true,
+      ticks: { precision: 0, color: '#475569', font: { size: 12, weight: 600 }, padding: 6 },
+      grid: { color: '#e2e8f0' },
+    },
   },
 };
 
 const bedOptions: ChartOptions<'bar'> = {
   responsive: true,
   maintainAspectRatio: false,
-  plugins: { legend: { position: 'bottom' } },
-  scales: { y: { beginAtZero: true, ticks: { precision: 0 } } },
+  plugins: {
+    legend: {
+      position: 'bottom',
+      labels: { color: '#334155', font: { size: 13, weight: 600 }, padding: 16 },
+    },
+    tooltip: {
+      titleFont: { size: 13, weight: 600 },
+      bodyFont: { size: 13 },
+    },
+  },
+  scales: {
+    x: { ticks: { color: '#475569', font: { size: 12, weight: 600 }, padding: 6 } },
+    y: {
+      beginAtZero: true,
+      ticks: { precision: 0, color: '#475569', font: { size: 12, weight: 600 }, padding: 6 },
+      grid: { color: '#e2e8f0' },
+    },
+  },
 };
 
 const dischargeOptions: ChartOptions<'doughnut'> = {
   responsive: true,
   maintainAspectRatio: false,
   cutout: '62%',
-  plugins: { legend: { position: 'bottom' } },
+  plugins: {
+    legend: {
+      position: 'bottom',
+      labels: { color: '#334155', font: { size: 13, weight: 600 }, padding: 16 },
+    },
+    tooltip: {
+      titleFont: { size: 13, weight: 600 },
+      bodyFont: { size: 13 },
+    },
+  },
 };
 
 const stockOptions: ChartOptions<'bar'> = {
   indexAxis: 'y',
   responsive: true,
   maintainAspectRatio: false,
-  plugins: { legend: { position: 'bottom' } },
-  scales: { x: { beginAtZero: true } },
+  plugins: {
+    legend: {
+      position: 'bottom',
+      labels: { color: '#334155', font: { size: 13, weight: 600 }, padding: 16 },
+    },
+    tooltip: {
+      titleFont: { size: 13, weight: 600 },
+      bodyFont: { size: 13 },
+    },
+  },
+  scales: {
+    x: {
+      beginAtZero: true,
+      ticks: { color: '#475569', font: { size: 12, weight: 600 }, padding: 6 },
+      grid: { color: '#e2e8f0' },
+    },
+    y: { ticks: { color: '#475569', font: { size: 12, weight: 600 }, padding: 6 } },
+  },
 };
 
 function formatNumber(value: number, digits = 0): string {
@@ -115,7 +169,7 @@ function ChartPanel({
   return (
     <section className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
       <div className="mb-4">
-        <h2 className="m-0 text-sm font-bold text-slate-900">{title}</h2>
+        <h2 className="m-0 text-base font-semibold text-slate-900">{title}</h2>
         {description && <p className="mb-0 mt-1 text-xs text-slate-500">{description}</p>}
       </div>
       {children}
@@ -290,7 +344,7 @@ export default function BerandaPage() {
       <div className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-emerald-700">Executive Summary</p>
-          <h1 className="m-0 text-xl font-bold text-slate-900 sm:text-2xl">Ringkasan Operasional Rumah Sakit</h1>
+          <h1 className="m-0 text-2xl font-bold text-slate-900">Ringkasan Operasional Rumah Sakit</h1>
           <p className="mb-0 mt-1 text-sm text-slate-500">Gambaran agregat operasional tanpa identitas pasien.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -354,7 +408,7 @@ export default function BerandaPage() {
               <span className="text-xs font-medium text-slate-500">{label}</span>
               <span className={`rounded-lg p-2 ${tone}`}><Icon size={16} /></span>
             </div>
-            <strong className="block truncate text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
+                    <strong className="block truncate text-4xl font-bold tracking-tight text-slate-900">
               {loading && !summary ? '—' : `${formatNumber(value ?? 0, digits)}${suffix}`}
             </strong>
           </article>
@@ -386,15 +440,15 @@ export default function BerandaPage() {
               <>
                 <div className="mb-3 grid grid-cols-3 gap-2">
                   <div className="rounded-lg bg-slate-50 p-2.5">
-                    <span className="block text-[11px] text-slate-500">Jenis item</span>
+                    <span className="block text-xs text-slate-500">Jenis item</span>
                     <strong className="text-sm text-slate-900">{formatNumber(summary.pharmacy_summary.total_jenis_item)}</strong>
                   </div>
                   <div className="rounded-lg bg-slate-50 p-2.5">
-                    <span className="block text-[11px] text-slate-500">Total stok</span>
+                    <span className="block text-xs text-slate-500">Total stok</span>
                     <strong className="text-sm text-slate-900">{formatNumber(summary.pharmacy_summary.total_stok)}</strong>
                   </div>
                   <div className="rounded-lg bg-rose-50 p-2.5">
-                    <span className="block text-[11px] text-rose-700">Kritis / waspada</span>
+                    <span className="block text-xs text-rose-700">Kritis / waspada</span>
                     <strong className="text-sm text-rose-800">
                       {formatNumber(summary.pharmacy_summary.stok_kritis)} / {formatNumber(summary.pharmacy_summary.stok_waspada)}
                     </strong>
@@ -414,7 +468,7 @@ export default function BerandaPage() {
         <section className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 shadow-sm" aria-labelledby="unit-summary-heading">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 id="unit-summary-heading" className="m-0 text-sm font-bold text-slate-900">Ringkasan Unit</h2>
+              <h2 id="unit-summary-heading" className="m-0 text-base font-semibold text-slate-900">Ringkasan Unit</h2>
               <p className="mb-0 mt-1 text-xs text-slate-500">Kunjungan, BOR, dan waktu tunggu rata-rata.</p>
             </div>
             <span className="text-xs text-slate-500">{periodLabel}</span>
@@ -460,7 +514,7 @@ export default function BerandaPage() {
         <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm" aria-labelledby="priority-alerts-heading">
           <div className="mb-3 flex items-center justify-between gap-2">
             <div>
-              <h2 id="priority-alerts-heading" className="m-0 text-sm font-bold text-slate-900">Alert Prioritas</h2>
+              <h2 id="priority-alerts-heading" className="m-0 text-base font-semibold text-slate-900">Alert Prioritas</h2>
               <p className="mb-0 mt-1 text-xs text-slate-500">Indikator yang memerlukan perhatian.</p>
             </div>
             <AlertCircle size={18} className="text-amber-600" aria-hidden="true" />
@@ -476,7 +530,7 @@ export default function BerandaPage() {
               >
                 <div className="mb-1 flex items-center justify-between gap-2">
                   <h3 className="m-0 text-sm font-semibold text-slate-900">{alert.title}</h3>
-                  <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                  <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${
                     alert.priority === 'critical' ? 'bg-rose-50 text-rose-700' : 'bg-amber-50 text-amber-700'
                   }`}>
                     {alert.priority === 'critical' ? 'Kritis' : 'Waspada'}
