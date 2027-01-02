@@ -327,11 +327,11 @@ export default function BerandaPage() {
 
   const kpis = [
     { label: 'Total Kunjungan', value: summary?.kpis.total_kunjungan, suffix: '', icon: Users, tone: 'text-emerald-700 bg-emerald-50' },
-    { label: 'BOR Rumah Sakit', value: summary?.kpis.bor_rs, suffix: '%', digits: 1, icon: BedDouble, tone: 'text-blue-700 bg-blue-50' },
+    { label: 'BOR Rumah Sakit', tooltip: 'Bed Occupancy Rate: persentase tempat tidur rumah sakit yang sedang terisi.', value: summary?.kpis.bor_rs, suffix: '%', digits: 1, icon: BedDouble, tone: 'text-blue-700 bg-blue-50' },
     { label: 'Tempat Tidur Tersedia', value: summary?.kpis.tt_tersedia, suffix: '', icon: BedDouble, tone: 'text-cyan-700 bg-cyan-50' },
     { label: 'Waktu Tunggu IGD', value: summary?.kpis.waktu_tunggu_igd, suffix: ' mnt', digits: 1, icon: Clock3, tone: 'text-amber-700 bg-amber-50' },
-    { label: 'Pasien Siap Pulang', value: summary?.kpis.pasien_siap_pulang, suffix: '', icon: Activity, tone: 'text-violet-700 bg-violet-50' },
-    { label: 'Stok Kritis', value: summary?.kpis.stok_kritis, suffix: ' item', icon: PackageOpen, tone: 'text-rose-700 bg-rose-50' },
+    { label: 'Pasien Siap Pulang', tooltip: 'Pasien dengan status Farmasi dan Admin/BPJS sudah Siap (READY).', value: summary?.kpis.pasien_siap_pulang, suffix: '', icon: Activity, tone: 'text-violet-700 bg-violet-50' },
+    { label: 'Stok Kritis', tooltip: 'Jumlah item obat/alkes yang stoknya sudah mencapai atau di bawah batas minimum.', value: summary?.kpis.stok_kritis, suffix: ' item', icon: PackageOpen, tone: 'text-rose-700 bg-rose-50', highlightDanger: (summary?.kpis.stok_kritis ?? 0) > 0 },
   ];
 
   return (
@@ -402,13 +402,21 @@ export default function BerandaPage() {
       )}
 
       <section className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-3 2xl:grid-cols-6" aria-label="KPI utama">
-        {kpis.map(({ label, value, suffix, digits = 0, icon: Icon, tone }) => (
-          <article key={label} className="min-w-0 rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm sm:p-4">
+        {kpis.map(({ label, tooltip, value, suffix, digits = 0, icon: Icon, tone, highlightDanger }) => (
+          <article
+            key={label}
+            title={tooltip}
+            className={`min-w-0 rounded-xl border bg-white p-3.5 shadow-sm sm:p-4 ${
+              highlightDanger ? 'border-rose-300' : 'border-slate-200'
+            }`}
+          >
             <div className="mb-3 flex items-center justify-between gap-2">
-              <span className="text-xs font-medium text-slate-500">{label}</span>
+              <span className="text-[13px] font-medium text-slate-600">{label}</span>
               <span className={`rounded-lg p-2 ${tone}`}><Icon size={16} /></span>
             </div>
-                    <strong className="block truncate text-4xl font-bold tracking-tight text-slate-900">
+            <strong className={`block truncate text-4xl font-bold tracking-tight ${
+              highlightDanger ? 'text-rose-700' : 'text-slate-900'
+            }`}>
               {loading && !summary ? '—' : `${formatNumber(value ?? 0, digits)}${suffix}`}
             </strong>
           </article>

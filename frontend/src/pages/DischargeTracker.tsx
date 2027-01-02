@@ -41,10 +41,14 @@ import { useNotifications } from '../context/NotificationContext';
 import useAutoRefresh from '../hooks/useAutoRefresh';
 import useModalAccessibility from '../hooks/useModalAccessibility';
 import {
+  CHECKLIST_OWNER_LABELS,
   getBarrierLabel,
+  getDischargeBlockerReasons,
   getOverallStatus,
   getOverallStatusLabel,
+  getOverallStatusTooltip,
   getStatusLabel,
+  getStatusTooltip,
   isHiddenBarrierCategory,
   needsLabCheck,
 } from '../utils/dischargeLabels';
@@ -421,6 +425,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
   const [unitFilter, setUnitFilter] = useState('');
   const [windowFilter, setWindowFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
+  const [actionNeededOnly, setActionNeededOnly] = useState(false);
   const [unitOptions, setUnitOptions] = useState<{ id_poli: number; nama_poli: string }[]>([]);
   const [bedOptions, setBedOptions] = useState<Array<{
     id_tt: number;
@@ -1463,12 +1468,50 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
     ],
   }), [pareto]);
 
+  const needsActionForRole = useCallback((row: DischargeTarget): boolean => {
+    if (row.actual_discharge_at) return false;
+    const activeBarriers = getActiveVisibleBarriers(row.barriers || []);
+    const overallStatus = getOverallStatus(row);
+    if (userRole === 'dokter') {
+      return !row.doctor_visit_at
+        || !row.discharge_order_at
+        || activeBarriers.some((barrier) => barrier.category === 'CLINICAL_PENDING');
+    }
+    if (userRole === 'farmasi') {
+      return (row.status_farmasi !== 'READY' && row.status_farmasi !== 'NA')
+        || activeBarriers.some((barrier) => barrier.category === 'PHARMACY_MEDS');
+    }
+    if (userRole === 'kasir') {
+      return (row.status_admin_bpjs !== 'READY' && row.status_admin_bpjs !== 'NA')
+        || activeBarriers.some((barrier) => barrier.category === 'INSURANCE_AUTH');
+    }
+    if (userRole === 'pelayanan_igd') {
+      return ['PENDING', 'BLOCKED'].includes(row.status_lab_penunjang || 'PENDING')
+        || overallStatus === 'READY'
+        || activeBarriers.some((barrier) => !['PHARMACY_MEDS', 'INSURANCE_AUTH'].includes(barrier.category));
+    }
+    if (userRole === 'admin_it') {
+      return overallStatus === 'BLOCKED'
+        || overallStatus === 'PENDING'
+        || overallStatus === 'READY'
+        || activeBarriers.length > 0;
+    }
+    return overallStatus === 'BLOCKED' || activeBarriers.length > 0;
+  }, [userRole]);
+
+  const actionNeededCount = useMemo(
+    () => targets.filter((row) => needsActionForRole(row)).length,
+    [targets, needsActionForRole]
+  );
+
   const availableCategories = roleConfig.barrierCategories;
   const displayedTargets = useMemo(() => (
-    statusFilter
-      ? targets.filter((row) => getOverallStatus(row) === statusFilter)
-      : targets
-  ), [statusFilter, targets]);
+    targets.filter((row) => {
+      if (statusFilter && getOverallStatus(row) !== statusFilter) return false;
+      if (actionNeededOnly && !needsActionForRole(row)) return false;
+      return true;
+    })
+  ), [actionNeededOnly, needsActionForRole, statusFilter, targets]);
 
   const readinessSummary = useMemo(() => targets.reduce((summaryValue, row) => {
     const status = getOverallStatus(row);
@@ -1706,7 +1749,25 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
               <option value="DISCHARGED">Sudah Pulang</option>
             </select>
           </label>
-          {(unitFilter || windowFilter || statusFilter) && (
+          <Button
+            type="button"
+            variant={actionNeededOnly ? 'primary' : 'outline'}
+            size="sm"
+            aria-pressed={actionNeededOnly}
+            onClick={() => setActionNeededOnly((current) => !current)}
+            title="Tampilkan hanya episode yang membutuhkan tindakan sesuai peran Anda."
+            className={actionNeededOnly
+              ? 'inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-[#4b5c2a] px-3.5 text-xs font-semibold text-white whitespace-nowrap transition-colors hover:bg-[#3e4d23]'
+              : 'inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-[#4b5c2a]/30 bg-[#eef3e6] px-3.5 text-xs font-semibold text-[#3f5922] whitespace-nowrap transition-colors hover:bg-[#e3ebd5]'}
+          >
+            <span>Perlu Saya Tindak</span>
+            <span className={`inline-flex min-w-[20px] items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] font-bold ${
+              actionNeededOnly ? 'bg-white/20 text-white' : 'bg-[#4b5c2a] text-white'
+            }`}>
+              {actionNeededCount}
+            </span>
+          </Button>
+          {(unitFilter || windowFilter || statusFilter || actionNeededOnly) && (
             <Button
               type="button"
               className={OUTLINE_BTN_CLASS}
@@ -1716,6 +1777,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                 setUnitFilter('');
                 setWindowFilter('');
                 setStatusFilter('');
+                setActionNeededOnly(false);
               }}
             >
               Reset filter
@@ -1918,7 +1980,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                         <td className="px-3 py-2.5 font-semibold">
                           <Button
                             type="button"
-                            className="border-0 bg-transparent p-0 font-mono text-xs font-bold text-[#4b5c2a] underline-offset-2 hover:underline"
+                            className="border-0 bg-transparent p-0 font-mono text-[15px] font-bold text-[#2f4518] underline-offset-2 hover:underline"
                             variant="outline"
                             size="sm"
                             onClick={() => openDetail(row)}
@@ -1930,7 +1992,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                         <td className="px-3 py-2.5 text-slate-700">{row.nama_poli || '—'}</td>
                         <td className="px-3 py-2.5">
                           <div className="flex flex-col items-start gap-1">
-                            <span className={getReadinessMeta(row).className}>
+                            <span className={getReadinessMeta(row).className} title={getOverallStatusTooltip(row)}>
                               {getReadinessMeta(row).label}
                             </span>
                             {needsLabCheck(row) && (
@@ -1947,6 +2009,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                                 <select
                                   className={`${getInitialsStatus(row[field.key])} cursor-pointer outline-none focus:ring-2 focus:ring-[#4b5c2a]/20`}
                                   value={row[field.key] || 'PENDING'}
+                                  title={getStatusTooltip(row[field.key] || 'PENDING')}
                                   disabled={saving}
                                   onChange={(event) => handleStatusChange(row.id_target, field.key, event.target.value)}
                                 >
@@ -1955,7 +2018,12 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                                   ))}
                                 </select>
                               ) : (
-                                <span className={getInitialsStatus(row[field.key])}>{getStatusLabel(row[field.key] || 'PENDING')}</span>
+                                <span
+                                  className={getInitialsStatus(row[field.key])}
+                                  title={`${getStatusTooltip(row[field.key] || 'PENDING')} Diubah oleh ${CHECKLIST_OWNER_LABELS[field.key] || 'unit terkait'}.`}
+                                >
+                                  {getStatusLabel(row[field.key] || 'PENDING')}
+                                </span>
                               )}
                               {field.key === 'status_admin_bpjs' && (
                                 <small className={`whitespace-nowrap text-xs ${
@@ -1987,7 +2055,12 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                                   Konfirmasi Pasien Keluar
                                 </Button>
                               ) : (
-                                <span className="whitespace-nowrap text-xs text-slate-400">Belum keluar</span>
+                                <span
+                                  className="whitespace-nowrap text-xs text-slate-500"
+                                  title={getDischargeBlockerReasons(row).join(' · ') || 'Menunggu konfirmasi keluar.'}
+                                >
+                                  {getDischargeBlockerReasons(row).length > 0 ? 'Belum siap keluar' : 'Belum keluar'}
+                                </span>
                               )
                             ) : userRole === 'dokter' ? (
                               <span className={`whitespace-nowrap text-xs ${
@@ -2076,7 +2149,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                       <div className="flex flex-col gap-0.5 min-w-0">
                         <Button
                           type="button"
-                          className="self-start border-0 bg-transparent p-0 font-mono text-sm font-bold text-[#4b5c2a] underline-offset-2 hover:underline"
+                          className="self-start border-0 bg-transparent p-0 font-mono text-[15px] font-bold text-[#2f4518] underline-offset-2 hover:underline"
                           variant="outline"
                           size="sm"
                           onClick={() => openDetail(row)}
@@ -2087,7 +2160,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                         <span className="text-xs text-slate-500">{row.nama_poli || 'Unit belum ditentukan'}</span>
                       </div>
                       <div className="flex flex-col items-end gap-1">
-                        <span className={readiness.className}>
+                        <span className={readiness.className} title={getOverallStatusTooltip(row)}>
                           <ReadinessIcon size={13} />
                           {readiness.label}
                         </span>
@@ -2124,7 +2197,12 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                               ))}
                             </select>
                           ) : (
-                            <strong className={`${getInitialsStatus(row[field.key])} self-start`}>{getStatusLabel(row[field.key] || 'PENDING')}</strong>
+                            <strong
+                              className={`${getInitialsStatus(row[field.key])} self-start`}
+                              title={`${getStatusTooltip(row[field.key] || 'PENDING')} Diubah oleh ${CHECKLIST_OWNER_LABELS[field.key] || 'unit terkait'}.`}
+                            >
+                              {getStatusLabel(row[field.key] || 'PENDING')}
+                            </strong>
                           )}
                           {field.key === 'status_admin_bpjs' && (
                             <small className={`text-xs ${
@@ -2226,8 +2304,8 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                   <h2 id="doctor-visit-title" className="mt-0.5 text-lg font-bold text-slate-900">
                     Catat Hasil Visite
                   </h2>
-                  <p className="mt-1 text-xs text-slate-500">
-                    Catat waktu untuk satu episode atau unggah file sementara.
+                  <p className="mt-1 text-xs text-slate-600">
+                    Pilih episode, lalu isi minimal salah satu jam (Visite atau Instruksi Pulang) tanpa nama pasien/No. RM/NIK.
                   </p>
                 </div>
                 <Button
@@ -2499,6 +2577,31 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                     {doctorVisitUploadError}
                   </p>
                 )}
+
+                {(() => {
+                  let disabledReason = '';
+                  if (!saving) {
+                    if (doctorVisitModal.tab === 'manual') {
+                      if (!doctorVisitModal.targetId) disabledReason = 'Pilih episode terlebih dahulu untuk menyimpan.';
+                      else if (!doctorVisitModal.doctorVisitAt && !doctorVisitModal.dischargeOrderAt) disabledReason = 'Isi minimal Jam Visite Dokter atau Instruksi Pulang.';
+                      else if (doctorVisitTimeError) disabledReason = doctorVisitTimeError;
+                      else if (!doctorVisitModal.confirmed) disabledReason = 'Centang kotak konfirmasi waktu sebelum menyimpan.';
+                    } else if (usingMock) {
+                      disabledReason = 'Unggah foto/dokumen memerlukan koneksi server aktif.';
+                    } else if (!doctorVisitModal.targetId) {
+                      disabledReason = 'Pilih episode terlebih dahulu sebelum mengunggah.';
+                    } else if (!doctorVisitModal.file) {
+                      disabledReason = doctorVisitModal.tab === 'foto'
+                        ? 'Ambil atau pilih foto JPG/PNG terlebih dahulu.'
+                        : 'Pilih file PDF terlebih dahulu.';
+                    }
+                  }
+                  return disabledReason ? (
+                    <p className="m-0 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600" role="note">
+                      {disabledReason}
+                    </p>
+                  ) : null;
+                })()}
 
                 <div className="flex items-center justify-end gap-2 border-t border-slate-200 pt-3">
                   <Button
@@ -2926,8 +3029,8 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                   <span className="block text-xs font-bold uppercase tracking-wider text-slate-500">DETAIL PASIEN</span>
                   <div className="mt-0.5 flex flex-wrap items-center gap-2">
                     <h2 id="discharge-detail-title" className="m-0 text-xl font-bold text-slate-900">{detailModal.target?.episode_code}</h2>
-                    {detailReadiness && (
-                      <span className={detailReadiness.className}>
+                    {detailReadiness && detailModal.target && (
+                      <span className={detailReadiness.className} title={getOverallStatusTooltip(detailModal.target)}>
                         {detailReadiness.label}
                       </span>
                     )}
@@ -3086,6 +3189,18 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                       </ul>
                     )}
                   </div>
+
+                  {canConfirmDischarge
+                    && detailModal.target
+                    && !detailModal.target.actual_discharge_at
+                    && getOverallStatus(detailModal.target) !== 'READY' && (
+                    <div className="mt-4 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-900" role="note">
+                      <AlertCircle size={15} className="mt-0.5 shrink-0 text-amber-700" aria-hidden="true" />
+                      <span>
+                        Belum bisa dikonfirmasi keluar: {getDischargeBlockerReasons(detailModal.target).join(' · ')}.
+                      </span>
+                    </div>
+                  )}
 
                   <div className="mt-5 flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 pt-3.5">
                     <Button

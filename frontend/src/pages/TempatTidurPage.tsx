@@ -421,8 +421,11 @@ export default function TempatTidurPage() {
           </strong>
           <span className="text-xs leading-[1.4] text-[#77806b]">Sisa kapasitas</span>
         </article>
-        <article className="flex min-w-0 flex-col gap-1 rounded-lg border border-slate-200 bg-white px-3.5 py-3 shadow-[0_2px_12px_rgba(17,24,39,0.05)] min-[720px]:col-span-full min-[1440px]:col-auto">
-          <span className="text-xs font-medium text-gray-500">BOR Gabungan</span>
+        <article
+          title="Bed Occupancy Rate: persentase tempat tidur yang sedang terisi."
+          className="flex min-w-0 flex-col gap-1 rounded-lg border border-slate-200 bg-white px-3.5 py-3 shadow-[0_2px_12px_rgba(17,24,39,0.05)] min-[720px]:col-span-full min-[1440px]:col-auto"
+        >
+          <span className="text-[13px] font-medium text-slate-600">BOR Gabungan</span>
           <strong className="[overflow-wrap:anywhere] text-4xl font-bold tracking-tight text-gray-900">
             {loading ? '—' : `${summary.bor.toFixed(1)}%`}
           </strong>

@@ -738,9 +738,18 @@ export default function FarmasiPage() {
           </strong>
           <span className="text-xs leading-[1.4] text-[#77806b]">Akumulasi satuan stok</span>
         </article>
-        <article className="flex flex-col gap-1 rounded-lg border border-slate-200 bg-white px-3.5 py-3 shadow-[0_2px_12px_rgba(17,24,39,0.05)]">
-          <span className="text-xs font-medium text-gray-500">Stok Kritis</span>
-          <strong className="text-4xl font-bold tracking-tight text-gray-900">{loading ? '—' : criticalCount}</strong>
+        <article
+          title="Jumlah item obat/alkes dengan stok sama atau di bawah batas minimum."
+          className={`flex flex-col gap-1 rounded-lg border bg-white px-3.5 py-3 shadow-[0_2px_12px_rgba(17,24,39,0.05)] ${
+            criticalCount > 0 ? 'border-rose-300' : 'border-slate-200'
+          }`}
+        >
+          <span className="text-[13px] font-medium text-slate-600">Stok Kritis</span>
+          <strong className={`text-4xl font-bold tracking-tight ${
+            criticalCount > 0 ? 'text-rose-700' : 'text-gray-900'
+          }`}>
+            {loading ? '—' : criticalCount}
+          </strong>
           <span className={`${FARMASI_STATUS_BASE} ${
             criticalCount > 0
               ? 'border-[#edc2b7] bg-[#fdf0ed] text-[#9f3f36]'
