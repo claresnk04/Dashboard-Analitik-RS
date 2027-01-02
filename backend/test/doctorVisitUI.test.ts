@@ -36,13 +36,14 @@ test('tabel Dokter menampilkan waktu ringkas, bukan input datetime-local', () =>
   assert.doesNotMatch(doctorCell, /datetime-local|<input/);
 });
 
-test('input manual mengirim kedua timestamp dan source MANUAL', () => {
+test('input manual mengirim kedua timestamp, catatan, dan source MANUAL', () => {
   const handlerStart = DOCTOR_UI_SOURCE.indexOf('const saveDoctorVisit = async');
   const handlerEnd = DOCTOR_UI_SOURCE.indexOf('const uploadDoctorVisitAttachment = async', handlerStart);
   const manualHandler = DOCTOR_UI_SOURCE.slice(handlerStart, handlerEnd);
 
-  assert.match(manualHandler, /doctor_visit_at:\s*toJakartaTimestamp\(doctorVisitModal\.doctorVisitAt\)/);
-  assert.match(manualHandler, /discharge_order_at:\s*toJakartaTimestamp\(doctorVisitModal\.dischargeOrderAt\)/);
+  assert.match(manualHandler, /doctor_visit_at:\s*doctorVisitAt/);
+  assert.match(manualHandler, /discharge_order_at:\s*dischargeOrderAt/);
+  assert.match(manualHandler, /doctor_visit_note:\s*doctorVisitModal\.doctorVisitNote\.trim\(\)/);
   assert.match(manualHandler, /\{\s*\.\.\.payload,\s*input_source:\s*'MANUAL'\s*\}/);
 });
 
@@ -51,6 +52,7 @@ test('Dokter tidak dapat mengubah status Farmasi, Admin/BPJS, atau Lab', () => {
   assert.deepEqual(getDischargeEditableFields('dokter'), [
     'doctor_visit_at',
     'discharge_order_at',
+    'doctor_visit_note',
   ]);
   for (const field of ['status_farmasi', 'status_admin_bpjs', 'status_lab_penunjang']) {
     assert.equal(getDischargeEditableFields('dokter').includes(field), false);

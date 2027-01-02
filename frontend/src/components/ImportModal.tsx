@@ -169,7 +169,7 @@ export default function ImportModal<T extends object>({
       >
         <div className="mb-4 flex items-start justify-between gap-3">
           <div>
-            <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">IMPOR DATA</span>
+            <span className="block text-xs font-bold uppercase tracking-wider text-slate-500">IMPOR DATA</span>
             <h2 id="generic-import-title" className="text-lg font-bold text-slate-900">{title}</h2>
           </div>
           <Button type="button" variant="secondary" size="icon" onClick={onClose} disabled={loading} aria-label="Tutup modal impor">
@@ -184,14 +184,14 @@ export default function ImportModal<T extends object>({
         </div>
         <label className="mb-4 flex flex-col gap-1.5 text-xs font-semibold text-slate-700">
           Pilih file Excel atau CSV
-          <input ref={inputRef} type="file" accept=".xlsx,.xls,.csv" onChange={handleFileChange} disabled={loading} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-normal file:mr-3 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-1.5 file:text-xs file:font-semibold" />
+          <input ref={inputRef} type="file" accept=".xlsx,.xls,.csv" onChange={handleFileChange} disabled={loading} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-normal file:mr-3 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-1.5 file:text-sm file:font-semibold" />
         </label>
         {fileName && <p className="mb-3 text-xs text-slate-600"><strong>{fileName}</strong> · {rows.length} baris siap ditinjau</p>}
         {error && <div className="mb-3 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700" role="alert"><AlertCircle size={15} className="mt-0.5 shrink-0" /><span>{error}</span></div>}
         {rows.length > 0 && (
           <div className="mb-4 overflow-x-auto rounded-xl border border-slate-200">
-            <table className="min-w-full divide-y divide-slate-200 text-left text-[11px]">
-              <thead className="bg-slate-50 text-[10px] font-semibold uppercase tracking-wide text-slate-600">
+            <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
+              <thead className="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-600">
                 <tr>{keys.map((key) => <th key={key} className="whitespace-nowrap px-2.5 py-2">{key}</th>)}</tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-slate-700">
@@ -200,7 +200,7 @@ export default function ImportModal<T extends object>({
                 ))}
               </tbody>
             </table>
-            {rows.length > 10 && <p className="border-t border-slate-200 bg-slate-50 px-3 py-2 text-[11px] text-slate-500">Pratinjau menampilkan 10 dari {rows.length} baris.</p>}
+            {rows.length > 10 && <p className="border-t border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-500">Pratinjau menampilkan 10 dari {rows.length} baris.</p>}
           </div>
         )}
         <div className="flex flex-wrap justify-end gap-2">

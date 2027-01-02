@@ -8,11 +8,25 @@ export type DischargeTimelineEvent = {
     | 'pharmacy_ready'
     | 'admin_ready'
     | 'lab_ready'
+    | 'barrier_resolved'
     | 'actual_discharge'
     | 'bed_released';
   label: string;
   at: string;
   source?: DischargeTimelineSource;
+  category?: string;
+  note?: string;
+};
+
+const BARRIER_EVENT_LABELS: Record<string, string> = {
+  CLINICAL_PENDING: 'Menunggu Dokter / Klinis',
+  PHARMACY_MEDS: 'Obat / Farmasi',
+  INSURANCE_AUTH: 'Admin / BPJS',
+  LAB_PENDING: 'Menunggu Hasil Lab / Penunjang',
+  FACILITY_BED_PENDING: 'Kesiapan Ruang / Tempat Tidur',
+  PATIENT_NONCOMPLIANCE: 'Keluarga / Pasien',
+  STAFF_COORDINATION: 'Koordinasi Petugas',
+  OTHER: 'Lainnya',
 };
 
 type TimestampValue = Date | string | null | undefined;
@@ -38,6 +52,12 @@ type StatusChange = {
   new_status_lab_penunjang?: string | null;
 };
 
+type ResolvedBarrierChange = {
+  category: string;
+  resolution_note?: string | null;
+  resolved_at: TimestampValue;
+};
+
 function toIsoTimestamp(value: TimestampValue): string | null {
   if (!value) return null;
   const date = value instanceof Date ? value : new Date(value);
@@ -57,7 +77,8 @@ function getOverallStatus(target: TimelineTarget): DischargeOverallStatus {
 
 export function buildDischargeTimeline(
   target: TimelineTarget,
-  statusChanges: StatusChange[]
+  statusChanges: StatusChange[],
+  resolvedBarriers: ResolvedBarrierChange[] = []
 ): {
   episode_code: string;
   overall_status: DischargeOverallStatus;
@@ -109,6 +130,22 @@ export function buildDischargeTimeline(
     ) {
       addEvent('lab_ready', 'Lab/Penunjang siap', change.changed_at);
     }
+  });
+
+  resolvedBarriers.forEach((barrier) => {
+    const at = toIsoTimestamp(barrier.resolved_at);
+    if (!at) return;
+    const categoryLabel = BARRIER_EVENT_LABELS[barrier.category] || barrier.category;
+    const note = typeof barrier.resolution_note === 'string' && barrier.resolution_note.trim()
+      ? barrier.resolution_note.trim()
+      : undefined;
+    events.push({
+      type: 'barrier_resolved',
+      label: `Hambatan diselesaikan: ${categoryLabel}`,
+      at,
+      category: barrier.category,
+      ...(note ? { note } : {}),
+    });
   });
 
   events.sort((left, right) => left.at.localeCompare(right.at));

@@ -5,7 +5,7 @@ export default function PatientTrendChart({ data }) {
 
   if (!Array.isArray(data) || data.length === 0) {
     return (
-      <div className="relative rounded-lg border border-[#d8decb] bg-[#f3f5ec] px-3.5 py-9 text-center text-[12.5px] text-gray-500">
+      <div className="relative rounded-lg border border-[#d8decb] bg-[#f3f5ec] px-3.5 py-9 text-center text-xs text-gray-500">
         Belum ada data tren pada tabel <code>kunjungan_harian</code>.
       </div>
     );
@@ -120,7 +120,7 @@ export default function PatientTrendChart({ data }) {
       </svg>
 
       {activePoint && (
-        <div className="pointer-events-none absolute right-2.5 top-2 rounded-[5px] bg-[#1c2017] px-2 py-[3px] text-[11px] text-white">
+        <div className="pointer-events-none absolute right-2.5 top-2 rounded-[5px] bg-[#1c2017] px-2 py-[3px] text-xs text-white">
           <strong>{activePoint.label}</strong>: {activePoint.jumlah_pasien.toLocaleString('id-ID')} pasien
         </div>
       )}

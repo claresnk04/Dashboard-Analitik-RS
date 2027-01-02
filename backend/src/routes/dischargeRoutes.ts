@@ -4,7 +4,7 @@ const db = require('../config/db');
 const { authenticateToken, authorizeRoles } = require('../middleware/auth');
 const { sendCriticalPushNotification } = require('../services/push-notifications');
 const { buildDischargeTimeline } = require('../services/discharge-timeline');
-const { canResolveDischargeBarrier } = require('../services/discharge-barrier');
+const { resolveDischargeBarrier } = require('../services/discharge-barrier');
 const { getDischargeEditableFields } = require('../services/discharge-permissions');
 const {
   getDischargeInputSourceUpdates,
@@ -253,7 +253,9 @@ router.get(
                   'catatan', b.catatan,
                   'reported_at', b.reported_at,
                   'status', b.status,
-                  'resolved_at', b.resolved_at
+                  'resolved_at', b.resolved_at,
+                  'resolved_by', b.resolved_by,
+                  'resolution_note', b.resolution_note
                ) ORDER BY b.reported_at DESC
              )
              FROM public.discharge_barriers b
@@ -301,7 +303,8 @@ router.get(
       }
 
       const [barriers] = await db.query(
-        `SELECT id_barrier, category, catatan, reported_by, reported_at, status, resolved_at
+        `SELECT id_barrier, category, catatan, reported_by, reported_at,
+                status, resolved_at, resolved_by, resolution_note
          FROM public.discharge_barriers
          WHERE id_target = $1
          ORDER BY reported_at DESC, id_barrier DESC`,
@@ -316,12 +319,22 @@ router.get(
          ORDER BY a.changed_at ASC, a.id_audit ASC`,
         [targetId]
       );
+      const [barrierAudit] = await db.query(
+        `SELECT a.id_audit, a.id_barrier, a.action, a.changed_by, a.old_data, a.new_data, a.changed_at,
+                u.role AS changed_by_role
+         FROM public.discharge_barriers_audit a
+         LEFT JOIN public.users u ON u.id_user = a.changed_by
+         WHERE a.id_target = $1
+         ORDER BY a.changed_at ASC, a.id_audit ASC`,
+        [targetId]
+      );
 
       return res.json({
         data: {
           target: targetRows[0],
           barriers,
           audit,
+          barrier_audit: barrierAudit,
           timezone: 'Asia/Jakarta',
           last_updated: new Date().toISOString(),
         },
@@ -370,8 +383,18 @@ router.get(
         [targetId]
       );
 
+      const [resolvedBarriers] = await db.query(
+        `SELECT id_barrier, category, resolution_note, resolved_at
+         FROM public.discharge_barriers
+         WHERE id_target = $1
+           AND status = 'RESOLVED'
+           AND resolved_at IS NOT NULL
+         ORDER BY resolved_at ASC, id_barrier ASC`,
+        [targetId]
+      );
+
       return res.json({
-        data: buildDischargeTimeline(targetRows[0], statusChanges),
+        data: buildDischargeTimeline(targetRows[0], statusChanges, resolvedBarriers),
       });
     } catch (err) {
       return next(err);
@@ -512,13 +535,24 @@ router.patch(
             error: `Nilai tidak valid untuk ${field}. Pilihan: ${CHECKLIST_STATUSES.join(', ')}`,
              });
          }
-         if (
-           ['doctor_visit_at', 'discharge_order_at', 'actual_discharge_at'].includes(field)
-           && !isValidTimestamp(req.body[field])
-         ) {
-           return res.status(400).json({ error: `${field} tidak valid.` });
-         }
-       }
+          if (
+            ['doctor_visit_at', 'discharge_order_at', 'actual_discharge_at'].includes(field)
+            && !isValidTimestamp(req.body[field])
+          ) {
+            return res.status(400).json({ error: `${field} tidak valid.` });
+          }
+          if (
+            field === 'doctor_visit_note'
+            && (
+              typeof req.body[field] !== 'string'
+              || req.body[field].length > 2000
+            )
+          ) {
+            return res.status(400).json({
+              error: 'Catatan hasil visite wajib berupa teks maksimal 2000 karakter.',
+            });
+          }
+        }
 
       if (payloadKeys.includes('actual_discharge_at')) {
         if (payloadKeys.length !== 1) {
@@ -593,7 +627,11 @@ router.patch(
       const values = [];
       payloadKeys.forEach((field, idx) => {
         setClauses.push(`${field} = $${idx + 1}`);
-        values.push(req.body[field]);
+        values.push(
+          field === 'doctor_visit_note'
+            ? req.body[field].trim() || null
+            : req.body[field]
+        );
       });
 
       const sourceUpdates = getDischargeInputSourceUpdates(userRole, req.body || {});
@@ -740,50 +778,27 @@ router.patch(
         return res.status(400).json({ error: 'ID hambatan tidak valid.' });
       }
 
-      const [barrierRows] = await db.query(
-        `SELECT id_barrier, category, status, resolved_at
-         FROM public.discharge_barriers
-         WHERE id_barrier = $1`,
-        [barrierId]
+      const userId = req.user.id_user || req.user.id || null;
+      const result = await resolveDischargeBarrier(
+        db,
+        barrierId,
+        req.user.role,
+        userId,
+        req.body?.resolution_note
       );
-      if (barrierRows.length === 0) {
+      if (result.kind === 'not_found') {
         return res.status(404).json({ error: 'Hambatan discharge tidak ditemukan.' });
       }
-
-      const barrier = barrierRows[0];
-      if (!canResolveDischargeBarrier(req.user.role, barrier.category)) {
-        return res.status(403).json({
-          error: `Role '${req.user.role}' tidak diizinkan menyelesaikan hambatan kategori ${barrier.category}.`,
-        });
+      if (result.kind === 'forbidden') {
+        return res.status(403).json({ error: result.error });
       }
-      if (barrier.status === 'RESOLVED') {
-        return res.json({ data: barrier });
+      if (result.kind === 'invalid_note') {
+        return res.status(400).json({ error: result.error });
       }
-
-      const [updatedRows] = await db.query(
-        `UPDATE public.discharge_barriers
-         SET status = 'RESOLVED', resolved_at = NOW()
-         WHERE id_barrier = $1 AND status = 'ACTIVE'
-         RETURNING id_barrier, category, status, resolved_at`,
-        [barrierId]
-      );
-      if (updatedRows.length > 0) {
-        return res.json({ data: updatedRows[0] });
+      if (result.kind === 'conflict') {
+        return res.status(409).json({ error: result.error });
       }
-
-      const [latestRows] = await db.query(
-        `SELECT id_barrier, category, status, resolved_at
-         FROM public.discharge_barriers
-         WHERE id_barrier = $1`,
-        [barrierId]
-      );
-      if (latestRows.length === 0) {
-        return res.status(404).json({ error: 'Hambatan discharge tidak ditemukan.' });
-      }
-      if (latestRows[0].status === 'RESOLVED') {
-        return res.json({ data: latestRows[0] });
-      }
-      return res.status(409).json({ error: 'Status hambatan tidak dapat diselesaikan.' });
+      return res.json({ data: result.barrier });
     } catch (err) {
       return next(err);
     }

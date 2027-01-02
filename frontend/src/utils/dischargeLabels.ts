@@ -16,6 +16,26 @@ export const OVERALL_STATUS_LABELS: Record<OverallDischargeStatus, string> = {
   DISCHARGED: 'Sudah Pulang',
 };
 
+export const STATUS_TOOLTIPS: Record<DischargeStatus | string, string> = {
+  PENDING: 'Menunggu (PENDING): Unit terkait belum menyelesaikan tahap ini.',
+  READY: 'Siap (READY): Tahap ini sudah selesai dan siap ke proses berikutnya.',
+  BLOCKED: 'Terhambat (BLOCKED): Ada kendala yang perlu ditindaklanjuti sebelum lanjut.',
+  NA: 'Tidak Perlu (NA): Tahap ini tidak diperlukan untuk episode ini.',
+};
+
+export const OVERALL_STATUS_TOOLTIPS: Record<OverallDischargeStatus, string> = {
+  PENDING: 'Menunggu (PENDING): Belum semua persyaratan pulang selesai.',
+  BLOCKED: 'Terhambat (BLOCKED): Ada status Farmasi atau Admin/BPJS yang terhambat.',
+  READY: 'Siap Pulang (READY): Farmasi dan Admin/BPJS sudah siap; pasien dapat dikonfirmasi keluar.',
+  DISCHARGED: 'Sudah Pulang: Pasien sudah dikonfirmasi keluar.',
+};
+
+export const CHECKLIST_OWNER_LABELS: Record<string, string> = {
+  status_admin_bpjs: 'Kasir',
+  status_farmasi: 'Farmasi',
+  status_lab_penunjang: 'Perawat / Pelayanan',
+};
+
 export function getOverallStatus(
   row: Pick<DischargeTarget, 'status_farmasi' | 'status_admin_bpjs' | 'actual_discharge_at'>
 ): OverallDischargeStatus {
@@ -87,6 +107,35 @@ export function isHiddenBarrierCategory(category?: string | null): boolean {
 export function getStatusLabel(status?: string | null): string {
   if (!status) return STATUS_LABELS.PENDING;
   return STATUS_LABELS[status] || status;
+}
+
+export function getStatusTooltip(status?: string | null): string {
+  const key = status || 'PENDING';
+  return STATUS_TOOLTIPS[key] || getStatusLabel(key);
+}
+
+export function getOverallStatusTooltip(
+  row: Pick<DischargeTarget, 'status_farmasi' | 'status_admin_bpjs' | 'actual_discharge_at'>
+): string {
+  return OVERALL_STATUS_TOOLTIPS[getOverallStatus(row)];
+}
+
+export function getDischargeBlockerReasons(
+  row: Pick<DischargeTarget, 'status_farmasi' | 'status_admin_bpjs' | 'actual_discharge_at'>
+): string[] {
+  if (row.actual_discharge_at) return [];
+  const reasons: string[] = [];
+  if (row.status_farmasi === 'BLOCKED') {
+    reasons.push('Status Farmasi sedang Terhambat (BLOCKED)');
+  } else if (row.status_farmasi !== 'READY') {
+    reasons.push('Status Farmasi belum Siap (READY)');
+  }
+  if (row.status_admin_bpjs === 'BLOCKED') {
+    reasons.push('Status Admin/BPJS sedang Terhambat (BLOCKED)');
+  } else if (row.status_admin_bpjs !== 'READY') {
+    reasons.push('Status Admin/BPJS belum Siap (READY)');
+  }
+  return reasons;
 }
 
 export function getBarrierLabel(category?: string | null): string {

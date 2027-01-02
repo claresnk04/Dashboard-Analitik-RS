@@ -6,6 +6,16 @@
     <meta name="theme-color" content="#6b8e3d" />
     <link rel="manifest" href="/manifest.json" />
     <title>Dashboard Analitik RS — Sistem Monitoring Operasional</title>
+    <script>
+      (function () {
+        try {
+          var scale = window.localStorage.getItem('rs_text_scale');
+          document.documentElement.dataset.textScale = scale === 'large' ? 'large' : 'normal';
+        } catch (e) {
+          document.documentElement.dataset.textScale = 'normal';
+        }
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

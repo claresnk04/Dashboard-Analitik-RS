@@ -100,4 +100,15 @@ test('migration 015 menambahkan status dan waktu selesai pada barrier discharge'
   assert.match(migration, /ADD COLUMN IF NOT EXISTS resolved_at TIMESTAMPTZ NULL/);
 });
 
+test('migration 021 menambahkan catatan penyelesaian, aktor penyelesai, dan audit barrier discharge', () => {
+  const migrationPath = path.join(MIGRATIONS_DIR, '021_add_discharge_barrier_resolution_note.sql');
+  const migration = fs.readFileSync(migrationPath, 'utf8');
+  assert.match(migration, /ADD COLUMN IF NOT EXISTS resolution_note TEXT NULL/);
+  assert.match(migration, /ADD COLUMN IF NOT EXISTS resolved_by BIGINT NULL/);
+  assert.match(migration, /discharge_barriers_resolution_note_length_check/);
+  assert.match(migration, /CREATE TABLE IF NOT EXISTS public\.discharge_barriers_audit/);
+  assert.match(migration, /trg_discharge_barriers_audit/);
+  assert.match(migration, /SECURITY DEFINER/);
+});
+
 export {};

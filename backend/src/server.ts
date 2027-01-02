@@ -13,6 +13,7 @@ const dashboardSummaryRoutes = require('./routes/dashboardSummary');
 const farmasiRoutes = require('./routes/farmasi');
 const moduleRoutes = require('./routes/modules');
 const dischargeRoutes = require('./routes/dischargeRoutes');
+const handoverRoutes = require('./routes/handover');
 const { requireCsrfToken } = require('./middleware/auth');
 
 const app = express();
@@ -98,6 +99,7 @@ app.use('/api/auth', authRoutes);
 // X-CSRF-Token yang cocok dengan cookie rs_csrf_token.
 app.use('/api', requireCsrfToken);
 app.use('/api/discharge', dischargeRoutes);
+app.use('/api/handover-notes', handoverRoutes);
 app.use('/api/beranda', berandaRoutes);
 app.use('/api/dashboard', dashboardSummaryRoutes);
 app.use('/api/farmasi', farmasiRoutes);

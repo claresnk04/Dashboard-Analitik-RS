@@ -272,7 +272,7 @@ export default function ExportMenu<T extends object>({
               {option.icon}
               <span className="flex flex-col">
                 <span className="text-xs font-semibold text-slate-900">{option.label}</span>
-                <span className="text-[11px] text-slate-500">{option.description}</span>
+                <span className="text-xs text-slate-500">{option.description}</span>
               </span>
             </Button>
           ))}

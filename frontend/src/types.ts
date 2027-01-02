@@ -56,6 +56,8 @@ export type DischargeBarrier = {
   reported_at?: string | null;
   status?: 'ACTIVE' | 'RESOLVED';
   resolved_at?: string | null;
+  resolved_by?: number | null;
+  resolution_note?: string | null;
 };
 
 export type DischargeTarget = {
@@ -69,10 +71,12 @@ export type DischargeTarget = {
   status_lab_penunjang: DischargeStatus;
   status_transportasi: DischargeStatus;
   admin_ready_at?: string | null;
+  target_date?: string | null;
   doctor_visit_at?: string | null;
   doctor_visit_source?: 'MANUAL' | 'FOTO' | 'DOKUMEN' | null;
   discharge_order_at?: string | null;
   discharge_order_source?: 'MANUAL' | 'FOTO' | 'DOKUMEN' | null;
+  doctor_visit_note?: string | null;
   actual_discharge_at?: string | null;
   created_at?: string | null;
   barriers: DischargeBarrier[];
@@ -91,6 +95,7 @@ export type DischargeDetail = {
   target: DischargeTarget;
   barriers: DischargeBarrier[];
   audit: DischargeAudit[];
+  barrier_audit?: DischargeAudit[];
 };
 
 export type DischargeOverallStatus = 'PENDING' | 'BLOCKED' | 'READY' | 'DISCHARGED';
@@ -102,11 +107,14 @@ export type DischargeTimelineEvent = {
     | 'pharmacy_ready'
     | 'admin_ready'
     | 'lab_ready'
+    | 'barrier_resolved'
     | 'actual_discharge'
     | 'bed_released';
   label: string;
   at: string;
   source?: 'MANUAL' | 'FOTO' | 'DOKUMEN';
+  category?: string;
+  note?: string;
 };
 
 export type DischargeTimeline = {
@@ -182,4 +190,17 @@ export type DashboardSummary = {
     priority: 'critical' | 'warning';
     route: string;
   }>;
+};
+
+export type ShiftHandoverNote = {
+  id_note: number;
+  role: string;
+  shift: 'Pagi' | 'Sore' | 'Malam' | string;
+  author_name: string;
+  priority: 'NORMAL' | 'URGENT';
+  note: string;
+  created_by?: number | null;
+  created_at: string;
+  resolved_at?: string | null;
+  resolved_by?: number | null;
 };
