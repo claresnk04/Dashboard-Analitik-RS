@@ -11,6 +11,7 @@ const ROLE_FIELD_WHITELIST: Record<string, readonly string[]> = {
   dokter: [
     'doctor_visit_at',
     'discharge_order_at',
+    'doctor_visit_note',
   ],
   admin_it: [
     'status_admin_bpjs',

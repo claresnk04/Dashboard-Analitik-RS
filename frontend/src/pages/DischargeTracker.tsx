@@ -90,8 +90,10 @@ type DoctorVisitTab = 'foto' | 'dokumen' | 'manual';
 type DoctorVisitModalData = {
   targetId: string;
   episodeCode: string;
+  targetDate: string;
   doctorVisitAt: string;
   dischargeOrderAt: string;
+  doctorVisitNote: string;
   confirmed: boolean;
   tab: DoctorVisitTab;
   file: File | null;
@@ -296,10 +298,21 @@ function toDateTimeLocal(value) {
   }).format(date).replace(' ', 'T');
 }
 
+function toTimeInput(value: string | null | undefined): string {
+  if (!value) return '';
+  if (/^\d{2}:\d{2}$/.test(value)) return value;
+  return formatTimelineTime(value);
+}
+
 function toJakartaTimestamp(value) {
   if (!value) return null;
   const parsed = new Date(`${value}:00+07:00`);
   return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString();
+}
+
+function toTargetDateTimestamp(value: string | null | undefined, targetDate: string): string | null {
+  if (!value) return null;
+  return toJakartaTimestamp(`${targetDate}T${value}`);
 }
 
 function getDischargeMilestoneError(
@@ -626,8 +639,10 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
     setDoctorVisitModal({
       targetId: row?.id_target ? String(row.id_target) : '',
       episodeCode: row?.episode_code || '',
-      doctorVisitAt: toDateTimeLocal(row?.doctor_visit_at),
-      dischargeOrderAt: toDateTimeLocal(row?.discharge_order_at),
+      targetDate: row?.target_date || targetDate,
+      doctorVisitAt: toTimeInput(row?.doctor_visit_at),
+      dischargeOrderAt: toTimeInput(row?.discharge_order_at),
+      doctorVisitNote: row?.doctor_visit_note || '',
       confirmed: false,
       tab: 'manual',
       file: null,
@@ -641,8 +656,10 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
       ...current,
       targetId: target ? String(target.id_target) : '',
       episodeCode: target?.episode_code || '',
-      doctorVisitAt: toDateTimeLocal(target?.doctor_visit_at),
-      dischargeOrderAt: toDateTimeLocal(target?.discharge_order_at),
+      targetDate: target?.target_date || targetDate,
+      doctorVisitAt: toTimeInput(target?.doctor_visit_at),
+      dischargeOrderAt: toTimeInput(target?.discharge_order_at),
+      doctorVisitNote: target?.doctor_visit_note || '',
       confirmed: false,
       file: null,
       uploadMessage: '',
@@ -683,7 +700,15 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
       setDoctorVisitUploadError('Isi minimal jam visite atau instruksi pulang.');
       return;
     }
-    if (getDischargeMilestoneError(doctorVisitModal.doctorVisitAt, doctorVisitModal.dischargeOrderAt)) {
+    const doctorVisitAt = toTargetDateTimestamp(
+      doctorVisitModal.doctorVisitAt,
+      doctorVisitModal.targetDate
+    );
+    const dischargeOrderAt = toTargetDateTimestamp(
+      doctorVisitModal.dischargeOrderAt,
+      doctorVisitModal.targetDate
+    );
+    if (getDischargeMilestoneError(doctorVisitAt, dischargeOrderAt)) {
       return;
     }
     if (!doctorVisitModal.confirmed) {
@@ -693,8 +718,9 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
 
     const targetId = Number(doctorVisitModal.targetId);
     const payload = {
-      doctor_visit_at: toJakartaTimestamp(doctorVisitModal.doctorVisitAt),
-      discharge_order_at: toJakartaTimestamp(doctorVisitModal.dischargeOrderAt),
+      doctor_visit_at: doctorVisitAt,
+      discharge_order_at: dischargeOrderAt,
+      doctor_visit_note: doctorVisitModal.doctorVisitNote.trim() || null,
     };
     setSaving(true);
     setError('');
@@ -795,8 +821,8 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
   const canConfirmDischarge = ['pelayanan_igd', 'admin_it'].includes(userRole);
   const doctorVisitTimeError = doctorVisitModal?.tab === 'manual'
     ? getDischargeMilestoneError(
-      doctorVisitModal.doctorVisitAt,
-      doctorVisitModal.dischargeOrderAt
+      toTargetDateTimestamp(doctorVisitModal.doctorVisitAt, doctorVisitModal.targetDate),
+      toTargetDateTimestamp(doctorVisitModal.dischargeOrderAt, doctorVisitModal.targetDate)
     )
     : '';
   const createMilestoneError = createModal
@@ -1818,16 +1844,6 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                         </td>
                         <td className="px-3 py-2.5 print:hidden">
                           <div className="flex items-center gap-1.5">
-                            <Button type="button" className={OUTLINE_BTN_SM_CLASS} variant="outline" size="sm" onClick={() => openDetail(row)}>
-                              <Eye size={13} />
-                              Detail
-                            </Button>
-                            {roleConfig.barrierCategories.length > 0 && (
-                              <Button type="button" className={OUTLINE_BTN_SM_CLASS} variant="outline" size="sm" onClick={() => openBarrierModal(row)}>
-                                <Plus size={13} />
-                                Hambatan
-                              </Button>
-                            )}
                             {userRole === 'dokter' && (
                               <Button
                                 type="button"
@@ -1838,6 +1854,16 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                               >
                                 <PenLine size={13} />
                                 Catat Visite
+                              </Button>
+                            )}
+                            <Button type="button" className={OUTLINE_BTN_SM_CLASS} variant="outline" size="sm" onClick={() => openDetail(row)}>
+                              <Eye size={13} />
+                              Detail
+                            </Button>
+                            {roleConfig.barrierCategories.length > 0 && (
+                              <Button type="button" className={OUTLINE_BTN_SM_CLASS} variant="outline" size="sm" onClick={() => openBarrierModal(row)}>
+                                <Plus size={13} />
+                                Hambatan
                               </Button>
                             )}
                           </div>
@@ -1957,6 +1983,18 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                       </strong>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
+                      {userRole === 'dokter' && (
+                        <Button
+                          type="button"
+                          className={`${OUTLINE_BTN_SM_CLASS} flex-1`}
+                          variant="outline"
+                          size="sm"
+                          onClick={() => openDoctorVisitModal(row)}
+                        >
+                          <PenLine size={13} />
+                          Catat Visite
+                        </Button>
+                      )}
                       {canConfirmDischarge && getOverallStatus(row) === 'READY' && (
                         <Button
                           type="button"
@@ -1978,18 +2016,6 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                         <Button type="button" className={`${OUTLINE_BTN_SM_CLASS} flex-1`} variant="outline" size="sm" onClick={() => openBarrierModal(row)}>
                           <Plus size={13} />
                           Lapor Hambatan
-                        </Button>
-                      )}
-                      {userRole === 'dokter' && (
-                        <Button
-                          type="button"
-                          className={`${OUTLINE_BTN_SM_CLASS} flex-1`}
-                          variant="outline"
-                          size="sm"
-                          onClick={() => openDoctorVisitModal(row)}
-                        >
-                          <PenLine size={13} />
-                          Catat Visite
                         </Button>
                       )}
                     </div>
@@ -2063,9 +2089,9 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                   aria-label="Sumber hasil visite"
                 >
                   {([
+                    { key: 'manual' as const, label: 'Input Manual', icon: PenLine },
                     { key: 'foto' as const, label: 'Foto Lampiran', icon: Camera },
                     { key: 'dokumen' as const, label: 'Dokumen', icon: FileText },
-                    { key: 'manual' as const, label: 'Input Manual', icon: PenLine },
                   ]).map(({ key, label, icon: Icon }) => (
                     <button
                       key={key}
@@ -2101,10 +2127,10 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                     <div className="grid gap-3 sm:grid-cols-2">
                       <label className="flex flex-col gap-1.5 text-xs font-semibold text-slate-700">
                         Jam Visite Dokter
-                        <input
-                          type="datetime-local"
-                          className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm font-normal text-slate-900 outline-none focus:border-[#4b5c2a] focus:ring-2 focus:ring-[#4b5c2a]/15"
-                          value={doctorVisitModal.doctorVisitAt}
+                          <input
+                            type="time"
+                            className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm font-normal text-slate-900 outline-none focus:border-[#4b5c2a] focus:ring-2 focus:ring-[#4b5c2a]/15"
+                            value={doctorVisitModal.doctorVisitAt}
                           onChange={(event) => {
                             setDoctorVisitUploadError('');
                             setDoctorVisitModal((current) => current && ({
@@ -2119,10 +2145,10 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                       </label>
                       <label className="flex flex-col gap-1.5 text-xs font-semibold text-slate-700">
                         Instruksi Pulang
-                        <input
-                          type="datetime-local"
-                          className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm font-normal text-slate-900 outline-none focus:border-[#4b5c2a] focus:ring-2 focus:ring-[#4b5c2a]/15"
-                          value={doctorVisitModal.dischargeOrderAt}
+                          <input
+                            type="time"
+                            className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm font-normal text-slate-900 outline-none focus:border-[#4b5c2a] focus:ring-2 focus:ring-[#4b5c2a]/15"
+                            value={doctorVisitModal.dischargeOrderAt}
                           onChange={(event) => {
                             setDoctorVisitUploadError('');
                             setDoctorVisitModal((current) => current && ({
@@ -2136,6 +2162,27 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                         <span className="text-xs font-normal text-slate-500">Kosongkan jika belum dicatat.</span>
                       </label>
                     </div>
+                    <label className="flex flex-col gap-1.5 text-xs font-semibold text-slate-700">
+                      Catatan / Hasil Visite
+                      <textarea
+                        className="min-h-24 resize-y rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-normal text-slate-900 outline-none focus:border-[#4b5c2a] focus:ring-2 focus:ring-[#4b5c2a]/15"
+                        value={doctorVisitModal.doctorVisitNote}
+                        maxLength={2000}
+                        placeholder="Ringkasan klinis atau instruksi pulang singkat, tanpa nama/No. RM/NIK."
+                        onChange={(event) => {
+                          setDoctorVisitUploadError('');
+                          setDoctorVisitModal((current) => current && ({
+                            ...current,
+                            doctorVisitNote: event.target.value,
+                            confirmed: false,
+                          }));
+                        }}
+                        disabled={saving}
+                      />
+                      <span className="text-xs font-normal text-slate-500">
+                        Maksimal 2.000 karakter. Jangan masukkan data identitas pasien.
+                      </span>
+                    </label>
                     {doctorVisitTimeError && (
                       <p className="m-0 text-xs font-medium text-rose-700" role="alert">
                         {doctorVisitTimeError}
@@ -2225,6 +2272,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                       disabled={
                         saving
                         || !doctorVisitModal.targetId
+                        || (!doctorVisitModal.doctorVisitAt && !doctorVisitModal.dischargeOrderAt)
                         || !doctorVisitModal.confirmed
                         || Boolean(doctorVisitTimeError)
                       }

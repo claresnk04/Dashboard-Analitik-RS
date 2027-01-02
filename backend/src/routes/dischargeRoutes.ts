@@ -512,13 +512,24 @@ router.patch(
             error: `Nilai tidak valid untuk ${field}. Pilihan: ${CHECKLIST_STATUSES.join(', ')}`,
              });
          }
-         if (
-           ['doctor_visit_at', 'discharge_order_at', 'actual_discharge_at'].includes(field)
-           && !isValidTimestamp(req.body[field])
-         ) {
-           return res.status(400).json({ error: `${field} tidak valid.` });
-         }
-       }
+          if (
+            ['doctor_visit_at', 'discharge_order_at', 'actual_discharge_at'].includes(field)
+            && !isValidTimestamp(req.body[field])
+          ) {
+            return res.status(400).json({ error: `${field} tidak valid.` });
+          }
+          if (
+            field === 'doctor_visit_note'
+            && (
+              typeof req.body[field] !== 'string'
+              || req.body[field].length > 2000
+            )
+          ) {
+            return res.status(400).json({
+              error: 'Catatan hasil visite wajib berupa teks maksimal 2000 karakter.',
+            });
+          }
+        }
 
       if (payloadKeys.includes('actual_discharge_at')) {
         if (payloadKeys.length !== 1) {
@@ -593,7 +604,11 @@ router.patch(
       const values = [];
       payloadKeys.forEach((field, idx) => {
         setClauses.push(`${field} = $${idx + 1}`);
-        values.push(req.body[field]);
+        values.push(
+          field === 'doctor_visit_note'
+            ? req.body[field].trim() || null
+            : req.body[field]
+        );
       });
 
       const sourceUpdates = getDischargeInputSourceUpdates(userRole, req.body || {});

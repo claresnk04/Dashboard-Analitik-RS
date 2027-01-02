@@ -526,7 +526,11 @@ test('Discharge Tracker membatasi whitelist field dan kategori barrier per role'
   assert.ok(igdWhitelistMatch);
   assert.doesNotMatch(igdWhitelistMatch[1], /status_admin_bpjs/);
   assert.doesNotMatch(igdWhitelistMatch[1], /status_farmasi/);
-  assert.deepEqual(getDischargeEditableFields('dokter'), ['doctor_visit_at', 'discharge_order_at']);
+  assert.deepEqual(getDischargeEditableFields('dokter'), [
+    'doctor_visit_at',
+    'discharge_order_at',
+    'doctor_visit_note',
+  ]);
   assert.match(source, /req\.user\.role === 'kasir' && category !== 'INSURANCE_AUTH'/);
   assert.match(source, /req\.user\.role === 'pelayanan_igd' && \['PHARMACY_MEDS', 'INSURANCE_AUTH'\]\.includes\(category\)/);
   assert.match(source, /req\.user\.role === 'dokter' && category !== 'CLINICAL_PENDING'/);

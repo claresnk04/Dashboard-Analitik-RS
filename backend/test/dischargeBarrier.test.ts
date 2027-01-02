@@ -23,10 +23,11 @@ test('resolusi barrier dibatasi berdasarkan unit dan kategori', () => {
   assert.equal(canResolveDischargeBarrier('admin_it', 'PHARMACY_MEDS'), true);
 });
 
-test('field checklist dokter hanya mengizinkan jam visite dan instruksi pulang', () => {
+test('field checklist dokter hanya mengizinkan visite, instruksi, dan catatan hasil visite', () => {
   assert.deepEqual(getDischargeEditableFields('dokter'), [
     'doctor_visit_at',
     'discharge_order_at',
+    'doctor_visit_note',
   ]);
   assert.deepEqual(getDischargeEditableFields('pelayanan_igd'), [
     'status_lab_penunjang',

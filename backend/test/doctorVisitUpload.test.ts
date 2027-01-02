@@ -69,7 +69,7 @@ test('Dokter wajib mencentang konfirmasi dan persetujuan direset saat waktu beru
   assert.match(DOCTOR_UI_SOURCE, /checked=\{doctorVisitModal\.confirmed\}/);
   assert.match(
     DOCTOR_UI_SOURCE,
-    /disabled=\{\s*saving\s*\|\|\s*!doctorVisitModal\.targetId\s*\|\|\s*!doctorVisitModal\.confirmed\s*\|\|\s*Boolean\(doctorVisitTimeError\)\s*\}/
+    /disabled=\{\s*saving\s*\|\|\s*!doctorVisitModal\.targetId\s*\|\|\s*\(!doctorVisitModal\.doctorVisitAt && !doctorVisitModal\.dischargeOrderAt\)\s*\|\|\s*!doctorVisitModal\.confirmed\s*\|\|\s*Boolean\(doctorVisitTimeError\)\s*\}/
   );
   assert.match(DOCTOR_UI_SOURCE, /if \(!doctorVisitModal\.confirmed\)/);
   assert.match(DOCTOR_UI_SOURCE, /doctorVisitAt: event\.target\.value,[\s\S]*?confirmed: false/);

@@ -69,10 +69,12 @@ export type DischargeTarget = {
   status_lab_penunjang: DischargeStatus;
   status_transportasi: DischargeStatus;
   admin_ready_at?: string | null;
+  target_date?: string | null;
   doctor_visit_at?: string | null;
   doctor_visit_source?: 'MANUAL' | 'FOTO' | 'DOKUMEN' | null;
   discharge_order_at?: string | null;
   discharge_order_source?: 'MANUAL' | 'FOTO' | 'DOKUMEN' | null;
+  doctor_visit_note?: string | null;
   actual_discharge_at?: string | null;
   created_at?: string | null;
   barriers: DischargeBarrier[];
