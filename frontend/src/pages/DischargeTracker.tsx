@@ -12,6 +12,7 @@ import {
   FileSpreadsheet,
   FileText,
   FileType,
+  Image as ImageIcon,
   PenLine,
   Plus,
   RefreshCw,
@@ -497,6 +498,21 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
   const [doctorVisitModal, setDoctorVisitModal] = useState<DoctorVisitModalData | null>(null);
   const [doctorVisitUploadError, setDoctorVisitUploadError] = useState('');
   const doctorVisitFileInputRef = useRef<HTMLInputElement | null>(null);
+  const doctorVisitCameraInputRef = useRef<HTMLInputElement | null>(null);
+  const [doctorVisitPreviewUrl, setDoctorVisitPreviewUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    const file = doctorVisitModal?.tab === 'foto' ? doctorVisitModal.file : null;
+    if (!file || !['image/jpeg', 'image/png'].includes(file.type)) {
+      setDoctorVisitPreviewUrl(null);
+      return undefined;
+    }
+    const objectUrl = URL.createObjectURL(file);
+    setDoctorVisitPreviewUrl(objectUrl);
+    return () => {
+      URL.revokeObjectURL(objectUrl);
+    };
+  }, [doctorVisitModal?.tab, doctorVisitModal?.file]);
   const [detailModal, setDetailModal] = useState<DischargeDetail | null>(null);
   const [timeline, setTimeline] = useState<DischargeTimeline | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
@@ -711,6 +727,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
     });
     setDoctorVisitUploadError('');
     if (doctorVisitFileInputRef.current) doctorVisitFileInputRef.current.value = '';
+    if (doctorVisitCameraInputRef.current) doctorVisitCameraInputRef.current.value = '';
   };
 
   const handleDoctorVisitFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -724,7 +741,8 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
         file: null,
         uploadMessage: '',
       }));
-      event.currentTarget.value = '';
+      if (doctorVisitFileInputRef.current) doctorVisitFileInputRef.current.value = '';
+      if (doctorVisitCameraInputRef.current) doctorVisitCameraInputRef.current.value = '';
       return;
     }
     setDoctorVisitUploadError('');
@@ -848,6 +866,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
         uploadMessage: data?.message || 'File lolos validasi dan tidak disimpan.',
       });
       if (doctorVisitFileInputRef.current) doctorVisitFileInputRef.current.value = '';
+      if (doctorVisitCameraInputRef.current) doctorVisitCameraInputRef.current.value = '';
     } catch (err) {
       setDoctorVisitUploadError(
         err.response?.data?.message
@@ -2273,6 +2292,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                         }));
                         setDoctorVisitUploadError('');
                         if (doctorVisitFileInputRef.current) doctorVisitFileInputRef.current.value = '';
+                        if (doctorVisitCameraInputRef.current) doctorVisitCameraInputRef.current.value = '';
                       }}
                       disabled={saving}
                     >
@@ -2367,23 +2387,89 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                   </div>
                 ) : (
                   <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
-                    <label className="flex flex-col gap-2 text-xs font-semibold text-slate-700">
-                      {doctorVisitModal.tab === 'foto' ? 'Pilih foto (JPG/PNG)' : 'Pilih dokumen (PDF)'}
-                      <input
-                        ref={doctorVisitFileInputRef}
-                        type="file"
-                        accept={doctorVisitModal.tab === 'foto' ? 'image/jpeg,image/png' : 'application/pdf'}
-                        className="block w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-white file:px-3 file:py-2 file:text-xs file:font-semibold file:text-slate-700"
-                        onChange={handleDoctorVisitFileChange}
-                        disabled={saving}
-                      />
-                    </label>
-                    {doctorVisitModal.file && (
-                      <div className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs">
-                        <span className="min-w-0 truncate text-slate-700">{doctorVisitModal.file.name}</span>
-                        <span className="shrink-0 text-slate-500">
-                          {(doctorVisitModal.file.size / (1024 * 1024)).toFixed(2)} MB
+                    {doctorVisitModal.tab === 'foto' ? (
+                      <div className="space-y-2">
+                        <span className="block text-xs font-semibold text-slate-700">
+                          Sumber foto (JPG/PNG, maks. 10 MB)
                         </span>
+                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                          <label className={`inline-flex min-h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#4b5c2a] px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#3e4d23] ${
+                            saving ? 'cursor-not-allowed opacity-60' : ''
+                          }`}>
+                            <Camera size={15} aria-hidden="true" />
+                            <span>Ambil Foto (Kamera)</span>
+                            <input
+                              ref={doctorVisitCameraInputRef}
+                              type="file"
+                              accept="image/jpeg,image/png"
+                              capture="environment"
+                              className="sr-only"
+                              onChange={handleDoctorVisitFileChange}
+                              disabled={saving}
+                            />
+                          </label>
+                          <label className={`inline-flex min-h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 ${
+                            saving ? 'cursor-not-allowed opacity-60' : ''
+                          }`}>
+                            <ImageIcon size={15} aria-hidden="true" />
+                            <span>Pilih File / Galeri</span>
+                            <input
+                              ref={doctorVisitFileInputRef}
+                              type="file"
+                              accept="image/jpeg,image/png"
+                              className="sr-only"
+                              onChange={handleDoctorVisitFileChange}
+                              disabled={saving}
+                            />
+                          </label>
+                        </div>
+                      </div>
+                    ) : (
+                      <label className="flex flex-col gap-2 text-xs font-semibold text-slate-700">
+                        Pilih dokumen (PDF)
+                        <input
+                          ref={doctorVisitFileInputRef}
+                          type="file"
+                          accept="application/pdf"
+                          className="block w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-white file:px-3 file:py-2 file:text-xs file:font-semibold file:text-slate-700"
+                          onChange={handleDoctorVisitFileChange}
+                          disabled={saving}
+                        />
+                      </label>
+                    )}
+                    {doctorVisitModal.file && (
+                      <div className="flex items-center gap-3 rounded-lg border border-slate-200 bg-white p-2.5 text-xs">
+                        {doctorVisitModal.tab === 'foto' && doctorVisitPreviewUrl && (
+                          <img
+                            src={doctorVisitPreviewUrl}
+                            alt="Pratinjau foto lampiran visite"
+                            className="h-16 w-16 shrink-0 rounded-lg border border-slate-200 bg-slate-50 object-cover"
+                          />
+                        )}
+                        <div className="min-w-0 flex-1 space-y-0.5">
+                          <span className="block truncate font-medium text-slate-800">{doctorVisitModal.file.name}</span>
+                          <span className="block text-slate-500">
+                            {(doctorVisitModal.file.size / (1024 * 1024)).toFixed(2)} MB
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDoctorVisitModal((current) => current && ({
+                              ...current,
+                              file: null,
+                              uploadMessage: '',
+                            }));
+                            setDoctorVisitUploadError('');
+                            if (doctorVisitFileInputRef.current) doctorVisitFileInputRef.current.value = '';
+                            if (doctorVisitCameraInputRef.current) doctorVisitCameraInputRef.current.value = '';
+                          }}
+                          disabled={saving}
+                          aria-label="Hapus file terpilih"
+                          className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-rose-600 disabled:opacity-50"
+                        >
+                          <X size={14} />
+                        </button>
                       </div>
                     )}
                     {doctorVisitUploadError && (

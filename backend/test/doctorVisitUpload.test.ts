@@ -75,3 +75,21 @@ test('Dokter wajib mencentang konfirmasi dan persetujuan direset saat waktu beru
   assert.match(DOCTOR_UI_SOURCE, /doctorVisitAt: event\.target\.value,[\s\S]*?confirmed: false/);
   assert.match(DOCTOR_UI_SOURCE, /dischargeOrderAt: event\.target\.value,[\s\S]*?confirmed: false/);
 });
+
+test('tab Foto Lampiran menyediakan input kamera, galeri tanpa capture, dan pratinjau thumbnail', () => {
+  assert.match(DOCTOR_UI_SOURCE, /Ambil Foto \(Kamera\)/);
+  assert.match(DOCTOR_UI_SOURCE, /Pilih File \/ Galeri/);
+  assert.match(
+    DOCTOR_UI_SOURCE,
+    /ref=\{doctorVisitCameraInputRef\}[\s\S]*?accept="image\/jpeg,image\/png"[\s\S]*?capture="environment"/
+  );
+  const galleryInputMatch = DOCTOR_UI_SOURCE.match(
+    /Pilih File \/ Galeri[\s\S]*?(<input[\s\S]*?\/>)/
+  );
+  assert.ok(galleryInputMatch);
+  assert.match(galleryInputMatch[1], /accept="image\/jpeg,image\/png"/);
+  assert.doesNotMatch(galleryInputMatch[1], /capture=/);
+  assert.match(DOCTOR_UI_SOURCE, /URL\.createObjectURL\(file\)/);
+  assert.match(DOCTOR_UI_SOURCE, /URL\.revokeObjectURL\(objectUrl\)/);
+  assert.match(DOCTOR_UI_SOURCE, /alt="Pratinjau foto lampiran visite"/);
+});
