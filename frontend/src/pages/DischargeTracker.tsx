@@ -467,6 +467,13 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
     discharge_order_at: '',
   });
   const [barrierModal, setBarrierModal] = useState<{ targetId: number; episodeCode: string } | null>(null);
+  const [resolveModal, setResolveModal] = useState<{
+    barrier: DischargeBarrier;
+    targetId: number;
+    episodeCode: string;
+  } | null>(null);
+  const [resolutionNote, setResolutionNote] = useState('');
+  const [resolveError, setResolveError] = useState('');
   const [doctorVisitModal, setDoctorVisitModal] = useState<DoctorVisitModalData | null>(null);
   const [doctorVisitUploadError, setDoctorVisitUploadError] = useState('');
   const doctorVisitFileInputRef = useRef<HTMLInputElement | null>(null);
@@ -487,11 +494,22 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
     closeDisabled: saving,
   });
   const detailModalRef = useModalAccessibility({
-    open: Boolean(detailModal),
+    open: Boolean(detailModal) && !resolveModal,
     onClose: () => {
       if (!detailLoading) setDetailModal(null);
     },
     closeDisabled: detailLoading,
+  });
+  const resolveModalRef = useModalAccessibility({
+    open: Boolean(resolveModal),
+    onClose: () => {
+      if (!saving) {
+        setResolveModal(null);
+        setResolutionNote('');
+        setResolveError('');
+      }
+    },
+    closeDisabled: saving,
   });
   const createModalRef = useModalAccessibility({
     open: createModal,
@@ -1131,12 +1149,14 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
     setError('');
     try {
       const payload = { category: barrierCategory, catatan: barrierNote.trim() || null };
-      let createdBarrier = {
+      let createdBarrier: DischargeBarrier = {
         id_barrier: Date.now(),
         ...payload,
         reported_at: new Date().toISOString(),
         status: 'ACTIVE' as const,
         resolved_at: null,
+        resolved_by: null,
+        resolution_note: null,
       };
       if (!usingMock) {
         const { data } = await apiClient.post(
@@ -1160,18 +1180,57 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
     }
   };
 
-  const resolveBarrier = async (barrier: DischargeBarrier) => {
+  const openResolveModal = (barrier: DischargeBarrier) => {
     if (!canResolveBarrier(barrier) || !detailModal?.target) return;
-    const targetId = detailModal.target.id_target;
+    setResolveError('');
+    setResolutionNote('');
+    setResolveModal({
+      barrier,
+      targetId: detailModal.target.id_target,
+      episodeCode: detailModal.target.episode_code,
+    });
+  };
+
+  const closeResolveModal = () => {
+    if (saving) return;
+    setResolveModal(null);
+    setResolutionNote('');
+    setResolveError('');
+  };
+
+  const submitResolveBarrier = async (event) => {
+    event.preventDefault();
+    if (!resolveModal || !canResolveBarrier(resolveModal.barrier)) return;
+    const { barrier, targetId } = resolveModal;
+    const trimmedNote = resolutionNote.trim();
+    if (!trimmedNote) {
+      setResolveError('Catatan penyelesaian wajib diisi.');
+      return;
+    }
+    if (trimmedNote.length > 500) {
+      setResolveError('Catatan penyelesaian maksimal 500 karakter.');
+      return;
+    }
+
     setSaving(true);
+    setResolveError('');
     setError('');
     try {
-      const { data } = await apiClient.patch<{ data: DischargeBarrier }>(
-        `/discharge/barriers/${barrier.id_barrier}/resolve`
-      );
-      const resolvedBarrier = data?.data;
-      if (resolvedBarrier?.status !== 'RESOLVED' || !resolvedBarrier.resolved_at) {
-        throw new Error('Respons penyelesaian hambatan tidak valid.');
+      let resolvedBarrier: DischargeBarrier = {
+        ...barrier,
+        status: 'RESOLVED',
+        resolved_at: new Date().toISOString(),
+        resolution_note: trimmedNote,
+      };
+      if (!usingMock) {
+        const { data } = await apiClient.patch<{ data: DischargeBarrier }>(
+          `/discharge/barriers/${barrier.id_barrier}/resolve`,
+          { resolution_note: trimmedNote }
+        );
+        resolvedBarrier = data?.data;
+        if (resolvedBarrier?.status !== 'RESOLVED' || !resolvedBarrier.resolved_at) {
+          throw new Error('Respons penyelesaian hambatan tidak valid.');
+        }
       }
 
       setDetailModal((current) => current && ({
@@ -1190,10 +1249,37 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
           }
           : row
       )));
+      if (!usingMock) {
+        apiClient
+          .get<{ data: DischargeTimeline }>(`/discharge/targets/${targetId}/timeline`)
+          .then(({ data }) => {
+            if (data?.data && Array.isArray(data.data.events)) {
+              setTimeline(data.data);
+            }
+          })
+          .catch(() => {});
+      } else {
+        setTimeline((current) => current && ({
+          ...current,
+          events: [
+            ...current.events,
+            {
+              type: 'barrier_resolved' as const,
+              label: `Hambatan diselesaikan: ${getBarrierLabel(barrier.category)}`,
+              at: resolvedBarrier.resolved_at || new Date().toISOString(),
+              category: barrier.category,
+              note: resolvedBarrier.resolution_note || trimmedNote,
+            },
+          ].sort((left, right) => left.at.localeCompare(right.at)),
+        }));
+      }
       setLastUpdated(new Date().toISOString());
       setNotice('Hambatan berhasil ditandai selesai.');
+      setResolveModal(null);
+      setResolutionNote('');
+      setResolveError('');
     } catch (err) {
-      setError(err.response?.data?.message || err.response?.data?.error || 'Gagal menyelesaikan hambatan.');
+      setResolveError(err.response?.data?.message || err.response?.data?.error || 'Gagal menyelesaikan hambatan.');
     } finally {
       setSaving(false);
     }
@@ -2731,12 +2817,20 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
 
                   <div className="border-t border-slate-200 pt-3.5">
                     <h3 className="mb-2.5 text-base font-semibold text-slate-900">Lini Masa &amp; Riwayat Perubahan</h3>
-                    {!timeline?.events.length ? (
-                      <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-xs text-slate-500">Belum ada aktivitas yang tercatat.</div>
-                    ) : (
-                      <ol className="relative flex flex-col gap-3.5 pl-5 before:absolute before:bottom-2 before:left-[5px] before:top-2 before:w-px before:bg-slate-200">
-                        {timeline.events.map((item, index) => {
-                          return (
+                    {(() => {
+                      const visibleTimelineEvents = (timeline?.events || []).filter(
+                        (item) => !(item.category && isHiddenBarrierCategory(item.category))
+                      );
+                      if (!visibleTimelineEvents.length) {
+                        return (
+                          <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-xs text-slate-500">
+                            Belum ada aktivitas yang tercatat.
+                          </div>
+                        );
+                      }
+                      return (
+                        <ol className="relative flex flex-col gap-3.5 pl-5 before:absolute before:bottom-2 before:left-[5px] before:top-2 before:w-px before:bg-slate-200">
+                          {visibleTimelineEvents.map((item, index) => (
                             <li key={`${item.type}-${item.at}-${index}`} className="relative flex flex-col gap-0.5">
                               <span
                                 className="absolute -left-5 top-1 h-2.5 w-2.5 rounded-full border-2 border-emerald-600 bg-emerald-600"
@@ -2745,11 +2839,16 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                               <strong className="text-xs font-semibold text-slate-900">
                                 {item.label} — {formatTimelineTime(item.at)}
                               </strong>
+                              {item.note && (
+                                <span className="break-words text-xs text-slate-600">
+                                  Catatan: {item.note}
+                                </span>
+                              )}
                             </li>
-                          );
-                        })}
-                      </ol>
-                    )}
+                          ))}
+                        </ol>
+                      );
+                    })()}
                   </div>
 
                   <div className="mt-4 border-t border-slate-200 pt-3.5">
@@ -2763,35 +2862,61 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                           return (
                             <li
                               key={barrier.id_barrier}
-                              className="grid grid-cols-1 gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs sm:grid-cols-[minmax(130px,0.8fr)_minmax(0,1.4fr)_auto] sm:items-center"
+                              className={`grid grid-cols-1 gap-2.5 rounded-xl border px-3 py-2.5 text-xs sm:grid-cols-[minmax(130px,0.75fr)_minmax(0,1.5fr)_auto] sm:items-start ${
+                                isResolved
+                                  ? 'border-emerald-200 bg-emerald-50/50'
+                                  : 'border-rose-200 bg-rose-50'
+                              }`}
                             >
                               <div className="flex flex-col gap-0.5">
-                                <strong className="text-rose-700">{getBarrierLabel(barrier.category)}</strong>
+                                <strong className={isResolved ? 'text-emerald-800' : 'text-rose-700'}>
+                                  {getBarrierLabel(barrier.category)}
+                                </strong>
                               </div>
-                              <span className="break-words text-slate-800">{barrier.catatan || 'Tanpa catatan'}</span>
+                              <div className="space-y-1.5 text-slate-800">
+                                <div>
+                                  <span className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                                    Catatan pelaporan
+                                  </span>
+                                  <p className="m-0 break-words">{barrier.catatan || 'Tanpa catatan'}</p>
+                                </div>
+                                {isResolved && (
+                                  <div className="rounded-lg border border-emerald-200 bg-white/80 px-2.5 py-1.5">
+                                    <span className="block text-[11px] font-semibold uppercase tracking-wide text-emerald-700">
+                                      Catatan penyelesaian
+                                    </span>
+                                    <p className="m-0 break-words text-slate-800">
+                                      {barrier.resolution_note || 'Tidak ada catatan penyelesaian.'}
+                                    </p>
+                                  </div>
+                                )}
+                              </div>
                               <div className="flex flex-wrap items-center gap-1.5 sm:flex-col sm:items-end">
                                 <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-semibold ${
                                   isResolved
                                     ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
                                     : 'border-rose-200 bg-white text-rose-700'
                                 }`}>
-                                  {isResolved ? 'Selesai' : 'Aktif'}
+                                  {isResolved ? 'RESOLVED · Selesai' : 'Aktif'}
                                 </span>
                                 <small className="whitespace-nowrap text-xs text-slate-500">
-                                  {isResolved
-                                    ? `Diselesaikan ${formatTimelineTime(barrier.resolved_at || '')}`
-                                    : `Dilaporkan ${formatTimelineTime(barrier.reported_at || '')}`}
+                                  Dilaporkan {formatTimelineTime(barrier.reported_at || '')}
                                 </small>
+                                {isResolved && (
+                                  <small className="whitespace-nowrap text-xs font-medium text-emerald-700">
+                                    Selesai {formatTimelineTime(barrier.resolved_at || '')}
+                                  </small>
+                                )}
                                 {!isResolved && canResolveBarrier(barrier) && (
                                   <Button
                                     type="button"
                                     className={OUTLINE_BTN_SM_CLASS}
                                     variant="outline"
                                     size="sm"
-                                    onClick={() => resolveBarrier(barrier)}
+                                    onClick={() => openResolveModal(barrier)}
                                     disabled={saving}
                                   >
-                                    Tandai Selesai
+                                    Selesaikan Hambatan
                                   </Button>
                                 )}
                               </div>
@@ -2844,6 +2969,107 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                   </div>
                 </>
               )}
+            </div>
+          </div>
+        )}
+
+        {resolveModal && (
+          <div
+            className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/50 p-4 overflow-y-auto print:hidden"
+            role="presentation"
+            onClick={(event) => {
+              if (event.target === event.currentTarget && !saving) {
+                closeResolveModal();
+              }
+            }}
+          >
+            <div
+              className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-xl"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="resolve-barrier-title"
+              ref={resolveModalRef}
+            >
+              <div className="mb-4 flex items-start justify-between gap-3">
+                <div>
+                  <span className="block text-xs font-bold uppercase tracking-wider text-emerald-700">SELESAIKAN HAMBATAN</span>
+                  <h2 id="resolve-barrier-title" className="text-lg font-bold text-slate-900">
+                    Pasien {resolveModal.episodeCode}
+                  </h2>
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    {getBarrierLabel(resolveModal.barrier.category)}
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-900"
+                  variant="secondary"
+                  size="icon"
+                  onClick={closeResolveModal}
+                  disabled={saving}
+                  aria-label="Tutup modal selesaikan hambatan"
+                >
+                  <X size={18} />
+                </Button>
+              </div>
+              <div className="mb-3.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs">
+                <span className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                  Catatan pelaporan
+                </span>
+                <p className="m-0 mt-0.5 break-words text-slate-800">
+                  {resolveModal.barrier.catatan || 'Tanpa catatan'}
+                </p>
+              </div>
+              {resolveError && (
+                <div className="mb-3.5 flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700" role="alert">
+                  <AlertCircle size={15} className="shrink-0" />
+                  <span>{resolveError}</span>
+                </div>
+              )}
+              <form onSubmit={submitResolveBarrier} className="space-y-3.5">
+                <div className="flex flex-col gap-1">
+                  <label htmlFor="resolution-note" className="text-xs font-semibold text-slate-700">
+                    Catatan penyelesaian <span className="text-rose-600">*</span>
+                  </label>
+                  <textarea
+                    id="resolution-note"
+                    rows={4}
+                    maxLength={500}
+                    required
+                    className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-[#4b5c2a] focus:ring-2 focus:ring-[#4b5c2a]/15"
+                    value={resolutionNote}
+                    onChange={(event) => {
+                      setResolutionNote(event.target.value);
+                      if (resolveError) setResolveError('');
+                    }}
+                    placeholder="Contoh: Obat pengganti sudah diterima perawat. Tanpa nama pasien, NIK, atau nomor rekam medis."
+                    disabled={saving}
+                  />
+                  <div className="flex items-center justify-between text-[11px] text-slate-500">
+                    <span>Wajib diisi singkat tanpa PII.</span>
+                    <span>{resolutionNote.length}/500</span>
+                  </div>
+                </div>
+                <div className="flex items-center justify-end gap-2 pt-2">
+                  <Button
+                    type="button"
+                    className={OUTLINE_BTN_CLASS}
+                    variant="secondary"
+                    onClick={closeResolveModal}
+                    disabled={saving}
+                  >
+                    Batal
+                  </Button>
+                  <Button
+                    type="submit"
+                    className={PRIMARY_BTN_CLASS}
+                    variant="primary"
+                    disabled={saving || !resolutionNote.trim()}
+                  >
+                    {saving ? 'Menyimpan...' : 'Selesaikan Hambatan'}
+                  </Button>
+                </div>
+              </form>
             </div>
           </div>
         )}

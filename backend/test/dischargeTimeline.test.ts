@@ -93,3 +93,45 @@ test('timeline mencatat pembebasan tempat tidur tanpa menambahkan identitas pasi
   ]);
   assert.deepEqual(Object.keys(timeline).sort(), ['episode_code', 'events', 'overall_status']);
 });
+
+test('timeline mencatat penyelesaian hambatan secara kronologis beserta catatan resolusi', () => {
+  const timeline = buildDischargeTimeline(
+    {
+      episode_code: 'EP-2027-001',
+      status_admin_bpjs: 'READY',
+      status_farmasi: 'READY',
+      actual_discharge_at: null,
+      doctor_visit_at: '2027-01-02T01:00:00.000Z',
+      discharge_order_at: '2027-01-02T01:30:00.000Z',
+      admin_ready_at: '2027-01-02T03:00:00.000Z',
+    },
+    [],
+    [
+      {
+        category: 'PHARMACY_MEDS',
+        resolution_note: '  Obat pengganti sudah diterima perawat  ',
+        resolved_at: '2027-01-02T02:00:00.000Z',
+      },
+      {
+        category: 'LAB_PENDING',
+        resolution_note: '   ',
+        resolved_at: '2027-01-02T02:30:00.000Z',
+      },
+    ]
+  );
+
+  assert.deepEqual(
+    timeline.events.map(({ type, at }) => [type, at]),
+    [
+      ['doctor_visit', '2027-01-02T01:00:00.000Z'],
+      ['discharge_order', '2027-01-02T01:30:00.000Z'],
+      ['barrier_resolved', '2027-01-02T02:00:00.000Z'],
+      ['barrier_resolved', '2027-01-02T02:30:00.000Z'],
+      ['admin_ready', '2027-01-02T03:00:00.000Z'],
+    ]
+  );
+  assert.equal(timeline.events[2].label, 'Hambatan diselesaikan: Obat / Farmasi');
+  assert.equal(timeline.events[2].category, 'PHARMACY_MEDS');
+  assert.equal(timeline.events[2].note, 'Obat pengganti sudah diterima perawat');
+  assert.equal(timeline.events[3].note, undefined);
+});

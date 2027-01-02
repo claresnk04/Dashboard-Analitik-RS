@@ -56,6 +56,8 @@ export type DischargeBarrier = {
   reported_at?: string | null;
   status?: 'ACTIVE' | 'RESOLVED';
   resolved_at?: string | null;
+  resolved_by?: number | null;
+  resolution_note?: string | null;
 };
 
 export type DischargeTarget = {
@@ -93,6 +95,7 @@ export type DischargeDetail = {
   target: DischargeTarget;
   barriers: DischargeBarrier[];
   audit: DischargeAudit[];
+  barrier_audit?: DischargeAudit[];
 };
 
 export type DischargeOverallStatus = 'PENDING' | 'BLOCKED' | 'READY' | 'DISCHARGED';
@@ -104,11 +107,14 @@ export type DischargeTimelineEvent = {
     | 'pharmacy_ready'
     | 'admin_ready'
     | 'lab_ready'
+    | 'barrier_resolved'
     | 'actual_discharge'
     | 'bed_released';
   label: string;
   at: string;
   source?: 'MANUAL' | 'FOTO' | 'DOKUMEN';
+  category?: string;
+  note?: string;
 };
 
 export type DischargeTimeline = {
