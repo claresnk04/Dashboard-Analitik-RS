@@ -6,9 +6,19 @@ const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000
 
 let unauthorizedHandler: ((message: string) => void) | null = null;
 let csrfTokenMemory = '';
+let connectionSuccessHandler: (() => void) | null = null;
+let connectionFailureHandler: ((reason: 'server' | 'database') => void) | null = null;
 
 export function setUnauthorizedHandler(handler: typeof unauthorizedHandler) {
   unauthorizedHandler = handler;
+}
+
+export function setConnectionListeners(listeners: {
+  onSuccess?: (() => void) | null;
+  onFailure?: ((reason: 'server' | 'database') => void) | null;
+}) {
+  connectionSuccessHandler = listeners.onSuccess ?? null;
+  connectionFailureHandler = listeners.onFailure ?? null;
 }
 
 export function setCsrfToken(token: string | null | undefined) {
@@ -64,8 +74,12 @@ apiClient.interceptors.request.use(
 
 apiClient.interceptors.response.use(
   (response) => {
+    const requestUrl = response.config?.url || '';
     if (response.data?.csrf_token) {
       setCsrfToken(response.data.csrf_token);
+    }
+    if (!requestUrl.includes('/health')) {
+      connectionSuccessHandler?.();
     }
     return response;
   },
@@ -73,6 +87,16 @@ apiClient.interceptors.response.use(
     const status = error.response?.status;
     const requestUrl = error.config?.url || '';
     const isLoginRequest = requestUrl.includes('/auth/login');
+    const isHealthRequest = requestUrl.includes('/health');
+    const isCanceled = axios.isCancel(error) || error.code === 'ERR_CANCELED';
+
+    if (!isHealthRequest && !isCanceled) {
+      if (!error.response) {
+        connectionFailureHandler?.('server');
+      } else if (status && status < 500) {
+        connectionSuccessHandler?.();
+      }
+    }
 
     if (status === 401 && !isLoginRequest && typeof unauthorizedHandler === 'function') {
       const serverMessage =

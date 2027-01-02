@@ -26,6 +26,7 @@ import {
 } from '../utils/auth';
 import { getRoleDisplayLabel } from '../utils/dischargeLabels';
 import { Button } from './Button';
+import { ConnectionStatusBadge, ConnectionStatusBanner } from './ConnectionStatusBadge';
 
 type AppShellProps = {
   canEdit: boolean;
@@ -393,6 +394,7 @@ export default function AppShell({
             <h1>Dashboard Analitik</h1>
           </div>
           <div className="desktop-topbar-actions">
+            <ConnectionStatusBadge />
             {showGlobalFilter && (
               <Button
                 type="button"
@@ -474,6 +476,7 @@ export default function AppShell({
             </span>
           </div>
           <div className="pwa-status-right">
+            <ConnectionStatusBadge />
             <span
               className={`mode-badge ${canEdit ? 'mode-badge--edit' : 'mode-badge--readonly'}`}
             >
@@ -482,6 +485,8 @@ export default function AppShell({
             </span>
           </div>
         </div>
+
+        <ConnectionStatusBanner />
 
         <main className="pwa-main">{children}</main>
 
