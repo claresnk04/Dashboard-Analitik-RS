@@ -11,6 +11,7 @@ import {
   LayoutGrid,
   ListFilter,
   LogOut,
+  NotebookPen,
   Pencil,
   Pill,
   SquarePlus,
@@ -25,8 +26,10 @@ import {
   needsPetugasSelection,
 } from '../utils/auth';
 import { getRoleDisplayLabel } from '../utils/dischargeLabels';
+import apiClient from '../api/client';
 import { Button } from './Button';
 import { ConnectionStatusBadge, ConnectionStatusBanner } from './ConnectionStatusBadge';
+import ShiftHandoverModal from './ShiftHandoverModal';
 
 type AppShellProps = {
   canEdit: boolean;
@@ -54,6 +57,32 @@ export default function AppShell({
   const [filterMenuPosition, setFilterMenuPosition] = useState({});
   const [desktopAccountOpen, setDesktopAccountOpen] = useState(false);
   const [mobileAccountOpen, setMobileAccountOpen] = useState(false);
+  const [handoverOpen, setHandoverOpen] = useState(false);
+  const [handoverCounts, setHandoverCounts] = useState({ activeCount: 0, activeUrgentCount: 0 });
+
+  useEffect(() => {
+    let active = true;
+    if (!user) return undefined;
+    const loadHandoverCounts = () => {
+      if (document.visibilityState !== 'visible') return;
+      apiClient
+        .get<{ active_count?: number; active_urgent_count?: number }>('/handover-notes')
+        .then(({ data }) => {
+          if (!active) return;
+          setHandoverCounts({
+            activeCount: Number(data?.active_count || 0),
+            activeUrgentCount: Number(data?.active_urgent_count || 0),
+          });
+        })
+        .catch(() => {});
+    };
+    loadHandoverCounts();
+    const intervalId = window.setInterval(loadHandoverCounts, 60_000);
+    return () => {
+      active = false;
+      window.clearInterval(intervalId);
+    };
+  }, [user]);
 
   const petugasNama = showPetugasSwitch ? (getStoredPetugasNama() || user?.nama || 'Petugas') : (user?.nama || 'Pengguna');
   const petugasShift = showPetugasSwitch ? getStoredPetugasShift() : '';
@@ -373,6 +402,32 @@ export default function AppShell({
               size="icon"
               onClick={() => {
                 setMobileAccountOpen(false);
+                setHandoverOpen(true);
+              }}
+              aria-label={`Catatan operan shift (${handoverCounts.activeCount} aktif)`}
+              title="Catatan Operan Shift"
+            >
+              <NotebookPen size={18} strokeWidth={2} />
+              {handoverCounts.activeCount > 0 && (
+                <span
+                  className="pwa-bell-badge"
+                  style={handoverCounts.activeUrgentCount > 0 ? undefined : { backgroundColor: '#4b5c2a' }}
+                  aria-hidden="true"
+                >
+                  {handoverCounts.activeUrgentCount > 0
+                    ? handoverCounts.activeUrgentCount
+                    : handoverCounts.activeCount > 99 ? '99+' : handoverCounts.activeCount}
+                </span>
+              )}
+            </Button>
+
+            <Button
+              type="button"
+              className="pwa-icon-btn pwa-bell-btn"
+              variant="outline"
+              size="icon"
+              onClick={() => {
+                setMobileAccountOpen(false);
                 openModal();
               }}
               aria-label={`Notifikasi kritis (${unreadCount} belum dibaca)`}
@@ -410,6 +465,27 @@ export default function AppShell({
                 <ListFilter size={19} />
               </Button>
             )}
+            <Button
+              type="button"
+              className="desktop-notification-btn"
+              variant="outline"
+              size="icon"
+              onClick={() => setHandoverOpen(true)}
+              aria-label={`Catatan operan shift (${handoverCounts.activeCount} aktif)`}
+              title="Catatan Operan Shift"
+            >
+              <NotebookPen size={19} />
+              {handoverCounts.activeCount > 0 && (
+                <span
+                  className="desktop-notification-badge"
+                  style={handoverCounts.activeUrgentCount > 0 ? undefined : { backgroundColor: '#4b5c2a' }}
+                >
+                  {handoverCounts.activeUrgentCount > 0
+                    ? handoverCounts.activeUrgentCount
+                    : handoverCounts.activeCount > 99 ? '99+' : handoverCounts.activeCount}
+                </span>
+              )}
+            </Button>
             <Button
               type="button"
               className="desktop-notification-btn"
@@ -542,6 +618,12 @@ export default function AppShell({
           )}
         </nav>
       </div>
+
+      <ShiftHandoverModal
+        open={handoverOpen}
+        onClose={() => setHandoverOpen(false)}
+        onCountsChange={setHandoverCounts}
+      />
     </div>
   );
 }

@@ -191,3 +191,16 @@ export type DashboardSummary = {
     route: string;
   }>;
 };
+
+export type ShiftHandoverNote = {
+  id_note: number;
+  role: string;
+  shift: 'Pagi' | 'Sore' | 'Malam' | string;
+  author_name: string;
+  priority: 'NORMAL' | 'URGENT';
+  note: string;
+  created_by?: number | null;
+  created_at: string;
+  resolved_at?: string | null;
+  resolved_by?: number | null;
+};

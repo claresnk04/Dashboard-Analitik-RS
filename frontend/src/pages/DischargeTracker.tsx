@@ -474,6 +474,26 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
   } | null>(null);
   const [resolutionNote, setResolutionNote] = useState('');
   const [resolveError, setResolveError] = useState('');
+  const [confirmAction, setConfirmAction] = useState<
+    | {
+      kind: 'discharge';
+      row: DischargeTarget;
+      title: string;
+      message: string;
+      confirmLabel: string;
+      tone: 'primary';
+    }
+    | {
+      kind: 'blocked';
+      idTarget: number;
+      field: string;
+      title: string;
+      message: string;
+      confirmLabel: string;
+      tone: 'danger';
+    }
+    | null
+  >(null);
   const [doctorVisitModal, setDoctorVisitModal] = useState<DoctorVisitModalData | null>(null);
   const [doctorVisitUploadError, setDoctorVisitUploadError] = useState('');
   const doctorVisitFileInputRef = useRef<HTMLInputElement | null>(null);
@@ -494,11 +514,18 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
     closeDisabled: saving,
   });
   const detailModalRef = useModalAccessibility({
-    open: Boolean(detailModal) && !resolveModal,
+    open: Boolean(detailModal) && !resolveModal && !confirmAction,
     onClose: () => {
       if (!detailLoading) setDetailModal(null);
     },
     closeDisabled: detailLoading,
+  });
+  const confirmModalRef = useModalAccessibility({
+    open: Boolean(confirmAction),
+    onClose: () => {
+      if (!saving) setConfirmAction(null);
+    },
+    closeDisabled: saving,
   });
   const resolveModalRef = useModalAccessibility({
     open: Boolean(resolveModal),
@@ -847,6 +874,21 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
     ? getDischargeMilestoneError(createForm.doctor_visit_at, createForm.discharge_order_at)
     : '';
 
+  const requestConfirmDischarge = (row: DischargeTarget) => {
+    if (!canConfirmDischarge || getOverallStatus(row) !== 'READY') return;
+    const bedMessage = row.id_tt
+      ? ' Jumlah tempat tidur terisi akan berkurang 1 dan tidak dapat dibatalkan.'
+      : ' Status episode akan diubah menjadi Sudah Pulang.';
+    setConfirmAction({
+      kind: 'discharge',
+      row,
+      title: `Konfirmasi pasien ${row.episode_code} keluar?`,
+      message: `Yakin konfirmasi pasien ${row.episode_code} keluar?${bedMessage}`,
+      confirmLabel: 'Ya, Konfirmasi Keluar',
+      tone: 'primary',
+    });
+  };
+
   const handleConfirmDischarge = async (row: DischargeTarget) => {
     if (!canConfirmDischarge || getOverallStatus(row) !== 'READY') return;
     let confirmedAt = new Date().toISOString();
@@ -893,7 +935,39 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
     }
   };
 
+  const executeConfirmAction = async () => {
+    if (!confirmAction || saving) return;
+    const action = confirmAction;
+    setConfirmAction(null);
+    if (action.kind === 'discharge') {
+      await handleConfirmDischarge(action.row);
+    } else if (action.kind === 'blocked') {
+      await executeStatusChange(action.idTarget, action.field, 'BLOCKED');
+    }
+  };
+
   const handleStatusChange = async (idTarget, field, value) => {
+    if (!canEditField(field)) return;
+    if (field.startsWith('status_') && value === 'BLOCKED') {
+      const currentRow = targets.find((row) => row.id_target === idTarget);
+      if (currentRow && currentRow[field] !== 'BLOCKED') {
+        const fieldLabel = CHECKLIST_FIELDS.find((item) => item.key === field)?.label || field;
+        setConfirmAction({
+          kind: 'blocked',
+          idTarget,
+          field,
+          title: `Ubah ${fieldLabel} ke Terhambat?`,
+          message: `Yakin mengubah status ${fieldLabel} pasien ${currentRow.episode_code} menjadi Terhambat (BLOCKED)? Pastikan hambatan segera dikoordinasikan.`,
+          confirmLabel: 'Ya, Tandai Terhambat',
+          tone: 'danger',
+        });
+        return;
+      }
+    }
+    await executeStatusChange(idTarget, field, value);
+  };
+
+  const executeStatusChange = async (idTarget, field, value) => {
     if (!canEditField(field)) return;
     if (field === 'doctor_visit_at' || field === 'discharge_order_at') {
       const target = targets.find((row) => row.id_target === idTarget);
@@ -1490,7 +1564,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
             {userRole === 'dokter' && (
               <Button
                 type="button"
-                className={PRIMARY_BTN_CLASS}
+                className={`${PRIMARY_BTN_CLASS} w-full sm:w-auto`}
                 variant="primary"
                 onClick={() => openDoctorVisitModal()}
               >
@@ -1800,7 +1874,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
             <span className="inline-flex items-center gap-1.5"><i className="inline-block h-2.5 w-2.5 rounded-full bg-emerald-500" /> Siap Pulang</span>
             <span className="inline-flex items-center gap-1.5"><i className="inline-block h-2.5 w-2.5 rounded-full bg-sky-500" /> Sudah Pulang</span>
           </div>
-          <div className="hidden md:block print:block">
+          <div className="hidden xl:block print:block">
             <div className="overflow-x-auto">
               <table className="w-full min-w-[980px] border-collapse text-left text-sm print:min-w-0 print:text-sm">
                 <thead>
@@ -1888,7 +1962,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                                   variant="primary"
                                   size="sm"
                                   disabled={saving}
-                                  onClick={() => handleConfirmDischarge(row)}
+                                  onClick={() => requestConfirmDischarge(row)}
                                 >
                                   <CheckCircle2 size={13} />
                                   Konfirmasi Pasien Keluar
@@ -1961,7 +2035,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
               </table>
             </div>
           </div>
-          <div className="block md:hidden print:hidden space-y-3">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:hidden print:hidden">
             {loading ? (
               <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-6 text-center text-xs text-slate-500">Memuat data pasien pulang...</div>
             ) : displayedTargets.length === 0 ? (
@@ -2072,13 +2146,13 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                       {userRole === 'dokter' && (
                         <Button
                           type="button"
-                          className={`${OUTLINE_BTN_SM_CLASS} flex-1`}
-                          variant="outline"
+                          className="inline-flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#4b5c2a] px-3 py-1.5 text-xs font-semibold text-white whitespace-nowrap transition-colors hover:bg-[#3e4d23] disabled:opacity-60"
+                          variant="primary"
                           size="sm"
                           onClick={() => openDoctorVisitModal(row)}
                         >
-                          <PenLine size={13} />
-                          Catat Visite
+                          <Plus size={14} />
+                          Catat Hasil Visite
                         </Button>
                       )}
                       {canConfirmDischarge && getOverallStatus(row) === 'READY' && (
@@ -2088,7 +2162,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                           variant="primary"
                           size="sm"
                           disabled={saving}
-                          onClick={() => handleConfirmDischarge(row)}
+                          onClick={() => requestConfirmDischarge(row)}
                         >
                           <CheckCircle2 size={14} />
                           Konfirmasi Pasien Keluar
@@ -2945,7 +3019,7 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
                         className={PRIMARY_BTN_CLASS}
                         variant="primary"
                         disabled={saving || detailLoading}
-                        onClick={() => handleConfirmDischarge(detailModal.target)}
+                        onClick={() => requestConfirmDischarge(detailModal.target)}
                       >
                         <CheckCircle2 size={14} />
                         Konfirmasi Pasien Keluar
@@ -3074,6 +3148,88 @@ export default function DischargeTracker({ useMockFallback = true }: { useMockFa
           </div>
         )}
       </div>
+
+        {confirmAction && (
+          <div
+            className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-900/50 p-4 print:hidden"
+            role="presentation"
+            onClick={(event) => {
+              if (event.target === event.currentTarget && !saving) setConfirmAction(null);
+            }}
+          >
+            <div
+              className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-xl"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="discharge-confirm-title"
+              ref={confirmModalRef}
+            >
+              <div className="mb-3 flex items-start justify-between gap-3">
+                <div>
+                  <span className={`block text-xs font-bold uppercase tracking-wider ${
+                    confirmAction.tone === 'danger' ? 'text-rose-700' : 'text-[#4b5c2a]'
+                  }`}>
+                    {confirmAction.kind === 'discharge'
+                      ? 'KONFIRMASI PASIEN KELUAR'
+                      : 'KONFIRMASI STATUS TERHAMBAT'}
+                  </span>
+                  <h2 id="discharge-confirm-title" className="mt-0.5 text-lg font-bold text-slate-900">
+                    {confirmAction.title}
+                  </h2>
+                </div>
+                <Button
+                  type="button"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-900"
+                  variant="secondary"
+                  size="icon"
+                  onClick={() => setConfirmAction(null)}
+                  disabled={saving}
+                  aria-label="Tutup dialog konfirmasi"
+                >
+                  <X size={18} />
+                </Button>
+              </div>
+              <p className="m-0 text-sm leading-relaxed text-slate-700">
+                {confirmAction.message}
+              </p>
+              <div className="mt-5 flex items-center justify-end gap-2">
+                <Button
+                  type="button"
+                  className={OUTLINE_BTN_CLASS}
+                  variant="secondary"
+                  onClick={() => setConfirmAction(null)}
+                  disabled={saving}
+                >
+                  Batal
+                </Button>
+                <Button
+                  type="button"
+                  variant={confirmAction.tone === 'danger' ? 'danger' : 'primary'}
+                  disabled={saving}
+                  onClick={() => void executeConfirmAction()}
+                  className={confirmAction.tone === 'danger'
+                    ? 'inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-rose-600 px-3.5 text-xs font-semibold text-white whitespace-nowrap transition-colors hover:bg-rose-700 disabled:opacity-60'
+                    : PRIMARY_BTN_CLASS}
+                >
+                  {confirmAction.confirmLabel}
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {userRole === 'dokter' && (
+          <Button
+            type="button"
+            variant="primary"
+            onClick={() => openDoctorVisitModal()}
+            aria-label="Catat hasil visite dokter"
+            className="fixed bottom-20 right-4 z-30 inline-flex items-center gap-1.5 rounded-full bg-[#4b5c2a] px-4 py-3 text-xs font-semibold text-white shadow-lg transition-colors hover:bg-[#3e4d23] xl:hidden print:hidden"
+          >
+            <Plus size={16} />
+            Catat Hasil Visite
+          </Button>
+        )}
     </AppShell>
   );
 }
