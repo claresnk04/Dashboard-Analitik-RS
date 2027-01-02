@@ -98,3 +98,58 @@ test('AppShell menyediakan tombol dan modal catatan operan shift', () => {
 });
 
 export {};
+
+test('helper label menyediakan tooltip status dan alasan blocker yang ramah', async () => {
+  const { pathToFileURL } = await import('node:url');
+  const labels = await import(
+    pathToFileURL(path.join(FRONTEND_SRC, 'utils', 'dischargeLabels.ts')).href
+  );
+  assert.match(labels.getStatusTooltip('READY'), /Siap \(READY\)/);
+  assert.match(labels.getStatusTooltip('BLOCKED'), /Terhambat \(BLOCKED\)/);
+  assert.match(labels.getStatusTooltip('PENDING'), /Menunggu \(PENDING\)/);
+  assert.match(
+    labels.getOverallStatusTooltip({
+      status_farmasi: 'READY',
+      status_admin_bpjs: 'READY',
+      actual_discharge_at: null,
+    }),
+    /Siap Pulang \(READY\)/
+  );
+  assert.deepEqual(
+    labels.getDischargeBlockerReasons({
+      status_farmasi: 'PENDING',
+      status_admin_bpjs: 'BLOCKED',
+      actual_discharge_at: null,
+    }),
+    [
+      'Status Farmasi belum Siap (READY)',
+      'Status Admin/BPJS sedang Terhambat (BLOCKED)',
+    ]
+  );
+  assert.deepEqual(
+    labels.getDischargeBlockerReasons({
+      status_farmasi: 'READY',
+      status_admin_bpjs: 'READY',
+      actual_discharge_at: null,
+    }),
+    []
+  );
+});
+
+test('DischargeTracker, Beranda, dan Tempat Tidur memiliki tooltip, filter terpandu, dan alasan tombol nonaktif', () => {
+  const discharge = fs.readFileSync(path.join(FRONTEND_SRC, 'pages', 'DischargeTracker.tsx'), 'utf8');
+  const beranda = fs.readFileSync(path.join(FRONTEND_SRC, 'pages', 'BerandaPage.tsx'), 'utf8');
+  const bed = fs.readFileSync(path.join(FRONTEND_SRC, 'pages', 'TempatTidurPage.tsx'), 'utf8');
+  const farmasi = fs.readFileSync(path.join(FRONTEND_SRC, 'pages', 'FarmasiPage.tsx'), 'utf8');
+
+  assert.match(discharge, /Perlu Saya Tindak/);
+  assert.match(discharge, /getDischargeBlockerReasons/);
+  assert.match(discharge, /getOverallStatusTooltip/);
+  assert.match(discharge, /getStatusTooltip/);
+  assert.match(discharge, /CHECKLIST_OWNER_LABELS/);
+  assert.match(discharge, /disabledReason/);
+  assert.match(discharge, /text-\[15px\] font-bold text-\[#2f4518\]/);
+  assert.match(beranda, /Bed Occupancy Rate/);
+  assert.match(bed, /Bed Occupancy Rate/);
+  assert.match(farmasi, /batas minimum/);
+});
