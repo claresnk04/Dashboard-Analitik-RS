@@ -29,6 +29,7 @@ import { getRoleDisplayLabel } from '../utils/dischargeLabels';
 import apiClient from '../api/client';
 import { Button } from './Button';
 import { ConnectionStatusBadge, ConnectionStatusBanner } from './ConnectionStatusBadge';
+import { TextSizeToggle } from './TextSizeToggle';
 import ShiftHandoverModal from './ShiftHandoverModal';
 
 type AppShellProps = {
@@ -450,6 +451,7 @@ export default function AppShell({
           </div>
           <div className="desktop-topbar-actions">
             <ConnectionStatusBadge />
+            <TextSizeToggle />
             {showGlobalFilter && (
               <Button
                 type="button"
@@ -553,6 +555,7 @@ export default function AppShell({
           </div>
           <div className="pwa-status-right">
             <ConnectionStatusBadge />
+            <TextSizeToggle compact />
             <span
               className={`mode-badge ${canEdit ? 'mode-badge--edit' : 'mode-badge--readonly'}`}
             >

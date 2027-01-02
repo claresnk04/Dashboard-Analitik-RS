@@ -1,6 +1,7 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
+import { TextScaleProvider } from './context/TextScaleContext';
 import { registerServiceWorker } from './utils/notifications';
 import './index.css';
 
@@ -11,6 +12,8 @@ registerServiceWorker().catch((error) => {
 
 createRoot(document.getElementById('root')).render(
   <React.StrictMode>
-    <App />
+    <TextScaleProvider>
+      <App />
+    </TextScaleProvider>
   </React.StrictMode>
 );

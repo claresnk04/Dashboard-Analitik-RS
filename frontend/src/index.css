@@ -5333,6 +5333,64 @@ select.discharge-status {
 /* =========================
    Accessible Typography Scale
    ========================= */
+.text-size-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--border-soft);
+  border-radius: 10px;
+  background: var(--bg-card);
+}
+
+.text-size-toggle-btn {
+  min-width: 36px;
+  min-height: 34px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.text-size-toggle-btn:hover {
+  background: var(--bg-surface);
+  color: var(--text-primary);
+}
+
+.text-size-toggle-btn.is-active {
+  background: var(--brand);
+  color: #fff;
+}
+
+.text-size-toggle-btn:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+.text-size-toggle-btn--large {
+  font-size: 16px;
+}
+
+.text-size-toggle.is-compact .text-size-toggle-btn {
+  min-width: 34px;
+  min-height: 30px;
+  padding: 0 6px;
+  font-size: 13px;
+}
+
+.text-size-toggle.is-compact .text-size-toggle-btn--large {
+  font-size: 15px;
+}
+
+html[data-text-scale='large'] .pwa-main {
+  zoom: 1.15;
+}
+
 .pwa-main {
   font-size: 15px;
   line-height: 1.55;
